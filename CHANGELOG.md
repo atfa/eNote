@@ -1,10 +1,50 @@
 # 更新日志
 
 版本按开发阶段（Pn）记录，全部在手机上完成。界面改动都经过后台屏截图核对 +
-`tools/ui_test.js`（122 项 UI 结构契约，S3 步骤 11 起吸收了原 `ui_sig_test.js` 的 84 项签名）
+`tools/ui_test.js`（126 项 UI 结构契约，S3 步骤 11 起吸收了原 `ui_sig_test.js` 的 84 项签名）
 + `go test ./...`。
 
 ## 0.1（当前）
+
+### 「我的」页只讲「我的」：统计直接上屏，设置收进右上角齿轮（P19）
+
+这一页的名字叫「我的」，但原来它是个设置目录：四组入口（应用设置 / 截图捕获 / 备份与数据 /
+运行与诊断）占满整屏，真正的统计被塞进 hero 里四个胶囊 + 一个折叠的 `details` 里，
+要点开才看得见。现在反过来：
+
+* **统计是主角**（`views/stats.js`）：hero 只留身份（logo + 应用名 + 一句话），六格统计
+  （笔记 / 待办 / 附件 / 占用 / AI 调用 / 常见标签）、近 7 天柱状、笔记状态、常见标签
+  全部直接上屏，`details` 折叠块和 `.mine-usage` 样式一起删掉。
+* **设置入口是齿轮**：hero 右上角一颗 34px 圆钮（`i-settings` 图标，`aria-label="设置"`），
+  点它开同一个设置弹层（`H.settingsSheet()`，与顶栏搜索 / 排序同一套 `pageSheetVue`）。
+  我的页不再有一行 `.li`（探针：`mineLi=0 details=0`）。
+* **设置类 / 状态类条目搬进设置弹层**（`views/settings.js`）：新增三组 `截图捕获`（原图 / 暂存页 /
+  扫描 / 清暂存）、`备份与数据`（备份 / 恢复 / 清空笔记 / 清空截图）、`运行与诊断`（运行详情 /
+  日志 / AI 调用记录，`details` 保留在这里 —— 它是诊断细节，不是主入口）；`采集` 组补一行
+  `截图捕获` 入口。弹层分组从 7 组变 10 组。
+* **`components/blocks.js`**：`StatsHero` 不再吃 `st` prop（hero 里没数字了）；`StatsLi` 从
+  `views/stats.js` 搬进来（两个视图共用）；`StatsNotesCard` 补一行 `本地数据占用`
+  （它就是「我的数据」的一部分，原来在 hero 胶囊里）。
+* **CSS**（`css/views/stats.css`）：新增 `.hero .hero-gear`（绝对定位，`z-index:1` 才不被
+  `hero:after` 那个装饰圆盖住，`:active` 转 35° 给个反馈），`.hrow` 加 `padding-right:var(--s6)`
+  给齿轮让位；删 `.hero .hstats*` 三条与 `.mine-usage*` 四条。
+* **`HOST_KEYS`**（`.test/host_split.py --emit` 重跑）：`view:mine` 18 → 6 个 key
+  （`ST` `fmtSize` `settingsSheet` `stErr` `statCls` `statsNow`），`sheet:settings` 20 → 31。
+* **闸门**（`tools/ui_test.js`，124 → 126 项）：「设置与我的页面按功能分组」改成为设置面板
+  数 10 组；新增两条签名——「我的页直接显示统计（六格 / 近 7 天 / 笔记状态 / 常见标签，
+  不折叠）」与「设置入口是我的页 hero 右上角的齿轮」；`CLOSED_FN` 加回 `settingsSheet`
+  （17 → 18，见下）。
+* **`test.sh`**：「监控文件夹 N 个」计数刷新那条用例改成先 `settingsSheet()` 再在
+  `#sheet .panel` 里探（那行搬走了）；从我的页进设置的用例改成真点 `#view .hero-gear`。
+* 验收（root 构建 + 后台虚拟屏 267 + `jseval` 钩子）：`GO_TEST=1 ./build.sh` 绿
+  （`go test ok dev.xduo.enote 1.214s`）、`./install.sh --bg` Success、探针报
+  `mineLi=0 details=0 statCells=6`、`notesCardKv=…|本地数据占用`、`gear=1 aria=设置`
+  → `opened=1`、设置弹层 `pgroups=提醒|后台|外观|AI 模型|采集|截图捕获|本地 OCR|离线语音|备份与数据|运行与诊断|用法`；
+  `node tools/ui_test.js` **122 ok / 4 FAIL**（4 项与 HEAD 完全一致：OpenAI 导出表 ×3 +
+  `.cache` 里 `validate-ios.sh` 行首 `/*`）；`docs/shots/vue-{stats,settings}-{light,dark}.png`
+  四张重生成（唯一数 4/4）。本轮改动：`go/ui/js/{app.js,views/stats.js,views/settings.js,
+  components/blocks.js}`、`go/ui/css/views/stats.css`、`tools/ui_test.js`、`test.sh`、
+  `.test/host_keys.json`、`docs/shots/` 四张。
 
 ### 「发送」并入「保存并解析」：一个按钮交出一笔笔记（P18.3）
 

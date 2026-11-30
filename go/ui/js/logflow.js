@@ -5,7 +5,7 @@
 // 三个盒子（LLMTEST / LOGDATA / DEBUGDATA）是本模块自己的状态，app.js 的 HOST getter
 // 读它们的 .v（整包赋值，所以读的是 getter，同 SFORM 那条规矩）。
 import { Vue } from './vue.js'
-import { sheetVue } from './sheetflow.js'
+import { subSheetVue } from './sheetflow.js'
 import { api, apiTimeout, errText } from './netflow.js'
 
 /* 步骤 19：这是全项目最后一处「拼字符串 + esc() 写 innerHTML」。换成一个 {v:} 盒子，
@@ -26,7 +26,7 @@ var debugRequest = 0;
 async function showLog(){
   var r = await api('/api/log?n=150');
   LOGDATA.v = r;
-  return sheetVue('log');
+  return subSheetVue('log');
 }
 async function refreshDebug(){
   const request = ++debugRequest;
@@ -41,7 +41,7 @@ async function refreshDebug(){
 }
 function showDebug(){
   refreshDebug();
-  return sheetVue('debug');
+  return subSheetVue('debug');
 }
 /* app.js 把 testLLM / showLog / showDebug 挂进 HOST（设置页的「测试连接」、我的页与
    设置页的「运行日志」「AI 调用记录」），三个盒子经 HOST 的 llmTest / logData / debugData

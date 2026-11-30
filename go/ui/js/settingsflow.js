@@ -69,6 +69,9 @@ function clearAllNotes(){
 function sortSheet(){
   return pageSheetVue('sort', '排序与筛选');
 }
+function aboutSheet(){
+  return pageSheetVue('about', '关于', 'about');
+}
 function setPref(k, v){ P()[k] = v; closeSheet(); searchNow(); savePrefs(); }
 function resetPrefs(){
   prefs[tab] = tab==='todos' ? {sort:'due',done:'open',pri:'all'}
@@ -92,4 +95,4 @@ async function saveSettings(){
 /* 步骤 32：app.js 把下面这些名字挂进 HOST / HOST_KEYS / window.__enoteActions，
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
-  clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore }
+  clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet }

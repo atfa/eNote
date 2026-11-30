@@ -1522,8 +1522,10 @@ N0T=$(readtlog | wc -l)
     var tBack=await poll(function(){ return rows().length===keepAll.length },30,200);
     L("tBack="+tBack);
     folderSave();
+    // P19：「监控文件夹 N 个」这行现在在设置面板里（我的页只留统计），所以开设置面板再探。
+    settingsSheet();
     var tries=0,probe=function(){
-      var p=document.querySelector(".pane[data-tab=mine]");
+      var p=document.querySelector("#sheet .panel");
       var m=(p?p.textContent:"").match(/监控文件夹\s*\d+\s*个/);
       if(m||tries>10){L("mine="+(m?m[0].replace(/\s+/g,""):"?"));L("done=1");return}
       tries++; setTimeout(probe,400);
@@ -1568,7 +1570,7 @@ c2 = val("count2")
 n2 = int(c2.split(" 个")[0])
 assert n2 == n0, "勾回来之后应该回到 %d: %r" % (n0, c2)
 mine = val("mine")
-assert re.match(r"^监控文件夹\d+个$", mine), "我的页数量没刷新: %r" % mine
+assert re.match(r"^监控文件夹\d+个$", mine), "设置面板里的监控文件夹数量没刷新: %r" % mine
 assert int(re.search(r"(\d+)", mine).group(1)) == n2, "我的页数量该跟选择一致: %r vs %s" % (mine, n2)
 # 步骤 8：正向断言走的是 Vue 路径。只看 DOM 结构上分不出谁画的（Vue 的产出按设计就和
 # 字符串渲染器逐字一致）—— 没有这两行，VUE_SHEETS 注册了但分发没接上也是绿的。
@@ -2362,27 +2364,26 @@ js = r'''(async function(){
     L("isvue="+(E.vue.isVueSheet("settings")?1:0));
     var theme0=(E.state.S.settings||{}).theme||"light";
     var notes0=E.state.S.info.notes||0;
-    /* 从我的页点进设置：同时测到「我的页的行 → settingsSheet()」这条链。
+    /* 从我的页点进设置：同时测到「我的页 hero 齿轮 → settingsSheet()」这条链。
        先关掉上一用例留下的弹层（剪贴板页交互那一遍会把剪贴板页开着走），否则 S() 读到的
        .pbody 是那一页的。 */
     if(on(document.getElementById("sheet"),"on")) closeSheet();
-    /* 我的页的六行入口在 ST 未加载时不画（renderMine 提前 return），而 statsNow() 有个
+    /* 统计六格是 ST 到位、render 之后才有的（齿轮本身不依赖 ST），而 statsNow() 有个
        stBusy 互斥标志：套件里前一步刚清过库（clearAllNotes 把 ST 置 null），那个标志卡住时
-       tab 点击不会去取统计，症状就是「我的页上没有设置行」。夹具直接取真 /api/stats 注入
+       tab 点击不会去取统计，症状就是「我的页上没有统计」。夹具直接取真 /api/stats 注入
        状态桥，不依赖那个标志；tab 仍然真点（这是本用例的主题）。
        闸门② 禁止载荷里出现反引号与单引号（shell 的单引号参数会吃掉它们），注释也一样。 */
     E.state.ST = await api("/api/stats");
     var tabBtn=document.querySelector(".tabbar .tab[data-tab=mine]");
     L("tabBtn="+(tabBtn?1:0));
     click(tabBtn);
-    /* 六行入口是 ST 到位、render 之后才有的，所以要等。 */
+    /* 齿轮在 hero 里，render 之后才在 DOM 里，所以要等。 */
     await new Promise(function(res){ var t=0;(function probe(){
-      var hit=Array.prototype.some.call(document.querySelectorAll("#view .li"), function(x){ return /设置/.test(x.textContent) });
+      var hit=document.querySelector("#view .hero-gear");
       if(hit||t>25){ res(); return }
       t++; setTimeout(probe,200);
     })(); });
-    var row=null;
-    Array.prototype.forEach.call(document.querySelectorAll("#view .li"), function(x){ if(/设置/.test(x.textContent)) row=x });
+    var row=document.querySelector("#view .hero-gear");
     L("row="+(row?1:0));
     click(row);
     // 固定 700ms 换成轮询，目标状态：设置弹层真的挂出来（#sUrl 是设置页独有的输入框）。
@@ -2486,8 +2487,8 @@ assert d.get("done") == "1", "SET 载荷没跑完（无 done）：前端抛异�
 assert d.get("ERR") is None, "SET 前端抛异常：%s" % d.get("ERR")
 assert d.get("isvue") == "1", "设置页不在 VUE_SHEETS 注册表里（走的是遗留路径）"
 assert d.get("tabBtn") == "1", "底部 tabbar 找不到「我的」按钮（.tabbar .tab[data-tab=mine]）"
-assert d.get("row") == "1", "我的页上没有「设置」行"
-assert d.get("opened") == "1", "点我的页的「设置」行没打开设置页（handler 链断了）"
+assert d.get("row") == "1", "我的页 hero 上没有齿轮设置按钮（#view .hero-gear）"
+assert d.get("opened") == "1", "点我的页的齿轮没打开设置页（handler 链断了）"
 assert d.get("mounted") == "1", "设置页没被 Vue 挂载"
 assert d.get("kind") == "settings", "#panel dataset.kind 不是 settings（CSS 钩子断了）"
 assert d.get("inputs") == "6", "六个输入框没全在（inputs=%s）" % d.get("inputs")
@@ -2686,26 +2687,25 @@ NIN=$(readtlog | wc -l)
   var q=function(s){return document.querySelector(s)};
   var qa=function(s){return [].slice.call(document.querySelectorAll(s))};
   var P=".pane[data-tab=notes]";
-  var cards=function(){return qa(P+" .card").length};
+  var rows=function(){return qa(P+" .note-row").length};
   __enote.state.tab="notes";
   await render();
-  L("cards="+cards());
-  // 1) 展开详情：open 是 reactive 的容器，computed 读到它就订阅它
-  var before=qa(P+" .body.clamp").length;
-  var eb=q(P+" .exp");
-  L("expBtn="+(eb?eb.textContent.trim():"none"));
-  if(eb){ eb.click();
-    // 固定 400ms 换成轮询，目标状态：展开后带 .clamp 的行数真的变少（open 是模块状态，
-    // computed 读的是 reactive 容器（步骤 17e 起）—— 本用例的主题）。
-    var tExp=await poll(function(){ return qa(P+" .body.clamp").length<before },30,200);
-    L("tExp="+tExp); }
-  L("clampBefore="+before);
-  L("clampAfter="+qa(P+" .body.clamp").length);
-  var eb2=q(P+" .exp");
-  L("expAfter="+(eb2?eb2.textContent.trim():"none"));
-  if(eb2){ eb2.click();
-    var tCol=await poll(function(){ return qa(P+" .body.clamp").length===before },30,200);
-    L("tCol="+tCol); }
+  L("cards="+rows());
+  // 1) 首页是紧凑行：点一行开全屏详情页（正文 / 标题都在里面），返回键先关它。
+  var n0=__enote.state.S.notes[0]||{};
+  var r0=q(P+" .note-row .note-swipe");
+  L("row="+(r0?"found":"none"));
+  if(r0){ r0.click();
+    var tDet=await poll(function(){ return !!q("#sheetBody .note-detail") },30,200);
+    L("tDet="+tDet);
+    L("detailTitle="+((q("#sheetBody .note-detail h2")||{}).textContent||"").trim());
+    L("detailBody="+String(!!q("#sheetBody .note-detail .body")));
+    __enote.actions.closeSheet();
+    var tClosed=await poll(function(){ return !q("#sheetBody .note-detail") },30,200);
+    L("tClosed="+tClosed);
+  }
+  L("rowId="+(n0.id||""));
+  L("rowTitle="+(n0.title||""));
   // 2) 空态：笔记清空后必须出 .empty（Vue 的 v-if 分支）。
   //    不能只改 S.notes=[]：notesFiltered() 第一优先级是服务端搜索结果 SR.notes，
   //    它非空时画的是 SR 那几条，S 改什么都看不出；而且 app 每 ~2s 轮询 /api/state
@@ -2714,22 +2714,16 @@ NIN=$(readtlog | wc -l)
   var ids=__enote.state.S.notes.map(function(n){return n.id});
   for(var i=0;i<ids.length;i++){ await A.api("/api/delete", {id: ids[i]}) }
   await A.refresh(true);
-  // 目标状态：列表空了并且 .empty 分支真的画出来（Vue 的 v-if 分支）。
   var tEmpty=await poll(function(){ return !!q(P+" .empty") },40,250);
   L("tEmpty="+tEmpty);
-  // 一个 token 一行：断言止的 NINT (\w+)=(.*) 是贪婪匹配，两个 token 写一行会被
-  // 当成一个值（empty 收到 "true emptyCards=0"），下一条则根本不存在。
   L("empty="+String(!!q(P+" .empty")));
-  L("emptyCards="+cards());
+  L("emptyCards="+rows());
   for(var i=0;i<ids.length;i++){ await A.api("/api/add", {text:"标题 "+i}) }
-  // 目标状态：卡片数回到删除前的条数。以前是 refresh + 睡 1200 + refresh + 睡 800，
-  // 机器忙时不够（restored 少几条，红的是测试的等待而不是产品），空闲时白等两秒。
-  var tRestore=await poll(async function(){ await A.refresh(true); return cards()>=ids.length },40,250);
-  L("tRestore="+tRestore); L("restored="+cards());
-  /* 显式字段断言（§9.17 审计「不要只断言数量」，步骤 14 收笔记这一半）：卡片上的
-     src / status 两个 chip 必须来自 state 里那条笔记的 source / status。以前只数卡片
-     条数：srcChip 全画「手动」、statusChip 全画空，条数照样对。定位走稳定 id
-     （NoteCard 根节点的 id 就是 n 拼笔记 id），不靠 DOM 顺序。 */
+  var tRestore=await poll(async function(){ await A.refresh(true); return rows()>=ids.length },40,250);
+  L("tRestore="+tRestore); L("restored="+rows());
+  /* 显式字段断言（§9.17 审计「不要只断言数量」，步骤 14 收笔记这一半）：行上的
+     src / status 两个 chip 必须来自 state 里那条笔记的 source / status。定位走稳定 id
+     （NoteRow 根节点的 id 就是 n 拼笔记 id），不靠 DOM 顺序。 */
   var cn0=__enote.state.S.notes[0]||{};
   var card=document.getElementById("n"+cn0.id);
   L("card0="+(card?"found":"no"));
@@ -2748,19 +2742,19 @@ NIN=$(readtlog | wc -l)
   L("clip="+String(!!q(P+" .clipbanner")));
   L("order="+((h.indexOf("missed")>=0 && h.indexOf("missed")<h.indexOf("clipbanner"))?"ok":"bad"));
   __enote.state.MISSED=null; __enote.state.S.info.clip=0; await render();
-  // 4) 删除：delNote → 对话框确认 → 卡片数必须掉（响应式链 + 对话框两条链一起测）
-  var n0=cards(), id=(__enote.state.S.notes[0]||{}).id;
-  // 走 __enote.actions 而不是裸全局 delNote：闸门② 的闭集只给 10 个函数，
-  // 多一个裸全局就要改一次闸门，而桥就在边上，没理由扩它。
-  if(id){ __enote.actions.delNote(id);
-    // 目标状态：确认框真的弹出来（delNote 走 dialog，按钮在 DOM 里才点得到）。
-    var tDlg=await poll(function(){ var e=q("#dlgYes"); return !!(e&&e.offsetParent) },30,200);  /* 18c：van-dialog 节点随开合创建/销毁，要按可见性轮询 */
-    L("tDlg="+tDlg);
-    var yes=q("#dlgYes"); L("dlg="+(yes?yes.textContent.trim():"none"));
-    if(yes) yes.click();
-    for(var i=0;i<40;i++){ await sleep(150); if(cards()<n0) break; }
+  // 4) 左划删除是两步：第一下只把按钮换成「确认删除」，第二下才真删。
+  //    按钮在 .note-swipe 后面（z-index 低），程序化 click 不受可见性影响；
+  //    这里测的是确认态与删除链，不是手势几何（手势在真机上肉眼验收）。
+  var n1=rows(), del0=q(P+" .note-del");
+  L("del1="+(del0?del0.textContent.trim():"none"));
+  if(del0){ del0.click(); await sleep(200); }
+  var del1=q(P+" .note-del");
+  L("del2="+(del1?del1.textContent.trim():"none"));
+  L("delAfter1="+rows());
+  if(del1){ del1.click();
+    for(var i=0;i<40;i++){ await sleep(150); if(rows()<n1) break; }
   }
-  L("delBefore="+n0); L("delAfter="+cards());
+  L("delBefore="+n1); L("delAfter="+rows());
   L("ndone=1");
 })()' > "$TMPDIR/jsnint.json"
 # jseval 钩子只在 .devmode 存在时干活，上一块刚把它删了；不重新 touch 就是空跑。
@@ -2781,42 +2775,47 @@ for l in sys.stdin:
 assert d.get("ndone") == "1", "NINT 载荷没跑完（无 ndone）：前端抛异常了？已收到=%s" % sorted(d)
 n = int(d["cards"])
 assert n > 0, "Notes 页没卡片，本步断言会是空跑"
-# 展开：clamp 类必须少一个，按钮文案必须翻成「收起」
-assert int(d["clampAfter"]) < int(d["clampBefore"]), \
-  "点「展开详情」后正文仍是收起态（clamp %s→%s）：响应式链断了，Vue 没重渲染" % (
-    d["clampBefore"], d["clampAfter"])
-assert d["expAfter"] == "收起", "展开后按钮文案该是「收起」, got %r" % d["expAfter"]
+# 点行开详情页：全屏弹层挂上、标题/正文真的来自那条笔记；关掉后不留 DOM。
+assert d.get("row") == "found", "Notes 页没有 .note-row .note-swipe，本步断言会是空跑"
+assert int(d["tDet"]) >= 0, "点笔记行没打开详情页（#sheetBody .note-detail 一直不出现）"
+assert d.get("detailTitle"), "详情页标题是空的（NoteDetailView 没读到 NOTE_DETAIL.id）"
+assert d.get("detailBody") == "true", "详情页没画正文（.note-detail .body），点开看到的是空页"
+assert int(d["tClosed"]) >= 0, "关掉详情页后 .note-detail 还留在 #sheetBody 里"
 assert d["empty"] == "true", "笔记清空后没出空态块（.empty）：Vue 的 v-if 分支没生效"
 assert int(d["emptyCards"]) == 0, \
-  "走 /api/delete 清空后卡片数不是 0（实际 %s）：SR.notes 遮蔽又回来了" % d["emptyCards"]
-assert int(d["restored"]) == n, "恢复笔记后卡片数不对（%s→%s）" % (n, d["restored"])
+  "走 /api/delete 清空后行数不是 0（实际 %s）：SR.notes 遮蔽又回来了" % d["emptyCards"]
+assert int(d["restored"]) == n, "恢复笔记后行数不对（%s→%s）" % (n, d["restored"])
 # 显式字段（步骤 14 收 §9.17 审计的笔记侧那一半）：src / status 两个 chip 的文案
 # 必须从 state 的 source / status 来，不是写死的。SRC_CHIP / STATUS_CHIP 是
-# app.js 里 srcChip / statusChip 的文案表，三处（app.js / 本表 / 真机 DOM）对不上就红。
+# 组件里的文案表，三处（模板 / 本表 / 真机 DOM）对不上就红。
 SRC_CHIP = {"manual-text": "手动", "clipboard-text": "剪贴板", "clipboard-image": "剪贴板图片",
             "share-text": "分享文字", "share-image": "分享图片", "manual-image": "图片"}
 STATUS_CHIP = {"queued": "排队中", "parsing": "AI 解析中", "raw": "仅原文", "error": "失败"}
 assert d.get("card0") == "found", \
-  "稳定 id n<id> 找不到卡片（id=%s）：NoteCard 的 :id 断了，本用例在量空气" % d.get("cardId")
+  "稳定 id n<id> 找不到行（id=%s）：NoteRow 的 :id 断了，本用例在量空气" % d.get("cardId")
 chips = [x for x in (d.get("cardChips") or "").split("|") if x]
-assert len(chips) >= 2, "卡片上没出 src/status chip（实际 %r）：metaHTML 断了" % d.get("cardChips")
+assert len(chips) >= 2, "行上没出 src/status chip（实际 %r）：NoteMeta 断了" % d.get("cardChips")
 srcs = d.get("cardSrc") or "manual-text"
 assert SRC_CHIP.get(srcs, "手动") in chips[0], \
-  "source=%s 的卡片第一个 chip 不是「%s」（实际 %r）：srcChip 的映射断了" % (srcs, SRC_CHIP.get(srcs, "手动"), chips[0])
+  "source=%s 的行第一个 chip 不是「%s」（实际 %r）：srcChip 的映射断了" % (srcs, SRC_CHIP.get(srcs, "手动"), chips[0])
 stt = d.get("cardStatus") or ""
 if stt == "done":
     assert chips[1].startswith("✦ AI"), \
-      "status=done 的卡片第二个 chip 不是 AI 标记（实际 %r，aiModel=%r）" % (chips[1], d.get("cardModel"))
+      "status=done 的行第二个 chip 不是 AI 标记（实际 %r，aiModel=%r）" % (chips[1], d.get("cardModel"))
 else:
     assert STATUS_CHIP.get(stt, "") and STATUS_CHIP[stt] in chips[1], \
-      "status=%s 的卡片第二个 chip 不是「%s」（实际 %r）：statusChip 的映射断了" % (stt, STATUS_CHIP.get(stt, ""), chips[1])
+      "status=%s 的行第二个 chip 不是「%s」（实际 %r）：statusChip 的映射断了" % (stt, STATUS_CHIP.get(stt, ""), chips[1])
 assert d["missed"] == "true", "造了 MISSED 数据但 .missed 横幅没渲染"
 assert d["clip"] == "true", "造了 clip 计数但 .clipbanner 横幅没渲染（live() 没包？）"
 assert d["order"] == "ok", "首页横幅顺序不对：该是错过提醒 → 新截图 → 剪贴板"
-assert d["dlg"] == "删除", "delNote 没弹确认框, got %r" % d["dlg"]
+# 两步删除：第一下文案必须变「确认删除」，且行数一点没掉；第二下才删掉一条。
+assert d.get("del1") == "删除", "删除按钮初始文案不是「删除」，got %r" % d.get("del1")
+assert d.get("del2") == "确认删除", "第一次点删除没进确认态（按钮文案 %r）" % d.get("del2")
+assert int(d["delAfter1"]) == int(d["delBefore"]), \
+  "第一次点删除就删了（%s→%s）：两步确认没生效" % (d["delBefore"], d["delAfter1"])
 assert int(d["delAfter"]) == int(d["delBefore"]) - 1, \
-  "删除后卡片数没掉（%s→%s）：删除走了但视图没重绘" % (d["delBefore"], d["delAfter"])
-print("  ok (展开/空态/三横幅/删除四条交互在 Vue 路径上都真生效，卡片 %d→%d，"
+  "第二次点确认后行数没掉（%s→%s）：删除走了但视图没重绘" % (d["delBefore"], d["delAfter"])
+print("  ok (详情页/空态/三横幅/两步删除四条交互在 Vue 路径上都真生效，行 %d→%d，"
       "src/status chip 文案跟着 state 走)" % (n, int(d["delAfter"])))
 '
 asroot_global "rm -f '$DATA/enote/.devmode'"

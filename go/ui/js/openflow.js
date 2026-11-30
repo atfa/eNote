@@ -6,22 +6,20 @@
 // `tab` 是 app.js 的 var，ESM 的 import 绑定只读，切页签走 app.js 的 setTabTo()（同 setQ）；
 // `open` 是 OPENB.v 那个 reactive 代理，写属性（open[id]=true）不算写绑定，安全。
 // dueMs 由 app.js 再导出（remindflow.js 从 app.js 拿它），搬过来只是换了定义处。
-import { S, open, setTab, setTabTo, refresh } from './app.js'
+import { S, setTab, setTabTo, refresh } from './app.js'
+import { openNoteDetail } from './noteflow.js'
 import { toast } from './netflow.js'
 
 function openNote(id){
   if(!id) return;
-  setTabTo('notes'); open[id]=true; setTab(true); refresh();
-  setTimeout(function(){var el=document.getElementById('n'+id);
-    if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
-    else toast('这条笔记已删除');}, 300);
+  setTabTo('notes'); setTab(true); refresh();
+  openNoteDetail(id);
 }
-/* 通知点进来：展开这条笔记并定位到那一条待办（滚过去 + 亮一下）*/
+/* 通知点进来：打开这条笔记的详情页，并定位到那一条待办（滚过去 + 亮一下）*/
 function openTodo(nid, tid){
   if(!nid) return;
-  var n = (S.notes||[]).filter(function(x){return x.id===nid})[0];
-  if(n) open[nid] = true;
   setTabTo('notes'); setTab(true); refresh();
+  openNoteDetail(nid);
   openTodoFocus(nid, tid, 0);
 }
 function openTodoFocus(nid, tid, tries){
@@ -54,8 +52,7 @@ function toAlarm(nid,tid,ev){
   Android.setAlarm(dueMs(t.due), t.text);
 }
 
-function jump(id){ setTabTo('notes'); open[id]=true; setTab(true); refresh();
-  setTimeout(function(){var el=document.getElementById('n'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},250); }
+function jump(id){ setTabTo('notes'); setTab(true); refresh(); openNoteDetail(id); }
 /* app.js 把 openNote / openTodo / jump / toCalendar / toAlarm 挂进 HOST 与导出表，
    把 window.openNote / window.openTodo 留给 Java 侧的通知入口（桥在 app.js）。 */
 export { openNote, openTodo, openTodoFocus, jump, dueMs, toCalendar, toAlarm }

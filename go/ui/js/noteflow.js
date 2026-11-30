@@ -6,7 +6,8 @@
 // （ES module 的 import 是只读绑定，直接赋值会在链接期就 SyntaxError，同 SRK 那条教训）。
 // seen / justDone 这两张表只有本簇读写（enterCls / clearSeen / toggle / todoEnterCls /
 // clearEnter），所以它们跟着搬成模块私有，app.js 那边连 var 都不留。
-import { S, open, expAnim, busy, refresh, render, askDel } from './app.js'
+import { S, open, expAnim, busy, refresh, render, askDel, pageSheetVue, closeSheet } from './app.js'
+import { NOTE_DETAIL } from './statebox.js'
 import { api, toast } from './netflow.js'
 import { saveSettings } from './settingsflow.js'
 
@@ -58,6 +59,27 @@ function delNote(id){
     api('/api/delete', {id:id}).then(function(){ toast('已删除'); refresh(); });
   });
 }
+/* 首页左划后的两步删除：第一下只把按钮变成「确认删除」，第二下才真的删。
+   详情页里仍旧走 delNote（对话框），两条路径互不影响。 */
+function deleteNoteNow(id){
+  if(!id) return Promise.resolve(false);
+  return api('/api/delete', {id:id}).then(function(r){
+    if(r && r.ok){
+      toast('已删除');
+      if(NOTE_DETAIL.id === id){ NOTE_DETAIL.id = ''; closeSheet(); }
+    } else {
+      toast('删除失败' + (r && r.error ? '：' + r.error : ''));
+    }
+    refresh();
+    return !!(r && r.ok);
+  }, function(e){ toast('删除失败：' + e); return false; });
+}
+/* 点首页的笔记行：不是把卡片原地展开，而是开一个全屏详情页（返回键先关它）。 */
+function openNoteDetail(id){
+  if(!id) return;
+  NOTE_DETAIL.id = id;
+  return pageSheetVue('noteDetail', '笔记详情', 'note-detail');
+}
 function reocr(id){ if(!window.Android){toast('图片识别只在 app 内可用');return;}
   toast('正在识别图片…'); Android.reocr(id); setTimeout(refresh,1500); setTimeout(refresh,5000); }
 /* 重新识别语音（P18）：回源笔记里的音频附件（SttHelper 识别的 16k WAV）重跑离线识别，
@@ -73,4 +95,4 @@ function toggleAI(){ var s=S.settings; s.useAI=!s.useAI; saveSettings(); }
    app.js 转取的（filesflow / statsflow / tabflow），todoEnterCls 给 app.js 的 todoRowCls，
    clearEnter 给 app.js 的 render()，ANIMLOCK 给 app.js 的 refresh()。 */
 export { expand, toggle, keyOf, todoEnterCls, clearEnter, enterCls, clearSeen,
-  delTodo, reparse, delNote, reocr, revoice, toggleAI, ANIMLOCK }
+  delTodo, reparse, delNote, deleteNoteNow, openNoteDetail, reocr, revoice, toggleAI, ANIMLOCK }

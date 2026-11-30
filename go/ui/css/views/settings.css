@@ -21,3 +21,12 @@
 .backup-files{display:grid;gap:var(--s2);list-style:none;padding:0;margin:var(--s3) 0}
 .backup-files .backup-file{width:100%;display:grid;gap:var(--s1);text-align:left;overflow-wrap:anywhere;white-space:normal}
 .backup-file small{color:var(--dim2);font-size:var(--fs-xs)}
+
+/* ---------- 关于页（设置 → 关于） ---------- */
+.about-brand{display:flex;flex-direction:column;align-items:center;gap:var(--s1);
+  padding:var(--s5) 0 var(--s4)}
+.about-brand img{width:72px;height:72px;border-radius:var(--r3)}
+.about-brand h2{margin:0;font-size:var(--fs-xl)}
+.about-brand p{margin:0;font-size:var(--fs-sm);color:var(--dim)}
+.about-page .card{margin-top:var(--s2)}
+.about-page .kv span:last-child{color:var(--dim);text-align:end;word-break:break-all}

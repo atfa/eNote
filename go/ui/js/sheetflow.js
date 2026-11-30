@@ -4,7 +4,7 @@
 // 从 app.js 拿的（$ / VUE_SHEETS）全部只在函数体里读，求值期谁都不碰谁。
 // sheetGen 是模块自己的私有状态（只有这两个开启入口 bump 它），不导出。
 // cssMs 是 closeSheet 的私有工具（收场时长只从样式表读），也不导出。
-import { nextTick, mountSheet, unmountAllSheets } from './vue.js'
+import { nextTick, mountSheet, unmountSheet, unmountAllSheets } from './vue.js'
 import { shell } from './shell.js'
 import { VUE_SHEETS } from './app.js'
 import { $ } from './domutil.js'
@@ -16,6 +16,7 @@ import { $ } from './domutil.js'
    after-leave，所以上面这条只剩「开」这一侧要防。 */
 var sheetGen = 0;
 var sheetBack = null;
+var subGen = 0, subName = '';
 function sheetVersion(){ return sheetGen }
 /* 弹层开合（步骤 15 之后只有一条路径）：状态写进 shell.sheet，SheetHost 渲染外壳，
    内容交给 VUE_SHEETS 里的组件挂载。两种形态：
@@ -51,9 +52,12 @@ function pageSheetVue(name, title, kind, onBack){
 }
 /* 卡片形态（底部弹出）：外壳（.grip + .pclose）由 SheetHost 渲染，内容挂在 #sheetBody。
    迁移前是 `p.innerHTML = '<div class="grip"></div><button class="pclose" …>' + html`，
-   现在 html 那一层包在 #sheetBody 里（唯一的结构差别，CSS 已跟上）。 */
-function sheetVue(name, full, kind){
-  sheetBack = null;
+   现在 html 那一层包在 #sheetBody 里（唯一的结构差别，CSS 已跟上）。
+   第 4 个参数 onBack 与 pageSheetVue 同义（P19）：从某个弹层里再开的弹层（设置弹层里的
+   运行日志 / AI 调用记录）靠它把「关闭」接回上一层，否则 closeSheet 直接把整个弹层收掉，
+   用户看到的是「关掉日志回到我的页」。 */
+function sheetVue(name, full, kind, onBack){
+  sheetBack = onBack || null;
   sheetGen++;
   var gen = sheetGen;
   unmountAllSheets();
@@ -73,8 +77,7 @@ function sheetVue(name, full, kind){
   });
 }
 /* 样式表是动画时长的唯一来源：这里读 tokens.css 的 --d1（"110ms"）换算成毫秒。
-   单位要认：CSS 时长写成 110ms 时 parseFloat 给的就是毫秒数，写成 .2s 才是秒。 */
-function cssMs(name){
+   单位要认：CSS 时长写成 110ms 时 parseFloat 给的就是毫秒数，写成 .2s 才是秒。 */function cssMs(name){
   var s = '';
   try{ s = String(getComputedStyle(document.documentElement).getPropertyValue(name)).trim() }
   catch(e){ return 0 }
@@ -82,7 +85,39 @@ function cssMs(name){
   if(!isFinite(v) || v <= 0) return 0;
   return /ms$/.test(s) ? Math.round(v) : Math.round(v * 1000);
 }
+/* ---------- 第二层弹层（P19）----------
+   从某个弹层里再开的弹层（设置弹层里的运行日志 / AI 调用记录）。主层只有一槽，
+   走 sheetVue 会把设置页顶掉（遮罩后面变成「我的」页，关掉后设置页重建、滚回顶部）；
+   这一层不动主层：设置页不拆不重建，遮罩后面就是它，关掉后停在原来的滚动位置。 */
+function subSheetVue(name, full, kind){
+  subGen++;
+  var gen = subGen;
+  subName = name;
+  shell.sub.kind = kind || '';
+  shell.sub.full = !!full;
+  shell.sub.mounted = true;
+  shell.sub.on = true;
+  return nextTick(function(){
+    if(gen !== subGen) return;
+    var el = document.getElementById('subSheetBody');
+    if(!el) return;
+    mountSheet(name, el, VUE_SHEETS[name]);
+    var p = document.getElementById('subpanel');
+    if(p) p.scrollTop = 0;
+  });
+}
+function closeSubSheet(){
+  if(!shell.sub.on) return;
+  shell.sub.on = false;
+  var ms = cssMs('--d1');
+  if(!ms){ shell.sub.mounted = false; unmountSheet(subName); return }
+  setTimeout(function(){ if(!shell.sub.on){ shell.sub.mounted = false; unmountSheet(subName) } }, ms + 20);
+}
+/** 第二层 van-popup 的 @vue:unmounted：只拆它自己那个 app（主层还在下面） */
+function subSheetLeft(){ unmountSheet(subName) }
+
 function closeSheet(){
+  if(shell.sub.on || shell.sub.mounted){ closeSubSheet(); return; }   // 返回键 / 点遮罩先收上层
   if(!shell.sheet.on) return;
   if(sheetBack){
     var back = sheetBack;
@@ -116,4 +151,4 @@ function sheetLeft(){
 /* app.js 把 pageSheetVue / sheetVue 挂进各弹层的入口函数，把 closeSheet / sheetLeft
    挂进 HOST（SheetHost 的 @click-overlay / @vue:unmounted）；clipflow / missedflow /
    settingsflow / shotflow 都从 app.js 拿 pageSheetVue，所以 app.js 那边继续再导出。 */
-export { pageSheetVue, sheetVue, closeSheet, sheetLeft, sheetVersion }
+export { pageSheetVue, sheetVue, closeSheet, sheetLeft, sheetVersion, subSheetVue, closeSubSheet, subSheetLeft }

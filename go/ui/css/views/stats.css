@@ -6,21 +6,38 @@
    原文位置：go/ui.html 521-578（我的页、活动柱状图、全屏设置面板、通知高亮）
    拆分是连续区间，层叠顺序与拆分前逐字节一致；不要在这里重排规则顺序。 */
 
-/* --- 我的页头部（R6）：静态装饰，不做入场动画（过度设计已删）--- */
-.hero{position:relative;overflow:hidden;border-radius:var(--r3);padding:var(--s4);margin:var(--s3) 0 var(--s2);
+/* --- 我的页头部（R6 / P19）：logo + 一句话 + 右上角齿轮（设置入口）---
+   统计数字不再在 hero 里（下面的 statgrid 是它们的家），hero 只留身份与入口。
+
+   两条真坑，改之前先读完：
+   1) hero 是 sticky 的（顶栏在 mine 页被 shell.css 隐了，hero 就是这一页的顶栏）。
+      它得自己补上 safe-area 顶部内边距，否则粘到顶时 logo 钻到状态栏底下；
+      齿轮的 top 同理要加 --safe-t，才跟 logo 那一行对齐。
+      z-index:20 与 .topbar 同级（两者不同时在场），底栏 30、弹层 2000+ 都在它上面。
+   2) 齿轮的 z-index 必须严格大于 .hrow。两者都是定位元素且同为 z-index:1 时，
+      DOM 里在后的 .hrow 盖在齿轮上（它是个通栏 flex 盒，padding-right 那块区域正好
+      在齿轮上），点齿轮实际点中的是 .hrow —— 症状就是「按到了但没反应」。
+   齿轮尺寸跟 .iconbtn（38px）对齐取 40px：34px 在手机上明显偏小，指尖对不准。 */
+.hero{position:sticky;top:0;z-index:20;overflow:hidden;border-radius:var(--r3);
+  padding:calc(var(--s4) + var(--safe-t)) var(--s4) var(--s4);margin:0 0 var(--s2);
   background:var(--grad);color:var(--on-grad);box-shadow:var(--sh)}
 .hero:after{content:"";position:absolute;right:-46px;top:-56px;width:190px;height:190px;border-radius:50%;
   background:radial-gradient(circle,rgba(255,255,255,.26),rgba(255,255,255,0) 70%);pointer-events:none}
-.hero .hrow{display:flex;align-items:center;gap:var(--s3);position:relative;z-index:1}
+.hero .hrow{display:flex;align-items:center;gap:var(--s3);position:relative;z-index:1;
+  padding-right:calc(var(--s6) + var(--s5))}   /* 给右上角齿轮让位：s3(齿轮右边距) + 40px(齿轮) + 间隙 */
 .hero .hlogo{flex:0 0 46px;height:46px;border-radius:var(--r2);background:rgba(255,255,255,.2);border:var(--hair) solid rgba(255,255,255,.34);overflow:hidden}
 .hero .hlogo img{width:100%;height:100%;display:block;object-fit:cover}
 .hero h1{margin:0;font-size:var(--fs-xl);font-weight:800;letter-spacing:.5px}
 .hero p{margin:var(--s1) 0 0;font-size:var(--fs-sm);opacity:.85}
-.hero .hstats{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3);position:relative;z-index:1}
-.hero .hstats span{display:inline-flex;align-items:center;gap:var(--s1);padding:var(--s1) var(--s2);border-radius:var(--r-pill);
-  background:rgba(255,255,255,.17);border:var(--hair) solid rgba(255,255,255,.26);font-size:var(--fs-xs);
-  font-variant-numeric:tabular-nums}
-.hero .hstats .ic{width:12px;height:12px}
+.hero .hero-gear{position:absolute;top:calc(var(--s3) + var(--safe-t));right:var(--s3);z-index:2;
+  width:40px;height:40px;
+  display:flex;align-items:center;justify-content:center;border-radius:var(--r-pill);
+  background:rgba(255,255,255,.18);border:var(--hair) solid rgba(255,255,255,.34);color:var(--on-grad);
+  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+.hero .hero-gear .ic{width:20px;height:20px}
+/* :active 用 scale 不用 rotate：旋转会把图标从指尖下转走，看起来像没按到（与 .iconbtn 一致） */
+.hero .hero-gear:active{background:rgba(255,255,255,.36);transform:scale(.9)}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin:var(--s2) 0}
 .stat{background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r2);padding:var(--s3) var(--s2);text-align:center;
   box-shadow:var(--sh)}
@@ -58,8 +75,3 @@
 .mine-action.danger .lico{background:var(--bad-s)}
 .mine-chevron{color:var(--dim2);font-size:var(--fs-lg)}
 .mine-status{padding:var(--s1) 0 var(--s2)}
-.mine-status summary{padding:var(--s1) 0;color:var(--dim);font-size:var(--fs-sm);cursor:pointer}
-.mine-usage{margin:var(--s4) 0}
-.mine-usage > summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer}
-.mine-usage > summary::-webkit-details-marker{display:none}
-.mine-usage[open] > summary .mine-chevron{transform:rotate(90deg)}

@@ -13,13 +13,13 @@
    4. 事件用 @click="H.xxx(...)"，函数名必须 ⊆ 导出表（闸门①(a)）。 */
 
 import { Vue } from '../vue.js'
-import { StripBar, MissedBanner, ShotBanner, ClipBanner, EmptyState, NoteCard } from '../components.js'
+import { StripBar, MissedBanner, ShotBanner, ClipBanner, EmptyState, NoteRow } from '../components.js'
 
 const { computed, inject } = Vue
 
 export const NotesView = {
   name: 'NotesView',
-  components: { StripBar, MissedBanner, ShotBanner, ClipBanner, EmptyState, NoteCard },
+  components: { StripBar, MissedBanner, ShotBanner, ClipBanner, EmptyState, NoteRow },
   setup(){
     const H = inject('H');
     const list = computed(() => H.notesFiltered());
@@ -40,6 +40,6 @@ export const NotesView = {
 <shot-banner></shot-banner>
 <clip-banner></clip-banner>
 <empty-state v-if="!list.length" :icon="empty.icon" :title="empty.t" :sub="empty.sub"></empty-state>
-<note-card v-for="(n,k) in list" :key="n.id" :n="n" :k="k"></note-card>
+<note-row v-for="(n,k) in list" :key="n.id" :n="n" :k="k"></note-row>
 `
 }

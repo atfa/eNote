@@ -58,7 +58,8 @@ import { MISSED, loadMissed, missedSheet, missedDone, missedGoTodos, missedDismi
 import { LLMTEST, testLLM, LOGDATA, DEBUGDATA, showLog, showDebug, refreshDebug } from './logflow.js'
 import { setTab, moveInd, tabPick, brandGo, fabAct, fabHold } from './tabflow.js'
 import { expand, toggle, todoEnterCls, clearEnter, enterCls, clearSeen, delTodo,
-         reparse, delNote, reocr, revoice, toggleAI, ANIMLOCK } from './noteflow.js'
+         reparse, delNote, deleteNoteNow, openNoteDetail, reocr, revoice, toggleAI,
+         ANIMLOCK } from './noteflow.js'
 import { todoRowCls, notesFiltered, groupTodos, rank, hit } from './listflow.js'
 import { now, fmtTime, relTime } from './timeflow.js'
 import { toast, api, apiTimeout, errText, REQ_TIMEOUT_MS, setApiFail, apiFail } from './netflow.js'
@@ -80,7 +81,7 @@ import { SR, SRK, searchNow, searchInput, searchClear } from './searchflow.js'
 import { FORMS, formSet, addSheet, addNote, addTodoSheet, addTodo, DRAFTMEDIA,
          draftHasContent, pickDraftImage, pickDraftFile, removeDraftFile } from './addflow.js'
 import { dialog, closeDlg, askDel, uiDialog, uiBackKey } from './dlgflow.js'
-import { pageSheetVue, sheetVue, closeSheet, sheetLeft } from './sheetflow.js'
+import { pageSheetVue, sheetVue, closeSheet, sheetLeft, closeSubSheet, subSheetLeft } from './sheetflow.js'
 import { openNote, openTodo, openTodoFocus, jump, dueMs, toCalendar, toAlarm }
          from './openflow.js'
 import { prefs, P, prefQS, flattenPrefs, savePrefs, CUR, themeOf, applyTheme, setTheme }
@@ -88,7 +89,7 @@ import { prefs, P, prefQS, flattenPrefs, savePrefs, CUR, themeOf, applyTheme, se
 import { cdText, cdCls, syncReminders, exactGranted, askExact, notifyGranted, askNotify, testNotify, testNotifyDelayed, openNotifySettings,
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
-         clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings } from './settingsflow.js'
+         clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet } from './settingsflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, delAttach,
          pickNoteAttachments, openNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -174,6 +175,7 @@ var HOST = setHost({
   now: now, cdCls: cdCls, cdText: cdText, toCalendar: toCalendar, toAlarm: toAlarm,
   clipHint: function(){ return !!(window.Android && Android.clipHint && Android.clipHint() === '1') },
   expand: expand, reparse: reparse, reocr: reocr, addTodoSheet: addTodoSheet, delNote: delNote,
+  deleteNoteNow: deleteNoteNow, openNoteDetail: openNoteDetail,
   revoice: revoice, editNoteDescription: editNoteDescription,
   pickNoteAttachments: pickNoteAttachments, openNoteAttachments: openNoteAttachments,
   missedSheet: missedSheet, shotSheet: shotSheet, shotSetup: shotSetup, askShotPerm: askShotPerm,
@@ -191,6 +193,7 @@ var HOST = setHost({
   brandGo: brandGo, tabPick: tabPick, fabAct: fabAct, fabHold: fabHold,
   searchInput: searchInput, searchClear: searchClear,
   closeSheet: closeSheet, sortSheet: sortSheet, sheetLeft: sheetLeft,
+  closeSubSheet: closeSubSheet, subSheetLeft: subSheetLeft,
   dlgOk: function(){ closeDlg(true) }, dlgCancel: function(){ closeDlg(false) },
   hit: hit, rank: rank,
   toggle: toggle, jump: jump, render: render,
@@ -259,8 +262,8 @@ var HOST = setHost({
   toggleKeepAlive: toggleKeepAlive, toggleAI: toggleAI, setTheme: setTheme,
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
-  settingsSheet: settingsSheet, scanShotsNow: scanShotsNow, rescanShots: rescanShots,
-  clearShots: clearShots
+  settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
+  rescanShots: rescanShots, clearShots: clearShots
 });
 
 /* 步骤 17m：每个 app 的宿主接口只给「这棵组件树真正读到的那些 key」。
@@ -272,21 +275,19 @@ var HOST = setHost({
    表里、表里不许列这棵树没读的 key。app id 就是挂载点的名字：view:<tab> / sheet:<name> /
    shell:<容器 id>（shell.js 的 mount(id, def)）。 */
 var HOST_KEYS = {
-  /* view:notes     组件根 NotesView，32 个 key */
-  'view:notes': ['MISSED', 'S', 'SHOTFLAGS', 'SR', 'addTodoSheet', 'cdCls', 'cdText', 'clipHint',
-    'clipSheet', 'delNote', 'editNoteDescription', 'enterCls', 'expand', 'fmtTime', 'importClip', 'missedSheet',
-    'notesFiltered', 'now', 'open', 'openAttach', 'openNoteAttachments', 'pickNoteAttachments', 'reocr', 'reparse', 'revoice', 'searchNow', 'shotGo', 'srErr',
-    'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
+  /* view:notes     组件根 NotesView，15 个 key（首页是紧凑行，打开详情后才有全套操作） */
+  'view:notes': ['MISSED', 'S', 'SHOTFLAGS', 'clipHint', 'clipSheet', 'deleteNoteNow',
+    'enterCls', 'fmtTime', 'importClip', 'missedSheet', 'notesFiltered', 'openNoteDetail',
+    'searchNow', 'shotGo', 'srErr'],
   /* view:todos     组件根 TodosView，16 个 key */
   'view:todos': ['P', 'S', 'SR', 'cdCls', 'cdText', 'enterCls', 'fmtTime', 'groupTodos', 'hit',
     'jump', 'now', 'rank', 'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
   /* view:files     组件根 FilesView，10 个 key */
   'view:files': ['FA', 'attachCardCls', 'attachGlyphName', 'delAttach', 'filesNow', 'fmtSize',
     'fmtTime', 'jump', 'openAttach', 'q'],
-  /* view:mine      组件根 StatsView，18 个 key */
-  'view:mine': ['S', 'SHOTFLAGS', 'ST', 'clearAllNotes', 'clearShots', 'exportJSON', 'fmtSize',
-    'folderSheet', 'importJSON', 'rescanShots', 'scanShotsNow', 'settingsSheet', 'shotSheet',
-    'showDebug', 'showLog', 'stErr', 'statCls', 'statsNow'],
+  /* view:mine      组件根 StatsView，6 个 key（P19：设置/截图/备份/诊断都搬进设置弹层，
+     这一页只读统计 + 齿轮开设置） */
+  'view:mine': ['ST', 'fmtSize', 'settingsSheet', 'stErr', 'statCls', 'statsNow'],
   /* sheet:shots    组件根 ShotsView，9 个 key */
   'sheet:shots': ['doImportShots', 'fmtClock', 'shotError', 'shotIgnoreSel', 'shotList',
     'shotLoading', 'shotPick', 'shotSel', 'shotSelAll'],
@@ -297,11 +298,14 @@ var HOST_KEYS = {
   'sheet:clip': ['clipDel', 'clipDelSel', 'clipError', 'clipItemCls', 'clipList', 'clipLoading',
     'clipMetaText', 'clipParse', 'clipParseText', 'clipPick', 'clipPrevText', 'clipSel',
     'clipSelAll', 'clipThumbText'],
-  /* sheet:settings 组件根 SettingsSheetView */
-  'sheet:settings': ['S', 'askBattery', 'askExact', 'askNotify', 'batteryIgnoring', 'testNotify', 'testNotifyDelayed', 'openNotifySettings',
-    'exactGranted', 'formInput',
-    'keepAliveOn', 'llmTest', 'notifyGranted', 'remindPending', 'SFORM', 'saveSettings',
-    'setTheme', 'testLLM', 'toggleAI', 'toggleKeepAlive'],
+  /* sheet:settings 组件根 SettingsSheetView，31 个 key（P19 接管截图捕获 / 备份与数据 /
+     运行与诊断三组，入口是我的页右上角的齿轮） */
+  'sheet:settings': ['S', 'SHOTFLAGS', 'SFORM', 'aboutSheet', 'askBattery', 'askExact', 'askNotify',
+    'batteryIgnoring', 'clearAllNotes', 'clearShots', 'exactGranted', 'exportJSON', 'folderSheet',
+    'formInput', 'importJSON', 'keepAliveOn', 'llmTest', 'notifyGranted', 'openNotifySettings',
+    'remindPending', 'rescanShots', 'saveSettings', 'scanShotsNow', 'setTheme', 'shotSheet',
+    'showDebug', 'showLog', 'testLLM', 'testNotify', 'testNotifyDelayed', 'toggleAI',
+    'toggleKeepAlive'],
   /* sheet:sort     组件根 SortSheetView，5 个 key */
   'sheet:sort': ['P', 'closeSheet', 'resetPrefs', 'setPref', 'tab'],
   /* sheet:missed   组件根 MissedSheetView，10 个 key */
@@ -318,6 +322,12 @@ var HOST_KEYS = {
   'sheet:backup': [],
   'sheet:noteAttachments': ['pickNoteAttachments'],
   'sheet:noteDescription': [],
+  /* sheet:noteDetail  组件根 NoteDetailView，首页点开后显示全部内容 */
+  'sheet:noteDetail': ['SR', 'addTodoSheet', 'cdCls', 'cdText', 'delNote', 'editNoteDescription',
+    'fmtTime', 'now', 'openAttach', 'openNoteAttachments', 'pickNoteAttachments', 'reocr',
+    'reparse', 'revoice', 'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
+  /* sheet:about  组件根 AboutSheetView，版本号直接读 Android 桥 / build.json */
+  'sheet:about': [],
   /* sheet:addtodo  组件根 AddTodoSheetView，2 个 key */
   /* sheet:addtodo  组件根 AddTodoSheetView，4 个 key（步骤 21 加 FORMS / formSet） */
   'sheet:addtodo': ['addTodo', 'formSet', 'FORMS', 'sheetArg'],
@@ -330,8 +340,8 @@ var HOST_KEYS = {
   /* shell:tabbar   组件根 TabBar，2 个 key */
   'shell:tabbar': ['tabPick'],
   'shell:fabRoot': ['fabAct', 'fabHold'],
-  /* shell:sheetRoot 组件根 SheetHost，3 个 key */
-  'shell:sheetRoot': ['SHOTPROG', 'closeSheet', 'sheetLeft'],
+  /* shell:sheetRoot 组件根 SheetHost，5 个 key */
+  'shell:sheetRoot': ['SHOTPROG', 'closeSheet', 'closeSubSheet', 'sheetLeft', 'subSheetLeft'],
   /* shell:dlgRoot  组件根 DialogHost，2 个 key */
   'shell:dlgRoot': ['dlgCancel', 'dlgOk'],
   /* shell:toastRoot 组件根 ToastHost，0 个 key */
@@ -390,10 +400,10 @@ shotFlags(function(){ render(); shotIntroOnce() });
 window.__enoteActions = {
   addNote, addTodo, addTodoSheet, api, askBattery, askExact,
   askNotify, askShotPerm, clearAllNotes, clipDel, clipDelSel, clipParse,
-  clipPick, clipSelAll, clipSheet, closeSheet, delAttach, delNote, sheetLeft,
+  clipPick, clipSelAll, clipSheet, closeSheet, delAttach, delNote, deleteNoteNow, sheetLeft,
   delTodo, doImportShots, expand, exportJSON, folderFilter, folderPick, folderPickShots,
   folderSave, folderSelAll, folderSheet, importClip, importJSON, jump,
-  missedDismiss, missedDone, missedGoTodos, missedSheet, openAttach,
+  missedDismiss, missedDone, missedGoTodos, missedSheet, openAttach, openNoteDetail,
   refresh, render, reocr, reparse, revoice, resetPrefs, rescanShots, saveSettings,
   scanShotsNow, settingsRefresh, settingsSheet, showDebug, showLog, sortSheet, statsNow,
   clearShots,

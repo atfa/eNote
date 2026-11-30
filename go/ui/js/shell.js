@@ -58,6 +58,12 @@ export const shell = reactive({
        步骤 16c：内容只剩 Vue 挂载一条路，mode:'html' 与 html 字段随六个字符串弹层一起删掉。 */
     page: false, full: false, title: '', kind: ''
   },
+  /* P19：弹层上再叠一层（运行日志 / AI 调用记录从设置弹层里开）。
+     以前它们走 sheetVue()，而弹层只有一个槽位（#sheetRoot 里那一个 van-popup），
+     开日志就把设置页顶掉：半透明遮罩后面是「我的」页，关掉后设置页重建、滚回顶部。
+     这一层是独立的 van-popup（Vant 的全局 z-index 递增，后开的天然在上面），
+     设置页不拆不重建，遮罩后面就是它，关掉后停在原来的滚动位置。 */
+  sub: { on: false, mounted: false, full: false, kind: '' },
   toast: { on: false, msg: '' },
   dlg: { on: false, title: '', body: '', ok: '确定', cancel: '取消', danger: false, noCancel: false }
 });
@@ -161,6 +167,15 @@ export const SheetHost = {
     <div class="pbody" id="sheetBody"></div>
   </div>
   <div class="panel" id="panel" v-else :class="{full: s.sheet.full}" :data-kind="s.sheet.kind || null"><div class="grip"></div><button class="pclose" @click="H.closeSheet()" aria-label="关闭">✕</button><div id="sheetBody"></div></div>
+</van-popup>
+<!-- P19：第二层弹层（运行日志 / AI 调用记录）。结构、动画、收场与主层同款（同一套
+     .sheet / .panel / .sheet-ovl 规则），只是挂在主层之上、关掉只拆自己。 -->
+<van-popup v-if="s.sub.mounted" id="subsheet" :show="true" position="bottom"
+           :class="['sheet', s.sub.on ? 'on' : 'closing']"
+           :overlay-class="s.sub.on ? 'sheet-ovl' : 'sheet-ovl sheet-closing'"
+           :close-on-click-overlay="true" @click-overlay="H.closeSubSheet()"
+           @vue:unmounted="H.subSheetLeft">
+  <div class="panel" id="subpanel" :class="{full: s.sub.full}" :data-kind="s.sub.kind || null"><div class="grip"></div><button class="pclose" @click="H.closeSubSheet()" aria-label="关闭">✕</button><div id="subSheetBody"></div></div>
 </van-popup>
 <!-- 步骤 17j：截图导入进度层从「app.js 里另起一个 Vue app 挂进 #shotOvlRoot」改成
      外壳组件里的 <teleport>。它要活过弹层（shotsImported 之后 AI 解析还在跑，

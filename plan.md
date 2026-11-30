@@ -5104,3 +5104,42 @@ cancelGone 撤销。）
 5. **白名单**：`EventSource` 加进 ui_test.js 两处（BUILTIN 行 185 + JS_GLOBALS 行 506），122 闸门全绿。`/api/events` 不进 GET-ping 列表（流式端点用真服务器 + bufio 测首帧）。
 
 6. **验收（最终 build）**：`GO_TEST=1 ./build.sh` 绿（go test `TestEventsStreamAndBroadcast` + `TestEventsHubConcurrent` 8 goroutine）、`./install.sh` Success、`node tools/ui_test.js` **122 ok / 0 FAIL**、`./test.sh --vd` **33/33 steps PASS（41 ok / 0 FAIL）**、真机 SSE 链路探针（connected 首帧进 onmessage、clipset 事件到达 `EVP3 recv0=2 last0=clips`）、三套 DOM 等价工具全部一致。本轮改动：`go/events.go` `go/bus.js` 新增；`go/{clip,config,shots,store,web,web_test}.go` `go/ui/js/{app,views/clip}.js` `test.sh` `tools/ui_test.js` 修改。
+
+## 9.96 「我的」页只讲「我的」：统计上屏 + 右上角齿轮开设置（P19）
+
+R5 当年写的是「我的页展示统计信息；设置按钮移到这里」，落地时做反了：设置行占满整页，
+统计缩成 hero 里四个胶囊加一个折叠 `details`。本轮把主客摆正。
+
+1. **我的页（`go/ui/js/views/stats.js`）**：`StatsHero`（logo + 应用名 + 一句话 + 右上角齿轮）
+   → `数据统计` 六格 → 近 7 天柱状 → 笔记状态（含新加的 `本地数据占用`）→ 常见标签。
+   删掉四组入口行（应用设置 / 截图捕获 / 备份与数据 / 运行与诊断）与整个 `details` 折叠块，
+   `setup()` 里跟着删掉不再被模板引用的 `shotSubs` / `i`（闸门⑮ 的「死代码」半边）。
+   `StatsView` 的 `components` 注册表同步成 `{ StatsStat, StatsChart, StatsHero, StatsNotesCard }`。
+
+2. **齿轮（`go/ui/js/components/blocks.js`）**：`StatsHero` 去掉 `st` prop，模板里加
+   `<button class="hero-gear" type="button" aria-label="设置" @click="H.settingsSheet()">`。
+   绝对定位在 hero 右上角，`z-index:1`（`hero:after` 那个装饰圆在 z-index 0，不压住它）；
+   `.hrow` 加 `padding-right:var(--s6)` 让文字不与齿轮重叠。图标用现成的 `i-settings`
+   （44 个图标零新增，闸门⑰ 的图标棘轮不动）。
+
+3. **搬进设置弹层（`go/ui/js/views/settings.js`）**：`截图捕获` / `备份与数据` / `运行与诊断`
+   三组原样搬过来（`StatsLi` 从 `views/stats.js` 搬进 `components/blocks.js` 供两边共用，
+   `StatsRunCard` 直接 import），`采集` 组补一行 `截图捕获` 入口。弹层从 7 组变 10 组，
+   `components` 注册表加 `StatsLi` / `StatsRunCard`，`setup()` 补 `shotSubs` computed。
+
+4. **闸门与探针**：`HOST_KEYS` 用 `.test/host_split.py --emit` 重跑（`view:mine` 18 → 6，
+   `sheet:settings` 20 → 31）；`tools/ui_test.js` 的分组契约改成数设置面板的 10 组，新增
+   「我的页直接显示统计」与「设置入口是 hero 齿轮」两条签名（124 → 126 项），`CLOSED_FN`
+   加回 `settingsSheet`（test.sh 的计数用例现在要在载荷里开设置面板）；`test.sh` 两处探针
+   跟着改（计数探 `#sheet .panel`，设置入口真点 `#view .hero-gear`）。
+
+5. **视觉记录**：`.test/shots_mine10.sh`（新增，只跑 `tools/shots_vue.sh` 的步骤 10）重生成
+   `docs/shots/vue-{stats,settings}-{light,dark}.png`。启动配方必须照抄 `test.sh --vd` 的
+   开头（唤醒 + 关锁屏 + wake_lock + `vd.sh destroy/create` 再起）：Vivo 的
+   `SafeActivityOptions` 会拒「在虚拟屏上起新任务」，app 不在那块屏上时 `am start --display`
+   直接 SecurityException，四张图全是桌面。
+
+6. **验收**：root 下 `GO_TEST=1 ./build.sh` 绿（`go test ok dev.xduo.enote 1.214s`）、
+   `./install.sh --bg` Success、`.test/probe_mine3.sh` 报 `mineLi=0 details=0 statCells=6`
+   / `gear=1 aria=设置` → `opened=1` / `pgroups=…|截图捕获|…|备份与数据|运行与诊断|用法`、
+   `node tools/ui_test.js` **122 ok / 4 FAIL**（4 项与 HEAD 一致）、四张视觉记录唯一数 4/4。

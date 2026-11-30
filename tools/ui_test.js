@@ -485,9 +485,13 @@ const CLOSED_FN = ['api', 'refresh', 'render', 'missedDismiss', 'missedSheet', '
   // 要点「全部 / 已完成」就得先开面板），resetPrefs 是用例末尾的复原（不恢复默认筛选
   // 会改变后面所有用例看到的列表）。两者都是导出表里的 DOM handler。
   'sortSheet', 'resetPrefs',
-  // 步骤 10 的 settingsSheet 在步骤 11 移出闭集：设置页交互用例是从「我的」页真点
-  // 「设置」那一行进来的（比直接调函数强），VDIFF 的 settings 那一遍（唯一调它的载荷）
+  // P19：「监控文件夹 N 个」这行从「我的」页搬进了设置弹层，计数刷新那条用例得先把
+  // 设置弹层打开才能探到它，所以 settingsSheet 回到闭集（它一直在导出表里，
+  // 闸门② 的「闭集名字必须在导出表里」这一项自动成立）。
+  // 步骤 10 的 settingsSheet 曾在步骤 11 移出闭集：当时设置页交互用例是从「我的」页
+  // 真点「设置」那一行进来的（比直接调函数强），VDIFF 的 settings 那一遍（唯一调它的载荷）
   // 随遗留基准一起删。闭集里留着没人引用的名字会让闸门② 认不出「改名」，所以要同步缩小。
+  'settingsSheet',
   ];
 const STATE_NAMES = ['tab', 'S', 'MISSED', 'open', 'shotSel', 'shotList', 'SR',
   // 步骤 8：文件夹页夹具要整体注入 folderAll/folderSel/folderQ（闭合集 17 → 20，
@@ -1736,11 +1740,20 @@ if (SPLIT) {
   sig('设置是全屏面板（顶栏固定 + 分组）', panel);
   const settingsView = read('go/ui/js/views/settings.js');
   const mineView = read('go/ui/js/views/stats.js');
-  const secs = ['提醒', '后台', '外观', 'AI 模型', '采集', '本地 OCR', '离线语音']
-    .every(t => settingsView.includes('<div class="pgroup">' + t + '</div>'))
-    && ['应用设置', '截图捕获', '备份与数据', '运行与诊断']
-      .every(t => mineView.includes('<h2 class="mine-heading">' + t + '</h2>'));
-  sig('设置与我的页面按功能分组', secs);
+  const secs = ['提醒', '后台', '外观', 'AI 模型', '采集', '截图捕获', '本地 OCR', '离线语音',
+                '备份与数据', '运行与诊断']
+    .every(t => settingsView.includes('<div class="pgroup">' + t + '</div>'));
+  sig('设置面板按功能分组（截图捕获 / 备份与数据 / 运行与诊断从我的页搬进来）', secs);
+  /* P19：这一页叫「我的」，统计就是它的主角 —— 六格 + 近 7 天 + 笔记状态 + 常见标签直接上屏，
+     不再折叠在 details 折叠块里；设置入口是 hero 右上角的齿轮（我的页不再列设置行）。 */
+  const mineStats = /<div class="statgrid">/.test(mineView) && /<stats-chart/.test(mineView)
+    && /<stats-notes-card/.test(mineView) && /class="mine-heading">数据统计</.test(mineView)
+    && !/<details/.test(mineView);
+  sig('我的页直接显示统计（六格 / 近 7 天 / 笔记状态 / 常见标签，不折叠）', mineStats);
+  const blocksSrc = read('go/ui/js/components/blocks.js');
+  const mineGear = /class="hero-gear"[^>]*@click="H\.settingsSheet\(\)"/.test(blocksSrc)
+    && !/settingsSheet/.test(mineView);
+  sig('设置入口是我的页 hero 右上角的齿轮', mineGear);
   const backupView = read('go/ui/js/views/backup.js');
   const backupFiles = read('src/dev/xduo/enote/BackupFiles.java');
   const data = /function exportJSON\(\)/.test(src) && /function importJSON\(\)/.test(src)

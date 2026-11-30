@@ -10,34 +10,54 @@
 
    闸门⑮ 每个文件只取第一处 components 注册表当整份文件的名单，所以全量名单写在下面
    这行注释里；运行时每个组件仍各自注册自己模板里用到的那些。
-   components: { Ico, KvRow, OcrReady, StatsHero, StatsNotesCard, StatsRunCard,
+   components: { Ico, KvRow, OcrReady, StatsHero, StatsLi, StatsNotesCard, StatsRunCard,
                  SettingsOcrCard, SettingsSttCard } */
 import { Vue } from '../vue.js'
 const { inject } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
 
-/* 我的页顶部整块：logo + 四格统计（.hero 这个壳也在组件里，消费方只写一个标签）。
-   st 为 null（首屏统计还没回来）时是那句占位文案。 */
+/* 我的页顶部整块：logo + 一句话 + 右上角齿轮（.hero 这个壳也在组件里，消费方只写一个标签）。
+   统计数字全部交给下面的统计卡（这一页叫「我的」，首页只讲「我是谁 / 我的数据」），
+   设置入口是那颗齿轮：它开的是设置弹层，与顶栏搜索/排序同一套 pageSheetVue。 */
 export const StatsHero = {
   name: 'StatsHero',
   components: { Ico },
-  props: ['st'],
   setup(){ const H = inject('H'); return { H, } },
   template: `
-<div class="hero"><div class="hrow"><div class="hlogo"><img src="/icon.png" alt=""></div><div><h1>懒得记</h1></div></div>
-<div class="hstats"><template v-if="st"><span><ico n="note"/>{{ st.notes.total }} 条笔记</span><span><ico n="check-square"/>{{ st.todos.total }} 条待办</span><span><ico n="clip"/>{{ st.attach.count || 0 }} 个附件</span><span><ico n="db"/>{{ H.fmtSize(st.bytes) }}</span></template><span v-else>正在统计本地数据…</span></div></div>`
+<div class="hero"><button class="hero-gear" type="button" aria-label="设置" @click="H.settingsSheet()"><ico n="settings"/></button><div class="hrow"><div class="hlogo"><img src="/icon.png" alt=""></div><div><h1>懒得记</h1><p>分享即笔记</p></div></div></div>`
 };
 
-/* 笔记状态卡内容（卡壳由消费方写）：五行 kv，无 handler。 */
+/* 设置弹层里的功能入口行（左图标 + 标题/副标题 + 右箭头）。原来住在 views/stats.js，
+   「我的」页改版后设置类入口都搬进设置弹层，两个视图共用就搬进 blocks.js。 */
+export const StatsLi = {
+  name: 'StatsLi',
+  components: { Ico },
+  props: { icon: String, title: String, sub: String, danger: Boolean },
+  emits: ['go'],
+  // 末尾逗号不是风格：闸门⑮ 认的是 setup() 返回里的 `H,`，写成 return { H } 它认不出。
+  setup(){ const H = inject('H'); return { H, } },
+  template: `
+  <button class="li mine-action" :class="{danger}" type="button" @click="$emit('go')">
+    <span class="lico"><ico :n="icon"/></span>
+    <span class="mine-action-copy"><b>{{ title }}</b><span v-if="sub">{{ sub }}</span></span>
+    <span class="mine-chevron" aria-hidden="true">›</span>
+  </button>`
+};
+
+/* 笔记状态卡内容（卡壳由消费方写）：六行 kv，无 handler（本地数据占用原来在 hero 的
+   胶囊里，hero 改版后挪到这里 —— 它本来就是「我的数据」的一部分）。 */
 export const StatsNotesCard = {
   name: 'StatsNotesCard',
   components: { KvRow },
   props: ['st'],
+  setup(){ const H = inject('H'); return { H, } },
   template: `
-<h2>笔记状态</h2><kv-row k="AI 解析完成" :v="st.notes.done"/><kv-row k="仅存原文" :v="st.notes.raw"/><kv-row k="解析失败" :v="st.notes.error"/><kv-row k="队列中" :v="(st.notes.queued||0)+(st.notes.parsing||0)"/><kv-row k="附件缺失文件" :v="st.attach.missing||0"/>`
+<h2>笔记状态</h2><kv-row k="AI 解析完成" :v="st.notes.done"/><kv-row k="仅存原文" :v="st.notes.raw"/><kv-row k="解析失败" :v="st.notes.error"/><kv-row k="队列中" :v="(st.notes.queued||0)+(st.notes.parsing||0)"/><kv-row k="附件缺失文件" :v="st.attach.missing||0"/><kv-row k="本地数据占用" :v="H.fmtSize(st.bytes)"/>`
 };
 
 /* 我的页的运行状态与技术信息。 */
+/* 运行详情不再折叠（P19）：这一组就住在设置弹层的「运行与诊断」里，折叠多一次点击，
+   连「运行详情」这个小标题也是多余的（上面的分组标题已经说了它是什么）。 */
 export const StatsRunCard = {
   name: 'StatsRunCard',
   components: { KvRow, OcrReady },
@@ -45,13 +65,10 @@ export const StatsRunCard = {
   template: `
 <div class="mine-status">
   <kv-row k="本机 OCR"><ocr-ready :ready="i.ocrReady"/></kv-row>
-  <details>
-    <summary>运行详情</summary>
-    <kv-row k="Go 服务" :v="i.server"/>
-    <kv-row k="Go / 运行时长">{{ (i.go || '') + ' / ' + (i.uptimeS || 0) + 's' }}</kv-row>
-    <kv-row k="时区" :v="i.tz"/>
-    <kv-row k="解析队列">{{ (i.queue || 0) + ' 条待处理' }}</kv-row>
-  </details>
+  <kv-row k="Go 服务" :v="i.server"/>
+  <kv-row k="Go / 运行时长">{{ (i.go || '') + ' / ' + (i.uptimeS || 0) + 's' }}</kv-row>
+  <kv-row k="时区" :v="i.tz"/>
+  <kv-row k="解析队列">{{ (i.queue || 0) + ' 条待处理' }}</kv-row>
 </div>`
 };
 

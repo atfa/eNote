@@ -15,6 +15,8 @@ import FilesView from './views/files.js'
 import { AttachmentPreviewView } from './views/attachment-preview.js'
 import { NoteAttachmentsView } from './views/note-attachments.js'
 import { NoteDescriptionView } from './views/note-description.js'
+import { NoteDetailView } from './views/note-detail.js'
+import { AboutSheetView } from './views/about.js'
 import { ShotsView } from './views/shots.js'
 import FoldersView from './views/folders.js'
 import ClipSheetView from './views/clip.js'
@@ -56,8 +58,9 @@ var VUE_VIEWS = { notes: NotesView, todos: TodosView, files: FilesView, mine: St
 var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   settings: SettingsSheetView, sort: SortSheetView, missed: MissedSheetView, add: AddSheetView,
   attachmentPreview: AttachmentPreviewView, noteAttachments: NoteAttachmentsView,
-  noteDescription: NoteDescriptionView, addtodo: AddTodoSheetView, log: LogSheetView,
-  debug: DebugSheetView, backup: BackupSheetView };
+  noteDescription: NoteDescriptionView, noteDetail: NoteDetailView,
+  addtodo: AddTodoSheetView, log: LogSheetView,
+  debug: DebugSheetView, backup: BackupSheetView, about: AboutSheetView };
 
 /* app.js 把 VUE_SHEETS 原样再导出（js/sheetflow.js 从 './app.js' 拿它），VUE_VIEWS 由
    app.js 挂进 window.__enote.vue；paneBuilt / paneDirty / showPane / tabScroll 是

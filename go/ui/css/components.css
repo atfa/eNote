@@ -257,14 +257,20 @@
 .pclose:active{transform:scale(.9)}
 /* 步骤 16c：卡片弹层的内容现在挂在 #sheetBody 里（以前直接是 .panel 的子节点），
    这条「给右上角 ✕ 让位」的子选择器要同时认两条，否则排序页 / 记一笔的标题会钻到按钮底下。 */
-.sheet .panel>h2, .sheet #sheetBody>h2{padding-right:calc(var(--s6) + var(--s3))}
+.sheet .panel>h2, .sheet #sheetBody>h2, .sheet #subSheetBody>h2{padding-right:calc(var(--s6) + var(--s3))}
 
 /* --- 对话框（步骤 18c：外壳是 van-dialog，这里只补 Vant 没有的维度）---
      遮罩色 / 宽度 / 圆角 / 底色 / 字号 / 正文字色全部在 tokens.css 的 --van-dialog-* 映射表里；
      边框和阴影 Vant 没有对应变量（它靠 overflow:hidden 切圆角），落在这个类上，
-     和 .enote-toast 同一套路。top:50% 是把 Vant 的 45% 视觉重心改回旧版的真居中。 */
+     和 .enote-toast 同一套路。top:50% 是把 Vant 的 45% 视觉重心改回旧版的真居中。
+
+     入场动画不能直接复用 pop：van-popup--center 靠 transform:translateY(-50%) 做垂直居中，
+     而 pop 的 transform:scale() 会在动画期间把这条位移整个覆盖掉，动画一结束 transform
+     回到 translateY(-50%)，对话框就会「先低一半、再突然往上跳」。dlgpop 把居中位移和缩放
+     写在同一条 transform 里，动画全程保持同一个视觉中心。 */
 .enote-dialog{top:50%;padding:var(--s4);border:var(--hair) solid var(--line);
-  box-shadow:0 18px 48px rgba(0,0,0,.28);animation:pop var(--d2) var(--ease)}
+  box-shadow:0 18px 48px rgba(0,0,0,.28);animation:dlgpop var(--d2) var(--ease)}
+@keyframes dlgpop{0%{transform:translateY(-50%) scale(.7)}60%{transform:translateY(-50%) scale(1.15)}100%{transform:translateY(-50%) scale(1)}}
 .enote-dialog .van-dialog__header{padding:0;text-align:left;
   /* Vant 这里写死 var(--van-text-color)（#323233），那是它自己的灰，不是我们的 --fg */
   color:var(--fg)}

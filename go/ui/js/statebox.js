@@ -27,6 +27,9 @@ var REMIND = Vue.reactive({ v: 0 });
 var STERR = Vue.reactive({ v: '' });
 var SRERR = Vue.reactive({ v: '' });
 var SHEETARGB = Vue.reactive({ v: '' });
+/* 首页只画标题与关键信息，点开一条笔记才进详情页。详情页要读「当前是哪条」，
+   而这个值由 openNote / jump 写、由 NoteDetailView 读，所以和其余盒子放在一起。 */
+var NOTE_DETAIL = Vue.reactive({ id: '' });
 var S = Vue.reactive({notes:[], settings:{}, info:{}});
 /* 声明顺序是硬要求：盒子必须在第一次读它之前建好。踩过：盒子放在文件中部，
    而 `var tab = TAB.v` 在第 32 行 —— var 提升让 TAB 在那一刻是 undefined，
@@ -40,4 +43,4 @@ function reassign(box, v){
 /* app.js 把这一层再导出（S 被 13 个模块、syncBox 被 4 个、reassign 被 3 个模块从
    './app.js' 拿），那边的 import 一个字没改。TAB / QB / OPENB 只有 app.js 的
    setQ / setQRaw / setTabTo 读，导出是为了让「盒子在哪」这件事在模块图里看得见。 */
-export { S, syncBox, TAB, QB, OPENB, REMIND, STERR, SRERR, SHEETARGB, reassign }
+export { S, syncBox, TAB, QB, OPENB, REMIND, STERR, SRERR, SHEETARGB, NOTE_DETAIL, reassign }

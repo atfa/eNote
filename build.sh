@@ -76,8 +76,13 @@ if [ -d "$GO_DIR/ui" ]; then
   if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
     BUILD_SHA="$BUILD_SHA-dirty"
   fi
-  printf '{"sha":"%s","builtAt":"%s","app":"%s"}\n' \
-    "$BUILD_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$APP_PACKAGE" > "$GO_DIR/ui/build.json"
+  # 版本号也抄进 build.json：设置 → 关于优先读 Android 桥的 PackageInfo，
+  # 浏览器 / 测试环境没有桥时退回这里，两边都来自 AndroidManifest.xml（唯一来源）。
+  BUILD_VERSION=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)
+  BUILD_VERSION_CODE=$(sed -n 's/.*android:versionCode="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)
+  printf '{"sha":"%s","builtAt":"%s","app":"%s","version":"%s","versionCode":"%s"}\n' \
+    "$BUILD_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$APP_PACKAGE" \
+    "${BUILD_VERSION:-}" "${BUILD_VERSION_CODE:-}" > "$GO_DIR/ui/build.json"
   echo "==> build.json: $(cat "$GO_DIR/ui/build.json")"
 fi
 ABI=

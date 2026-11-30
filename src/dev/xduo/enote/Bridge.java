@@ -79,6 +79,32 @@ public class Bridge {
         return MainActivity.micGranted(EnoteApp.app);
     }
 
+    /* 设置 → 关于：装的是哪一版就显示哪一版。版本号写在 AndroidManifest.xml，
+       Go/JS 读不到，所以从这里（PackageManager）桥过去。读失败返回空串，UI 退回构建信息。 */
+    @JavascriptInterface
+    public String appVersion() {
+        try {
+            return EnoteApp.app.getPackageManager()
+                .getPackageInfo(EnoteApp.app.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            Log.w(TAG, "appVersion failed", t);
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public int appVersionCode() {
+        try {
+            Context c = EnoteApp.app;
+            android.content.pm.PackageInfo pi = c.getPackageManager()
+                .getPackageInfo(c.getPackageName(), 0);
+            return android.os.Build.VERSION.SDK_INT >= 28 ? (int) pi.getLongVersionCode() : pi.versionCode;
+        } catch (Throwable t) {
+            Log.w(TAG, "appVersionCode failed", t);
+            return 0;
+        }
+    }
+
     /** window.Android.startVoice(): begin a live STT session (UI keeps the button pressed). */
     @JavascriptInterface
     public void startVoice() {

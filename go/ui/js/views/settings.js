@@ -24,10 +24,10 @@
       接同一个状态源，app.js 里那两处 DOM 写操作随之删掉。
 
    闸门⑮ 每个文件只取第一处 components 注册表当整份文件的名单，所以全量名单写在下面这行：
-   components: { Ico, KvRow, SettingsOcrCard, SettingsSttCard } */
+   components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard } */
 import { V, Vue } from '../vue.js'
 import { Ico, KvRow } from '../components/leaf.js'
-import { SettingsOcrCard, SettingsSttCard }
+import { SettingsOcrCard, SettingsSttCard, StatsLi, StatsRunCard }
   from '../components/blocks.js'
 import { api } from '../netflow.js'
 
@@ -35,7 +35,7 @@ const { computed, inject, reactive, onMounted, onUnmounted } = Vue
 
 export const SettingsSheetView = {
   name: 'SettingsSheetView',
-  components: { Ico, KvRow, SettingsOcrCard, SettingsSttCard },
+  components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard },
   setup(){
     const H = inject('H');
     const oa = reactive({status:null, models:[], error:'', callbackURL:'', busy:false, modelBusy:false, saving:false});
@@ -170,6 +170,15 @@ export const SettingsSheetView = {
         });
       }),
       aiSwCls: computed(() => 'sw' + (H.S.settings.useAI ? ' on' : '')),
+      // 截图捕获三行的副标题（P19 从我的页搬过来）：三处都是「权限/开关没到位时说什么」
+      shotSubs: computed(function(){
+        var sf = H.SHOTFLAGS || {};
+        return {
+          folders: sf.enabled ? ((sf.folders || 0) + ' 个 · 点这里增删') : '未开启 · 点这里开始',
+          scan: sf.granted ? '只看上次之后的新图' : '需要先允许读取照片',
+          staged: '当前 ' + ((H.S.info && H.S.info.shot) || 0) + ' 张待整理'
+        };
+      }),
       provider: computed(() => H.S.settings.provider || 'api'),
       chatGPTModel: computed(() => oa.models.find(m => m.slug === H.S.settings.chatGPTModel)?.slug || '')
     }
@@ -244,8 +253,32 @@ export const SettingsSheetView = {
   <div id="llmOut"><div class="body" v-if="llmBusy"><span class="spin"></span> 连接中…</div><div class="body" v-else-if="llmLine" style="margin-top:var(--s2)">{{ llmLine }}<br>{{ llmBody }}</div></div>
 </div>
 <div class="pgroup">采集</div><div class="card"><kv-row k="剪贴板暂存" v="前台自动 + 顶栏按钮手动" vstyle="color:var(--acc2)"/><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">打开 app 时自动暂存剪贴板里的文字；在别的 app 复制后切回「懒得记」即可看到，顶栏剪贴板按钮也可以随时手动收一条。Android 10+ 只允许有焦点的窗口读剪贴板，刚点通知进来时系统会拒读，app 会等拿到焦点重试。点「解析」才发到大模型，之前内容不会离开本机。</div></div>
+<div class="pgroup">截图捕获</div>
+<div class="card mine-actions">
+  <stats-li icon="folder" title="监控文件夹" :sub="shotSubs.folders" @go="H.folderSheet()"/>
+  <stats-li icon="image" title="截图暂存" :sub="shotSubs.staged" @go="H.shotSheet()"/>
+  <stats-li icon="refresh" title="扫描新截图" :sub="shotSubs.scan" @go="H.scanShotsNow()"/>
+  <stats-li icon="calendar" title="扫描最近 7 天" sub="自动跳过已收集的截图" @go="H.rescanShots(7)"/>
+  <stats-li icon="trash" title="清空截图暂存" sub="保留系统相册里的原图" danger @go="H.clearShots()"/>
+</div>
 <div class="pgroup">本地 OCR</div><div class="card"><settings-ocr-card :i="i"/></div>
 <div class="pgroup">离线语音</div><div class="card"><settings-stt-card :i="i"/></div>
+<div class="pgroup">备份与数据</div>
+<div class="card mine-actions">
+  <stats-li icon="download" title="导出 JSON" sub="备份笔记、待办与附件信息" @go="H.exportJSON()"/>
+  <stats-li icon="inbox" title="导入 JSON" sub="从下载目录选择备份，保留已有笔记" @go="H.importJSON()"/>
+  <stats-li icon="trash" title="清空笔记与附件" sub="同时删除笔记内的待办" danger @go="H.clearAllNotes()"/>
+</div>
+<div class="pgroup">运行与诊断</div>
+<div class="card mine-actions">
+  <stats-run-card :i="i"/>
+  <stats-li icon="file-text" title="运行日志" @go="H.showLog()"/>
+  <stats-li icon="sparkle" title="AI 调用记录" @go="H.showDebug()"/>
+</div>
+<div class="pgroup">关于</div>
+<div class="card mine-actions">
+  <stats-li icon="info" title="关于懒得记" sub="版本号与构建信息" @go="H.aboutSheet()"/>
+</div>
 <div class="pgroup">用法</div><div class="card"><div class="body" style="margin-top:var(--s0)">· 在微信 / 浏览器 / 相册里点「分享」→ 选 懒得记<br>· 文字直接发给模型；图片先在本机用离线 OCR 识别成文字，再发给模型（图片不出门）<br>· 模型返回 JSON：标题、正文、标签、待办（含到期时间）<br>· 底部 ＋ 可手动记文字或选图片；返回键先关面板，再回笔记页</div></div>`
 };
 
