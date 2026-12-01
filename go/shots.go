@@ -114,12 +114,12 @@ func (s *ShotStore) save() error {
 func (s *ShotStore) snapshot() []*Shot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// 时间升序：合并成一条笔记时，附件顺序 = 截图先后顺序
+	// 整理页要「最新在前」；合并成笔记时 JS 侧会把 picks 反转回时间升序再交给 native。
 	return snapshotSorted(s.Shots, func(a, b *Shot) bool {
 		if a.DateAdded != b.DateAdded {
-			return a.DateAdded < b.DateAdded
+			return a.DateAdded > b.DateAdded
 		}
-		return a.CreatedAt.Before(b.CreatedAt)
+		return a.CreatedAt.After(b.CreatedAt)
 	})
 }
 

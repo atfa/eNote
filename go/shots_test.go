@@ -135,11 +135,11 @@ func TestShotCapDropsOldest(t *testing.T) {
 			t.Fatalf("被裁掉的文件还在: %s", p)
 		}
 	}
-	if got[0].DateAdded > got[len(got)-1].DateAdded {
-		t.Fatalf("暂存区该按时间升序, got %d > %d", got[0].DateAdded, got[len(got)-1].DateAdded)
+	if got[0].DateAdded < got[len(got)-1].DateAdded {
+		t.Fatalf("暂存区该按时间倒序（最新在前）, got %d < %d", got[0].DateAdded, got[len(got)-1].DateAdded)
 	}
-	if got[len(got)-1].DateAdded != int64(1795300000+shotKeepMax+4) {
-		t.Fatalf("最新的那张该留下, got %d", got[len(got)-1].DateAdded)
+	if got[0].DateAdded != int64(1795300000+shotKeepMax+4) {
+		t.Fatalf("最新的那张该排第一, got %d", got[0].DateAdded)
 	}
 }
 
@@ -188,7 +188,8 @@ func TestShotAddJSONShape(t *testing.T) {
 	}
 }
 
-// 水位/时间戳是 Java 侧的事，但 Go 侧的排序必须稳定：合并笔记里附件顺序要跟截图先后一致。
+// 水位/时间戳是 Java 侧的事，但 Go 侧给整理页的顺序必须稳定：最新在前。
+// 合并笔记要按时间升序，由 shotflow.js 的 doImportShots 反转 picks 后再交给 native。
 func TestShotSnapshotOrdersByDateAdded(t *testing.T) {
 	s, _ := newShotFixture(t, 0)
 	dir := t.TempDir()
@@ -202,8 +203,8 @@ func TestShotSnapshotOrdersByDateAdded(t *testing.T) {
 	s.add(batch)
 	got := s.snapshot()
 	for i := 1; i < len(got); i++ {
-		if got[i-1].DateAdded > got[i].DateAdded {
-			t.Fatalf("排序不对: %v", []int64{got[0].DateAdded, got[1].DateAdded, got[2].DateAdded})
+		if got[i-1].DateAdded < got[i].DateAdded {
+			t.Fatalf("排序不对（该最新在前）: %v", []int64{got[0].DateAdded, got[1].DateAdded, got[2].DateAdded})
 		}
 	}
 }

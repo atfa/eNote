@@ -1913,7 +1913,7 @@ n = int(d.get("n", 0))
 assert n >= 2, "剪贴板页没条目（n=%s）：夹具没到位，这一遍是空跑" % d.get("n")
 assert int(d.get("on0", 0)) == n, "开页应默认全选中（on0=%s n=%s）：clipSel 的「首次见到默认选中」是冻结语义" % (d.get("on0"), n)
 assert d.get("foot0") == "%s条已选·共%s条" % (n, n), "开页计数条不对（实际 %r）" % d.get("foot0")
-assert d.get("pri0") == ("一键解析%s条" % n if n > 1 else "一键解析"), \
+assert d.get("pri0") == ("合并成一条笔记" if n > 1 else "创建笔记"), \
   "开页主按钮文案不对（实际 %r，n=%s）" % (d.get("pri0"), n)
 # 显式字段断言（步骤 14 收 §9.17 审计的 kind 那一半）：kind 决定画的是文本预览
 # （.cliprev）还是缩略图（.climthumb），meta 里必须带来源 app。只数 .clipitem 条数时
@@ -1930,8 +1930,8 @@ assert "hook" in (d.get("meta0") or ""), \
   "meta 里没有来源 app（实际 %r）：climeta 里 x.app 那一行断了" % d.get("meta0")
 # 260px 面板下底部三个按钮不许裁字（步骤 14 收 Tony 审查记的 nit）。
 # fbtnN 同夹具条数一样是防空跑：选择器失联时它是 0，不是「全没裁」。
-assert d.get("fbtnN") == "3", "底部按钮数不对（%s，应是删除所选/原样存为笔记/一键解析）" % d.get("fbtnN")
-assert "原样存为笔记" in (d.get("fbtnText") or ""), \
+assert d.get("fbtnN") == "3", "底部按钮数不对（%s，应是合并/各存/原样）" % d.get("fbtnN")
+assert "原样存" in (d.get("fbtnText") or "") and "各存一条" in (d.get("fbtnText") or ""), \
   "底部按钮文案不对（实际 %r）：量的不是那三个按钮" % d.get("fbtnText")
 assert "1" not in (d.get("fbtnClip") or "1,1,1").split(","), \
   "260px 面板下底部按钮文字被裁（scrollWidth > clientWidth，实际 %s）：按钮不许缩到比自己的文字还窄" % d.get("fbtnClip")
@@ -1939,14 +1939,14 @@ assert d.get("fbtnWrap") == "wrap", \
   "底部按钮行没允许换行（flex-wrap=%r）：挤不下时只能裁字" % d.get("fbtnWrap")
 assert int(d.get("on1", -1)) == n - 1, "点一条应取消那一条（on1=%s n=%s）：响应式链断了" % (d.get("on1"), n)
 assert d.get("foot1") == "%s条已选·共%s条" % (n - 1, n), "点一条后计数没动（实际 %r）" % d.get("foot1")
-assert d.get("pri1") == ("一键解析%s条" % (n - 1) if n - 1 > 1 else "一键解析"), \
-  "选 %s 条时主按钮文案不对（实际 %r）：n>1 才带数字" % (n - 1, d.get("pri1"))
+assert d.get("pri1") == ("合并成一条笔记" if n - 1 > 1 else "创建笔记"), \
+  "选 %s 条时主按钮文案不对（实际 %r）" % (n - 1, d.get("pri1"))
 assert d.get("on2") == "0", "全不选后应一个不剩（on2=%s）" % d.get("on2")
 assert d.get("foot2") == "0条已选·共%s条" % n, "全不选后计数条不对（实际 %r）" % d.get("foot2")
-assert d.get("pri2") == "一键解析", "只选 0 条时主按钮不该带数字（实际 %r）" % d.get("pri2")
+assert d.get("pri2") == "创建笔记", "只选 0 条时主按钮应是「创建笔记」（实际 %r）" % d.get("pri2")
 assert d.get("on3") == str(n), "全选后应全部勾中（on3=%s n=%s）" % (d.get("on3"), n)
 assert d.get("foot3") == "%s条已选·共%s条" % (n, n), "全选后计数不对（实际 %r）" % d.get("foot3")
-assert d.get("pri3") == "一键解析%s条" % n, "全选后主按钮应带条数（实际 %r）" % d.get("pri3")
+assert d.get("pri3") == "合并成一条笔记", "全选后主按钮应是「合并成一条笔记」（实际 %r）" % d.get("pri3")
 # kind=image 那一支（真机夹具进不去，靠换 clipList 走组件的输入路径）：
 # 图片条目必须画缩略图、不画文本预览，meta 里带来源 app。
 assert int(d.get("tImg", -1)) >= 0, "kind=image 的条目没画出 .climthumb（tImg=%s）：ClipItem 的图片分支断了" % d.get("tImg")
@@ -1988,12 +1988,12 @@ step "剪贴板导入的三条客户端分支（原样存为笔记 / 一键解�
 # 一份字符串」那层间接保证都没了。进不去的原因一直是「fetch 在 WebView 里，测试侧没有
 # 让 Go 报错的通道」—— 这一步给 app.js 的 api() 加了失败注入缝（__enote.test.failApi，
 # 默认空串 = 生产路径零影响），三支一次补齐：
-#   1) 原样存为笔记（#clipRaw，raw:true，不调 LLM）→ 出笔记（source=clipboard-text、
+#   1) 原样存（#clipRaw，mode=raw，不调 LLM）→ 出笔记（source=clipboard-text、
 #      status=raw、正文就是那条剪贴板文本）、弹层关掉并卸载、暂存区清空。
 #   2) 解析失败（注入 /api/clip/parse 抛）→ toast「解析失败」、**弹层不关、勾选不丢**
 #      （产品侧同批改：以前失败也 closeSheet + clipSel={}，用户要重开页重勾一遍才能重试）、
 #      暂存区没被消费；清掉注入再点一次才真发出去。
-#   3) 一键解析（#clipParseBtn，真 LLM）→ toast「已入队解析 N 条」+ 弹层关掉，
+#   3) 各存一条（#clipParseBtn，mode=split，真 LLM）→ toast「已入队解析 N 条」+ 弹层关掉，
 #      need_ai 时再等这几条笔记真的解析完（status=done）。
 #   4) clipError（#clipList 的「加载失败」）→ 注入 /api/clip/list 抛，重开弹层就是它；
 #      清掉注入再开一次，列表回来（失败不是终态）。

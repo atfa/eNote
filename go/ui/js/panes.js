@@ -13,7 +13,6 @@ import { NotesView } from './views/notes.js'
 import TodosView from './views/todos.js'
 import FilesView from './views/files.js'
 import { AttachmentPreviewView } from './views/attachment-preview.js'
-import { NoteAttachmentsView } from './views/note-attachments.js'
 import { NoteDescriptionView } from './views/note-description.js'
 import { NoteDetailView } from './views/note-detail.js'
 import { AboutSheetView } from './views/about.js'
@@ -57,7 +56,7 @@ var VUE_VIEWS = { notes: NotesView, todos: TodosView, files: FilesView, mine: St
    闸门⑮ 会查完整性：views/ 里 export const *View 必须出现在 VUE_VIEWS ∪ VUE_SHEETS。 */
 var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   settings: SettingsSheetView, sort: SortSheetView, missed: MissedSheetView, add: AddSheetView,
-  attachmentPreview: AttachmentPreviewView, noteAttachments: NoteAttachmentsView,
+  attachmentPreview: AttachmentPreviewView,
   noteDescription: NoteDescriptionView, noteDetail: NoteDetailView,
   addtodo: AddTodoSheetView, log: LogSheetView,
   debug: DebugSheetView, backup: BackupSheetView, about: AboutSheetView };

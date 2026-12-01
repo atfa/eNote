@@ -32,6 +32,50 @@ func TestClipAddKeepsDistinctCopies(t *testing.T) {
 
 // An exact repeat is dropped, and a fast double-copy from the same source replaces the
 // newest item instead of stacking up.
+func TestClipParseMergeMakesOneChronologicalNote(t *testing.T) {
+	dir := t.TempDir()
+	cs, err := openClipStore(dir)
+	if err != nil {
+		t.Fatalf("openClipStore: %v", err)
+	}
+	ns, err := openStore(dir)
+	if err != nil {
+		t.Fatalf("openStore: %v", err)
+	}
+	oldC, oldS := clipStore, store
+	clipStore, store = cs, ns
+	defer func() { clipStore, store = oldC, oldS }()
+
+	if r := clipAdd("text", "第一段", "", "", "", "a"); !strings.Contains(r, `"ok":true`) {
+		t.Fatalf("first clip: %s", r)
+	}
+	if r := clipAdd("text", "第二段", "", "", "", "b"); !strings.Contains(r, `"ok":true`) {
+		t.Fatalf("second clip: %s", r)
+	}
+	ids := []string{}
+	for _, c := range clipStore.snapshot() {
+		ids = append(ids, c.ID)
+	}
+	res := clipParse(ids, "merge", false)
+	if res["ok"] != true || res["parsed"] != 1 {
+		t.Fatalf("merge result: %v", res)
+	}
+	notes := store.snapshot()
+	if len(notes) != 1 {
+		t.Fatalf("merge should make one note, got %d", len(notes))
+	}
+	body := notes[0].RawText
+	if !strings.Contains(body, "第一段") || !strings.Contains(body, "第二段") {
+		t.Fatalf("merged body lost content: %q", body)
+	}
+	if strings.Index(body, "第一段") > strings.Index(body, "第二段") {
+		t.Fatalf("merged body should be chronological: %q", body)
+	}
+	if n := clipCount(); n != 0 {
+		t.Fatalf("merge should consume clips, got %d", n)
+	}
+}
+
 func TestClipAddDedupRules(t *testing.T) {
 	dir := t.TempDir()
 	s, err := openClipStore(dir)

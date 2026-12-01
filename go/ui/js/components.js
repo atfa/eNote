@@ -267,7 +267,7 @@ export const NoteCard = {
       <ico :n="singleAttachment.icon"/>{{ singleAttachment.action }}
     </button>
     <button v-else-if="attachments.length > 1" type="button" class="btn sm note-card-attachment"
-            :aria-label="'查看 ' + attachments.length + ' 个附件'" @click="H.openNoteAttachments(n.id)">
+            :aria-label="'查看 ' + attachments.length + ' 个附件'" @click="H.openNoteDetail(n.id)">
       <ico n="clip"/>附件（{{ attachments.length }}）
     </button>
     <button class="btn sm gh exp" v-if="body" @click="H.expand(n.id)"><ico :n="exp?'chevup':'chev'"/>{{ exp?'收起':'展开详情' }}</button>

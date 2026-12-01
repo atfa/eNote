@@ -11,7 +11,6 @@ import { api, apiTimeout, errText, toast } from './netflow.js'
 import { pageSheetVue } from './sheetflow.js'
 
 const attachmentPreview = Vue.shallowRef(null)
-const noteAttachmentsId = Vue.ref(null)
 
 /* ---------- 附件页（R4）----------
    数据来自 /api/attachments（服务端过滤/排序，含磁盘文件数校验）。 */
@@ -103,9 +102,15 @@ function attachmentRoleLabel(attachment){
   const kind = attachmentKind(attachment);
   return kind === 'image' ? '原始图片' : kind === 'audio' ? '原始录音' : '原始文件';
 }
-function openNoteAttachments(noteId){
-  noteAttachmentsId.value = noteId;
-  return pageSheetVue('noteAttachments', '笔记附件');
+/* 文档类没有可靠的内置渲染器（PDF 会被 CSP 挡、TXT 可能几 MB），但仍要给一个可见的预览页：
+   页内显示文件信息，再让用户显式调用系统查看器。以前组件里直接调 bridge，没装查看器时点了像没反应。 */
+function openAttachmentNative(id){
+  if (!id) return;
+  if (!window.Android || !Android.openAttachment) {
+    toast('请在 Android App 中打开附件');
+    return;
+  }
+  Android.openAttachment(id);
 }
 function pickNoteAttachments(noteId){
   if (!window.Android || !Android.pickNoteAttachments) {
@@ -121,8 +126,10 @@ function noteAttachmentsSaved(ok, message){
 /* 详情页格子、附件页列表、原来的 openAttach 都走这里：图片/音频/视频在应用内预览，
    Office/PDF/压缩包等 WebView 渲不了的格式交给系统查看器（AttachmentProvider.open）。
    bridge 缺失时不再静默失败，落一个说明页，开发调试时也能看出断在哪。 */
-/* backTo: 'detail' 从详情页格子进来，关预览要回详情页；默认回附件管理页。 */
-function previewAttachment(attachment, backToNoteId, backTo){
+/* 所有格子都开同一个预览页：只有图片/音频/视频能可靠内嵌；PDF、TXT 和其它格式
+   一律走文件信息卡 + 「用其他应用打开」——嵌 iframe 会被 /file 的 CSP 挡掉，
+   文本动辄几 MB 也不该在 WebView 里 fetch 回来渲染。backToNoteId 只用于从详情页进来时把返回接回详情页。 */
+function previewAttachment(attachment, backToNoteId){
   if (!attachment || attachment.missing) {
     toast('附件文件已不在');
     return;
@@ -130,21 +137,16 @@ function previewAttachment(attachment, backToNoteId, backTo){
   const kind = attachmentKind(attachment);
   const src = attachment.src || ('/file?id=' + encodeURIComponent(attachment.id || ''));
   const inApp = kind === 'image' || kind === 'audio' || kind === 'video';
-  if (!inApp && window.Android && Android.openAttachment && attachment.id) {
-    Android.openAttachment(attachment.id);
-    return;
-  }
+  const previewKind = inApp ? kind : 'native';
   attachmentPreview.value = {
-    kind: inApp ? kind : 'native', name: attachment.name,
-    role: attachmentRoleLabel(attachment), typeLabel: attachmentTypeLabel(attachment),
+    kind: previewKind, id: attachment.id || '', mime: attachment.mime || '',
+    name: attachment.name, role: attachmentRoleLabel(attachment),
+    typeLabel: attachmentTypeLabel(attachment), sizeLabel: fmtSize(attachment.size),
     src: src, native: !inApp
   };
-  let onBack = null;
-  if (backToNoteId) {
-    onBack = backTo === 'detail'
-      ? function(){ NOTE_DETAIL.id = backToNoteId; return pageSheetVue('noteDetail', '笔记详情', 'note-detail') }
-      : function(){ return openNoteAttachments(backToNoteId) }
-  }
+  const onBack = backToNoteId
+    ? function(){ NOTE_DETAIL.id = backToNoteId; return pageSheetVue('noteDetail', '笔记详情', 'note-detail') }
+    : null;
   return pageSheetVue('attachmentPreview', attachment.name || attachmentTypeLabel(attachment), 'attachment-preview', onBack);
 }
 function openAttach(attachment, backToNoteId){
@@ -169,6 +171,6 @@ function pickFile(){
 /* 步骤 31：app.js 把下面这些名字挂进 HOST / HOST_KEYS，views/files.js 通过 H.xxx 读它们。
    filesSeq / filesRetry 只在簇内用，导出来是为了闸门⑩ 的「定义了没人用」能看见引用侧。 */
 export { FA, filesSeq, filesRetry, KIND, fmtSize, filesNow, attachCardCls, attachGlyphName,
-  openAttach, previewAttachment, delAttach, pickFile, attachmentKind, attachmentRoleLabel,
-  attachmentTypeLabel, attachmentTile, attachmentPreview, noteAttachmentsId,
-  openNoteAttachments, pickNoteAttachments, noteAttachmentsSaved }
+  openAttach, previewAttachment, openAttachmentNative, delAttach, pickFile, attachmentKind,
+  attachmentRoleLabel, attachmentTypeLabel, attachmentTile, attachmentPreview,
+  pickNoteAttachments, noteAttachmentsSaved }

@@ -2577,9 +2577,10 @@ if (SPLIT) {
   else ok('闸门㉖ 草稿统一提交，圆钮长按录音并等待定稿，多选/多分享批量入草稿');
 }
 
-/* ---------- 闸门㉗：详情页附件格子统一预览 + 最后一格添加 ----------
+/* ---------- 闸门㉗：详情页附件格子统一预览 + 最后一格添加 + 格上删除 ----------
    详情页以前只有一张不可点的 img.thumb：多附件只给一个「附件（N）」按钮，文件类
-   还得先跳列表页。现在要求所有附件同屏矩阵化、点格子直接预览/打开，最后一格是「+」。
+   还得先跳列表页。现在所有附件同屏矩阵化、点格子都开预览页、最后一格是「+」。
+   独立「管理附件」页删掉：唯一功能（删除）直接做在格子右上角。
    「+」必须走 pickNoteAttachments → nativeAppendAttachments 这条纯附件追加链路：
    它只写 attachments[]、不打 OCR / 不设 imagePath / 不改正文，避免新图片被二次识别。 */
 {
@@ -2587,25 +2588,88 @@ if (SPLIT) {
   const ff = read('go/ui/js/filesflow.js');
   const ap = read('go/ui/js/views/attachment-preview.js');
   const app = read('go/ui/js/app.js');
+  const panes = read('go/ui/js/panes.js');
   const ncss = read('go/ui/css/views/notes.css');
   const ga = read('go/attach_append.go');
   const d = [];
   if (!/class="att-grid"/.test(nd) || !/class="att-tile att-add"/.test(nd)
-      || !/H\.previewAttachment\([^)]*'detail'/.test(nd) || !/H\.pickNoteAttachments/.test(nd))
+      || !/H\.previewAttachment\(t\.attachment, note\.id\)/.test(nd)
+      || !/H\.pickNoteAttachments/.test(nd))
     d.push('详情页没有「附件格子 + 最后一格添加」矩阵，或格子没接统一预览函数');
-  if (!/function previewAttachment/.test(ff) || !/kind === 'video'/.test(ff)
-      || !/Android\.openAttachment/.test(ff))
-    d.push('previewAttachment 没分流图片/音视频与系统查看器');
-  if (!/<video/.test(ap) || !/anative/.test(ap)) d.push('预览页缺少视频/原生打开兜底');
+  if (!/class="att-del"/.test(nd) || !/H\.delAttach/.test(nd))
+    d.push('格子右上角没有删除按钮');
+  if (/openNoteAttachments/.test(nd) || /noteAttachments/.test(panes)
+      || fs.existsSync(path.join(root, 'go/ui/js/views/note-attachments.js')))
+    d.push('独立「管理附件」页没有彻底删掉');
+  if (!/function previewAttachment/.test(ff)
+      || !/const inApp = kind === 'image' \|\| kind === 'audio' \|\| kind === 'video'/.test(ff)
+      || /kind === 'text'/.test(ff) || /kind === 'pdf'/.test(ff)
+      || !/function openAttachmentNative/.test(ff) || !/Android\.openAttachment/.test(ff))
+    d.push('PDF/TXT 仍想在 App 内嵌预览，或 previewAttachment 丢了系统查看器兜底');
+  if (!/<video/.test(ap) || !/anative/.test(ap)
+      || !/H\.openAttachmentNative/.test(ap) || !/<ico n="share"\/>用其他应用打开/.test(ap)
+      || /<pre/.test(ap) || /<iframe/.test(ap) || /fetch\(/.test(ap))
+    d.push('预览页仍有 iframe/文本 fetch，或「用其他应用打开」不是分享图标');
+  if (!/id="i-share"/.test(read('go/ui/index.html')))
+    d.push('图标库缺少 i-share');
   if (!/previewAttachment: previewAttachment/.test(app)
-      || !/'sheet:noteDetail':[\s\S]*?'previewAttachment'/.test(app))
-    d.push('previewAttachment 没挂进宿主或 noteDetail 的窄表');
-  if (!/\.att-grid\{/.test(ncss) || !/data-kind=doc/.test(ncss) || !/\.att-add\{/.test(ncss))
-    d.push('附件格子的矩阵/文件类型色/添加态样式断链');
+      || !/openAttachmentNative: openAttachmentNative/.test(app)
+      || !/'sheet:noteDetail':[\s\S]*?'delAttach'[\s\S]*?'previewAttachment'/.test(app)
+      || !/'sheet:attachmentPreview': \['openAttachmentNative'\]/.test(app))
+    d.push('预览/删除函数没挂进宿主或窄表');
+  if (!/\.att-grid\{/.test(ncss) || !/data-kind=doc/.test(ncss)
+      || !/\.att-add\{/.test(ncss) || !/\.att-del\{/.test(ncss))
+    d.push('附件格子的矩阵/类型色/添加态/删除按钮样式断链');
   if (/OcrHelper|recognizeFile|reocr\(|enqueueImage\(/.test(ga))
     d.push('追加附件链路仍会触发 OCR / 重新识别（新图片不该再次处理）');
-  if (d.length) bad('闸门㉗ 详情页附件格子与直接预览', d.join('；'));
-  else ok('闸门㉗ 附件矩阵统一预览，最后一格添加且新图片不二次识别');
+  if (d.length) bad('闸门㉗ 详情页附件格子、格上删除与统一预览', d.join('；'));
+  else ok('闸门㉗ 附件矩阵统一预览，PDF/TXT 只给分享图标打开，最后一格添加与格上删除');
+}
+
+/* ---------- 闸门㉘：截图最新在前 + 剪贴板页与截图页同版式/同三种动作 ----------
+   整理页要「最新在前」；合并笔记时再把 picks 反转回时间升序，保住附件顺序。
+   剪贴板页顶部跟截图页一样放「全选 / 全不选 / 删除所选」，底部计数独占一行，
+   按钮是「合并成一条笔记 / 各存一条 / 原样存」。#clipParseBtn 与 #clipRaw 的 id
+   和语义保留（真机夹具按 id 验证 split/raw），新增 #clipMerge 只做合并。 */
+{
+  const shotsGo = read('go/shots.go');
+  const shotsTest = read('go/shots_test.go');
+  const shotflow = read('go/ui/js/shotflow.js');
+  const clipView = read('go/ui/js/views/clip.js');
+  const shotView = read('go/ui/js/views/shots.js');
+  const clipflow = read('go/ui/js/clipflow.js');
+  const app = read('go/ui/js/app.js');
+  const goclip = read('go/clip.go');
+  const api = read('go/api.go');
+  const pipe = read('go/pipeline.go');
+  const d = [];
+  if (!/return a\.DateAdded > b\.DateAdded/.test(shotsGo)
+      || !/该最新在前/.test(shotsTest))
+    d.push('截图暂存仍按时间升序列出，整理页最新截图排在最后');
+  if (!/shotPicked\(\)\.slice\(\)\.reverse\(\)/.test(shotflow))
+    d.push('合并笔记没把 picks 翻回时间升序，附件顺序会跟着倒过来');
+  const clipTop = clipView.slice(clipView.indexOf('<div class="cliptop">'), clipView.indexOf('<div id="clipList"'));
+  const shotTop = shotView.slice(shotView.indexOf('<div class="cliptop">'), shotView.indexOf('<div id="shotGrid"'));
+  if (!/id="clipSelAll"/.test(clipTop) || !/id="clipSelNone"/.test(clipTop)
+      || !/class="sp"/.test(clipTop) || !/id="clipDelSel"/.test(clipTop)
+      || clipTop.indexOf('clipDelSel') < clipTop.indexOf('clipSelNone'))
+    d.push('剪贴板顶部没有把「删除所选」和全选/全不选排在同一行');
+  if (!/class="sp"/.test(shotTop) || !/shotSelAll\(false\)/.test(shotTop))
+    d.push('截图页顶部布局基准漂移，没法对齐剪贴板页');
+  if (!/id="clipMerge"[\s\S]*?H\.clipParse\('merge'\)/.test(clipView)
+      || !/id="clipParseBtn"[\s\S]*?H\.clipParse\('split'\)/.test(clipView)
+      || !/id="clipRaw"[\s\S]*?H\.clipParse\('raw'\)/.test(clipView)
+      || !/合并成一条笔记/.test(clipView) || !/各存一条/.test(clipView)
+      || !/原样存/.test(clipView))
+    d.push('剪贴板底部没有「合并 / 各存 / 原样」三按钮');
+  if (!/mode !== 'merge'/.test(clipflow) || !/mode:mode/.test(clipflow)
+      || /clipParseText/.test(clipflow) || /clipParseText/.test(app))
+    d.push('clipParse 仍按旧布尔参数跑，或残留不再使用的 clipParseText');
+  if (!/func clipParseMerge/.test(goclip) || !/Kind: "clipmerge"/.test(goclip)
+      || !/case "clipmerge"/.test(pipe) || !/Mode string/.test(api))
+    d.push('服务端没有剪贴板合并入队链路');
+  if (d.length) bad('闸门㉘ 截图倒序与剪贴板同版式三种动作', d.join('；'));
+  else ok('闸门㉘ 截图最新在前，剪贴板同版式且支持合并/各存/原样');
 }
 
 // ---------- 输出 ----------

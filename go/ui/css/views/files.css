@@ -10,4 +10,5 @@
   padding:var(--s5) var(--s4);text-align:center;color:var(--dim)}
 .attachment-preview .anative .ic{width:36px;height:36px;color:var(--acc)}
 .attachment-preview .anative b{color:var(--fg);font-size:var(--fs-md);overflow-wrap:anywhere}
+.attachment-preview .anative span{max-width:32rem;overflow-wrap:anywhere}
 .panel[data-kind="attachment-preview"] .phead>div{min-width:0;overflow-wrap:anywhere}

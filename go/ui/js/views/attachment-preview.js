@@ -7,16 +7,19 @@ export const AttachmentPreviewView = {
   name: 'AttachmentPreviewView',
   components: { Ico },
   setup(){
+    const { inject } = Vue;
+    const H = inject('H');
     const preview = Vue.computed(() => attachmentPreview.value);
     const failed = Vue.ref(false);
     const audio = Vue.ref(null);
     Vue.watch(() => shell.sheet.on, shown => {
       if (!shown && audio.value) audio.value.pause();
     });
+    Vue.watch(() => attachmentPreview.value, function(){ failed.value = false });
     Vue.onBeforeUnmount(() => {
       if (audio.value && !audio.value.paused) audio.value.pause();
     });
-    return { preview, failed, audio };
+    return { H, preview, failed, audio };
   },
   template: `
 <div class="attachment-preview" v-if="preview">
@@ -27,7 +30,8 @@ export const AttachmentPreviewView = {
   <div v-else class="anative">
     <ico n="clipfile"/>
     <b>{{ preview.name || preview.typeLabel || '文件附件' }}</b>
-    <span>{{ preview.typeLabel || '文件' }} · 请在 Android App 中用本机应用打开</span>
+    <span>{{ preview.typeLabel || '文件' }}<template v-if="preview.sizeLabel"> · {{ preview.sizeLabel }}</template> · 本机没有内置预览，可交给其他应用打开</span>
+    <button type="button" class="btn sm" @click="H.openAttachmentNative(preview.id)"><ico n="share"/>用其他应用打开</button>
   </div>
   <span v-if="preview.role" class="chip">{{ preview.role }}</span>
 </div>`

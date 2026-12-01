@@ -97,14 +97,18 @@ export const ClipSheetView = {
       loading: computed(() => H.clipLoading),
       err: computed(() => H.clipError),
       // 三态判定顺序与 loadClips() / clipListHTML() 一致：加载中 → 加载失败 → 空 → 列表
-      // clipCount() 那句：只选一条时不带数字
-      parseText: computed(() => H.clipParseText(selCount.value))
+      // 和截图页同一套按钮规则：只选一条时「合并」和「各存」是同一件事，只留「创建笔记」。
+      goText: computed(() => selCount.value <= 1 ? '创建笔记' : '合并成一条笔记'),
+      goStyle: computed(() => 'flex:' + (selCount.value <= 1 ? '1' : '1.6')),
+      subStyle: computed(() => selCount.value <= 1 ? 'flex:1;display:none' : 'flex:1')
     }
   },
   template: `
 <div class="cliptop">
   <button class="btn sm" id="clipSelAll" @click="H.clipSelAll(true)">全选</button>
   <button class="btn sm" id="clipSelNone" @click="H.clipSelAll(false)">全不选</button>
+  <div class="sp"></div>
+  <button class="btn sm dg" id="clipDelSel" @click="H.clipDelSel()">删除所选</button>
 </div>
 <div id="clipList" class="clipload">
   <template v-if="loading">加载中…</template>
@@ -125,9 +129,9 @@ export const ClipSheetView = {
   <!-- class="btnrow"（步骤 14）：整行允许换行、按钮不许缩到比自己的文字还窄，
        260px 面板下「原样存为笔记」不再被裁（css/components.css 的 .pfoot .btnrow）。 -->
   <div class="btnrow">
-    <button class="btn" style="flex:1" id="clipDelSel" @click="H.clipDelSel()">删除所选</button>
-    <button class="btn" style="flex:1.2" id="clipRaw" @click="H.clipParse(false)">原样存为笔记</button>
-    <button class="btn pri" style="flex:1.2" id="clipParseBtn" @click="H.clipParse(true)">{{ parseText }}</button>
+    <button class="btn pri" id="clipMerge" :style="goStyle" @click="H.clipParse('merge')">{{ goText }}</button>
+    <button class="btn" id="clipParseBtn" :style="subStyle" @click="H.clipParse('split')">各存一条</button>
+    <button class="btn" id="clipRaw" :style="subStyle" @click="H.clipParse('raw')">原样存</button>
   </div>
 </div>`
 };

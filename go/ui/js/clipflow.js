@@ -40,8 +40,6 @@ function clipThumbText(c){ return ' 图片' + (c.name ? ' · ' + c.name : '') }
 function clipMetaText(c){ return (c.app || '剪贴板') + ' · ' + relTime(c.createdAt) }
 /** #clipList 里的内容：加载中 / 加载失败 / 空 / 列表（判定顺序与 loadClips 一致） */
 /** 底部计数条：空暂存时是「<b>0</b> 条已选」（loadClips 的空态分支），有条目才是全式 */
-/** clipCount() 里那句按钮文案：只选一条时不带数字（一条没什么可「一键」的） */
-function clipParseText(n){ return n > 1 ? ('一键解析 ' + n + ' 条') : '一键解析' }
 function clipSheet(){
   // 步骤 11：只剩 Vue 一条路径（ClipSheetView）；条数很多时操作按钮固定在底部的契约在模板里
   CLIP.loading = true; CLIP.error = ''
@@ -104,23 +102,27 @@ async function clipRemove(ids){
     refresh(true);
   }catch(e){ toast('删除失败'); }
 }
-async function clipParse(ai){
+/* mode: merge = 合并一条送 LLM；split = 各存一条送 LLM；raw = 各存一条原样不调 LLM。
+   #clipParseBtn 沿用 split 语义（真机夹具按这个 id 验「已入队解析 N 条」），
+   #clipRaw 沿用 raw，新增 #clipMerge 只负责合并。 */
+async function clipParse(mode){
   var ids = clipSelected();
   if(!ids.length){ toast('先勾选要处理的条目'); return; }
+  if(mode !== 'merge' && mode !== 'split' && mode !== 'raw') mode = 'split';
   /* 步骤 14：两个失败形态都要有反馈。以前只处理 `r.ok === false`（Go 侧软失败），
      fetch 抛错（断网 / 超时 / 500）时这个 async 函数直接 reject，用户侧是「点了一下
      什么也没发生」—— 剪贴板页的 @click 不会报出来。 */
   var r = null, err = '';
-  try{ r = await api('/api/clip/parse', {ids:ids, raw:!ai}) }
+  try{ r = await api('/api/clip/parse', {ids:ids, mode:mode, raw:mode === 'raw'}) }
   catch(e){ err = (e && e.message) ? e.message : String(e) }
   var ok = !err && r && r.ok;
   if(!ok){
     // 失败不关弹层、不清勾选（同步骤 13 的「骨架屏可重试」）：以前失败也走
     // closeSheet + CLIP.sel={}，用户要重开页、重勾一遍才能重试。
-    toast((ai ? '解析失败: ' : '保存失败: ') + (err || (r && r.error) || '未知错误'));
+    toast((mode === 'raw' ? '保存失败: ' : '解析失败: ') + (err || (r && r.error) || '未知错误'));
     return;
   }
-  toast(ai ? '已入队解析 '+r.parsed+' 条' : '已存 '+r.parsed+' 条笔记');
+  toast(mode === 'raw' ? '已存 '+r.parsed+' 条笔记' : '已入队解析 '+r.parsed+' 条');
   CLIP.sel = {};
   if(window.Android && Android.clipSync) Android.clipSync();
   closeSheet();
@@ -131,5 +133,5 @@ async function clipParse(ai){
    views/clip.js 通过 H.xxx 读它们；clipSelected 只在簇内用，导出来是为了闸门⑩
    的「定义了没人用」能看见引用侧。 */
 export { CLIP, openClip, importClip, clipItemCls, clipPrevText, clipThumbText, clipMetaText,
-  clipParseText, clipSheet, loadClips, clipPick, clipSelAll, clipSelected, clipDel,
+  clipSheet, loadClips, clipPick, clipSelAll, clipSelected, clipDel,
   clipDelSel, clipRemove, clipParse }

@@ -124,7 +124,9 @@ function shotPicked(){
  * split 超过 5 张要先确认：那是 N 次 AI 调用，几分钟起步。
  */
 function doImportShots(mode){
-  var picks = shotPicked();
+  /* 整理页现在按「最新在前」显示（/api/shots/list 已是倒序），但合并成一条笔记时
+     附件要按拍摄先后排。这里把勾选结果翻回时间升序再交给 native。 */
+  var picks = shotPicked().slice().reverse();
   if(!picks.length) return toast('先勾选要导入的截图');
   if(mode === 'split' && picks.length > 5){
     dialog({

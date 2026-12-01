@@ -97,6 +97,8 @@ func enqueue(r ingestReq) enqueueResult {
 		fillImage(n, r)
 	case "images":
 		e = fillImages(n, r)
+	case "clipmerge":
+		e = fillClipMerge(n, r)
 	case "file":
 		e = fillFile(n, r)
 	case "voice": // P16：语音识别文本 + 原音频附件
@@ -194,6 +196,43 @@ func fillImages(n *Note, r ingestReq) string {
 		n.Status, n.Error = stRaw, "图片里没有识别到文字"
 	case r.Raw:
 		n.Status, n.Error = stRaw, "原样保存，未做 AI 解析"
+	}
+	return ""
+}
+
+// fillClipMerge：剪贴板「合并成一条笔记」。文本条目拼成一条正文，图片条目作为附件
+// 并带上各自的 OCR 文本；一次入队、一次 LLM 调用。顺序由调用方按时间升序给。
+func fillClipMerge(n *Note, r ingestReq) string {
+	parts := []string{}
+	if t := strings.TrimSpace(r.Text); t != "" {
+		parts = append(parts, t)
+	}
+	ocrErr := ""
+	for _, im := range r.Images {
+		name := firstNonEmpty(im.Name, filepath.Base(im.Path))
+		if im.Path != "" {
+			attachOriginal(n, im.Path, name, im.MIME)
+			if n.ImagePath == "" {
+				n.ImagePath, n.ImageName = im.Path, name
+			}
+		}
+		if t := strings.TrimSpace(im.OCR); t != "" {
+			parts = append(parts, t)
+		}
+		if im.Err != "" && ocrErr == "" {
+			ocrErr = im.Err
+		}
+		n.OCRMs += im.Ms
+	}
+	n.RawText = strings.Join(parts, "\n\n---\n\n")
+	n.OCRText = n.RawText
+	n.Content = n.RawText
+	n.Title = "剪贴板合并 · " + time.Now().Format("01-02 15:04")
+	switch {
+	case ocrErr != "":
+		n.Status, n.Error = stError, ocrErr
+	case n.RawText == "":
+		n.Status, n.Error = stRaw, "图片里没有识别到文字"
 	}
 	return ""
 }

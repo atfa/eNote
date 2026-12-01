@@ -29,8 +29,10 @@ export const NoteDetailView = {
       if (!n) return []
       const out = []
       if (n.imagePath && !attachments.value.some(a => a.role === 'original' && attachmentKind(a) === 'image')) {
-        out.push(attachmentTile({ id: n.id, name: '原始图片', mime: 'image/jpeg', kind: 'image',
-          src: '/img?id=' + encodeURIComponent(n.id) }))
+        const legacy = attachmentTile({ id: n.id, name: '原始图片', mime: 'image/jpeg', kind: 'image',
+          src: '/img?id=' + encodeURIComponent(n.id) })
+        legacy.legacy = true
+        out.push(legacy)
       }
       attachments.value.forEach(function(a){ out.push(attachmentTile(a)) })
       return out
@@ -53,13 +55,17 @@ export const NoteDetailView = {
   <div class="meta"><note-meta :n="note" :hide-status="savedFile"/></div>
   <div class="hits" v-if="hits"><note-hits :n="note"/></div>
   <div class="att-grid" v-if="tiles.length || canAddAttachment">
-    <button v-for="t in tiles" :key="t.key" type="button" class="att-tile"
-            :class="{'is-image': t.kind === 'image'}" :data-kind="t.kind" :aria-label="t.label"
-            @click="H.previewAttachment(t.attachment, note.id, 'detail')">
+    <div v-for="t in tiles" :key="t.key" class="att-tile" role="button" tabindex="0"
+         :class="{'is-image': t.kind === 'image'}" :data-kind="t.kind" :aria-label="t.label"
+         @click="H.previewAttachment(t.attachment, note.id)" @keydown.enter="H.previewAttachment(t.attachment, note.id)">
       <img v-if="t.kind === 'image'" class="att-thumb" :src="t.src" :alt="t.name">
       <span v-else class="att-mark"><ico :n="t.icon"/><em v-if="t.letter">{{ t.letter }}</em></span>
       <span class="att-info"><b>{{ t.name }}</b><small>{{ t.typeLabel }} · {{ t.sizeLabel }}</small></span>
-    </button>
+      <button v-if="!t.legacy" type="button" class="att-del" :aria-label="'删除附件 ' + t.name"
+              :title="'删除附件 ' + t.name" @click.stop="H.delAttach(t.attachment.id, t.name)">
+        <ico n="x"/>
+      </button>
+    </div>
     <button v-if="canAddAttachment" type="button" class="att-tile att-add"
             aria-label="添加附件" @click="H.pickNoteAttachments(note.id)">
       <span class="att-mark"><ico n="plus"/></span>
@@ -71,9 +77,6 @@ export const NoteDetailView = {
   <div class="errbox" v-if="note.error && !savedFile" v-text="note.error"></div>
   <div class="detail-todos" v-if="todos.length"><todo-row-compact v-for="t in todos" :key="t.id" :t="t" :n="note"/></div>
   <div class="acts">
-    <button v-if="attachments.length" type="button" class="btn sm" @click="H.openNoteAttachments(note.id)">
-      <ico n="clip"/>管理附件（{{ attachments.length }}）
-    </button>
     <button class="btn sm" v-if="!savedFile && (note.status==='done'||note.status==='raw')" @click="H.reparse(note.id)"><ico n="refresh"/>重新解析</button>
     <button class="btn sm" v-if="note.imagePath" @click="H.reocr(note.id)"><ico n="scan"/>重新识别图片</button>
     <button class="btn sm" v-if="audio" @click="H.revoice(note.id)"><ico n="mic"/>重新识别语音</button>

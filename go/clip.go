@@ -187,24 +187,73 @@ func (c *Clip) sig() string {
 // clipParse turns the selected clips into notes, reusing the normal ingest pipeline:
 // text clips go straight to the LLM, image clips carry their (already OCR'd) text. raw
 // stores them as plain notes without any LLM call.
-func clipParse(ids []string, raw bool) map[string]any {
+// clipPicked 按时间升序返回勾选条目：snapshot 是「最新在前」，合并笔记要按抄录先后拼。
+func clipPicked(ids []string) []*Clip {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	var out []*Clip
+	for _, c := range clipStore.snapshot() {
+		if want[c.ID] {
+			out = append(out, c)
+		}
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// clipParseMerge：多条剪贴板合成一条笔记——文本拼正文，图片带 OCR 文本一起做附件。
+func clipParseMerge(ids []string) map[string]any {
+	picked := clipPicked(ids)
+	var texts []string
+	var images []ingestImage
+	for _, c := range picked {
+		if c.Kind == "image" {
+			images = append(images, ingestImage{
+				Path: c.Path, Name: c.Name, MIME: c.MIME, OCR: c.Text,
+			})
+		} else if t := strings.TrimSpace(c.Text); t != "" {
+			texts = append(texts, t)
+		}
+	}
+	res := enqueue(ingestReq{
+		Kind: "clipmerge", Text: strings.Join(texts, "\n\n---\n\n"),
+		Images: images, Source: "clipboard-merge",
+	})
+	if res.Error != "" {
+		return map[string]any{"ok": false, "error": res.Error, "parsed": 0, "kept": len(picked)}
+	}
+	clipStore.remove(ids)
+	return map[string]any{"ok": true, "parsed": 1, "kept": len(picked)}
+}
+
+// clipParse：mode=raw 逐条原样存，split 逐条送 LLM，merge 合成一条送 LLM。
+// 旧的 raw 布尔参数保留兼容：没传 mode 的老客户端照旧走原来的两条分支。
+func clipParse(ids []string, mode string, rawLegacy bool) map[string]any {
 	if clipStore == nil {
 		return map[string]any{"ok": false, "error": "clip store 未初始化"}
 	}
 	if len(ids) == 0 {
 		return map[string]any{"ok": false, "error": "没有选择任何条目"}
 	}
-	want := map[string]bool{}
-	for _, id := range ids {
-		want[id] = true
-	}
-	parsed, kept := 0, 0
-	var firstErr string
-	for _, c := range clipStore.snapshot() {
-		if !want[c.ID] {
-			continue
+	if mode == "" {
+		if rawLegacy {
+			mode = "raw"
+		} else {
+			mode = "split"
 		}
-		kept++
+	}
+	if mode == "merge" || mode == "ai-merge" {
+		return clipParseMerge(ids)
+	}
+	raw := mode == "raw"
+	picked := clipPicked(ids)
+	parsed := 0
+	var firstErr string
+	for _, c := range picked {
 		var res enqueueResult
 		switch c.Kind {
 		case "image":
@@ -223,7 +272,7 @@ func clipParse(ids []string, raw bool) map[string]any {
 	}
 	// whatever we accepted is now a note (or at least out of the holding area)
 	clipStore.remove(ids)
-	return map[string]any{"ok": firstErr == "", "parsed": parsed, "kept": kept, "error": firstErr}
+	return map[string]any{"ok": firstErr == "", "parsed": parsed, "kept": len(picked), "error": firstErr}
 }
 
 func (s *ClipStore) remove(ids []string) {

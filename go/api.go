@@ -115,14 +115,15 @@ func handleClipClear(w http.ResponseWriter, r *http.Request) {
 
 func handleClipParse(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		IDs []string `json:"ids"`
-		Raw bool     `json:"raw"` // true = 原样存为笔记，不调 LLM
+		IDs  []string `json:"ids"`
+		Raw  bool     `json:"raw"`  // 旧客户端：true = 原样逐条存，不调 LLM
+		Mode string   `json:"mode"` // merge | split | raw；空串按旧 raw 字段兼容
 	}
 	if err := readBody(r, &body); err != nil {
 		jsonOut(w, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	jsonOut(w, clipParse(body.IDs, body.Raw))
+	jsonOut(w, clipParse(body.IDs, body.Mode, body.Raw))
 }
 
 func handleReparse(w http.ResponseWriter, r *http.Request) {
