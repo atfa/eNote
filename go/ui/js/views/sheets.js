@@ -134,10 +134,12 @@ export const AddSheetView = {
   <button class="btn" :disabled="draft.picking || st.busy || st.organizing || st.listening" @click="H.pickDraftImage()"><ico n="camera"/>选图片</button>
   <button class="btn" :disabled="draft.picking || st.busy || st.organizing || st.listening" @click="H.pickDraftFile()"><ico n="clipfile"/>选文件</button>
 </div>
-<div class="vseg draft-file" v-for="file in draft.files" :key="file.path">
-  <ico :n="(file.mime || '').startsWith('image/') ? 'image' : 'clipfile'"/>
-  <div class="vtx">{{ file.name }}</div>
-  <button class="vmini" :disabled="st.busy" :aria-label="'移除 ' + file.name" @click="H.removeDraftFile(file.path)"><ico n="trash"/></button>
+<div class="draft-file-list" v-if="draft.files.length">
+  <div class="vseg draft-file" v-for="file in draft.files" :key="file.path">
+    <ico :n="(file.mime || '').startsWith('image/') ? 'image' : 'clipfile'"/>
+    <div class="vtx">{{ file.name }}</div>
+    <button class="vmini" :disabled="st.busy" :aria-label="'移除 ' + file.name" @click="H.removeDraftFile(file.path)"><ico n="trash"/></button>
+  </div>
 </div>
 <div class="vpane">
   <div class="vhead"><ico n="mic"/><span>语音暂存</span><small>{{ segs.length }} 段 · 说完一段再录下一段</small></div>

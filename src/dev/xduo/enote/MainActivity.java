@@ -33,6 +33,7 @@ import java.io.OutputStreamWriter;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 
 import org.json.JSONArray;
@@ -59,6 +60,8 @@ public class MainActivity extends Activity {
     static String pendingOpenNote;
     static String pendingOpenTodo;
     static boolean pendingOpenClip;
+    /** ACTION_SEND_MULTIPLE  arrives on ShareActivity; hold the staged draft until WebView is ready. */
+    static String pendingDraftShare;
     volatile boolean pageReady;   // onPageFinished 之后页面才认 window.openNote 这些函数
     WebView web;
     /** A native alert/confirm forwarded to the page; resolved by Bridge.dialogResult. */
@@ -142,6 +145,7 @@ public class MainActivity extends Activity {
                 note("web: page finished " + u);
                 pageReady = true;
                 flushPendingOpen();
+                flushPendingDraftShare();
             }
 
             @Override
@@ -205,6 +209,7 @@ public class MainActivity extends Activity {
             runHook(hook, hookArg);
         }
         openFromIntent(intent);
+        if ("1".equals(intent.getStringExtra("draftShare"))) flushPendingDraftShare();
         String text = intent.getStringExtra("shareText");
         if (text != null && text.length() > 0) {
             note("hook: shareText " + text.length() + " chars");
@@ -434,11 +439,13 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.setType("image/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         return intent;
     }
 
     private Intent filePicker() {
         Intent i = openableDocuments();
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                 "image/*", "text/*", "application/pdf",
                 "application/msword",
@@ -509,9 +516,9 @@ public class MainActivity extends Activity {
             String request = draftMediaRequest;
             draftMediaRequest = null;
             if (request == null) return;
-            Uri uri = res == RESULT_OK && data != null ? data.getData() : null;
-            if (uri == null) deliverDraftMedia(request, "{\"cancelled\":true}");
-            else stageDraftMedia(request, uri, req == REQ_DRAFT_IMAGE);
+            List<Uri> uris = pickedUris(data, res);
+            if (uris.isEmpty()) deliverDraftMedia(request, "{\"cancelled\":true}");
+            else stageDraftMedia(request, uris, req == REQ_DRAFT_IMAGE);
             return;
         }
         if (res != RESULT_OK || data == null || data.getData() == null) return;
@@ -533,26 +540,58 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void stageDraftMedia(final String request, final Uri uri, final boolean imageOnly) {
+    /** 多选时 ACTION_GET_CONTENT 的多个 uri 在 ClipData 里，单选仍在 getData()。 */
+    private static List<Uri> pickedUris(Intent data, int resultCode) {
+        List<Uri> uris = new ArrayList<Uri>();
+        if (resultCode != RESULT_OK || data == null) return uris;
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri uri = clip.getItemAt(i).getUri();
+                if (uri != null) uris.add(uri);
+            }
+        }
+        Uri single = data.getData();
+        if (single != null && !uris.contains(single)) uris.add(single);
+        return uris;
+    }
+
+    private void stageDraftMedia(final String request, final List<Uri> uris, final boolean imageOnly) {
         new Thread(new Runnable() {
             @Override public void run() {
-                File copy = null;
-                try {
-                    String name = displayName(uri, imageOnly ? "图片" : "附件");
-                    String mime = getTypeFor(uri);
-                    copy = copyContentIntoInbox(uri, "draft-", ".file");
-                    JSONObject media = new JSONObject().put("path", copy.getAbsolutePath())
-                            .put("name", name).put("mime", mime);
-                    if (imageOnly || mime.startsWith("image/")) {
-                        OcrHelper.Out result = OcrHelper.get(MainActivity.this)
-                                .recognizeFile(copy.getAbsolutePath());
-                        if (result.text != null) media.put("ocr", clipDraftOCR(result.text));
-                        if (result.error != null) media.put("ocrError", result.error);
+                JSONArray files = new JSONArray();
+                int failed = 0;
+                for (Uri uri : uris) {
+                    File copy = null;
+                    try {
+                        String name = displayName(uri, imageOnly ? "图片" : "附件");
+                        String mime = getTypeFor(uri);
+                        copy = copyContentIntoInbox(uri, "draft-", ".file");
+                        JSONObject media = new JSONObject().put("path", copy.getAbsolutePath())
+                                .put("name", name).put("mime", mime);
+                        if (imageOnly || mime.startsWith("image/")) {
+                            OcrHelper.Out result = OcrHelper.get(MainActivity.this)
+                                    .recognizeFile(copy.getAbsolutePath());
+                            if (result.text != null) media.put("ocr", clipDraftOCR(result.text));
+                            if (result.error != null) media.put("ocrError", result.error);
+                        }
+                        files.put(media);
+                    } catch (Exception e) {
+                        failed++;
+                        if (copy != null && !copy.delete()) note("could not clean up draft media");
+                        Log.w(Bridge.TAG, "Could not stage draft media", e);
                     }
-                    deliverDraftMedia(request, new JSONObject().put("file", media).toString());
+                }
+                if (files.length() == 0) {
+                    deliverDraftMedia(request, "{\"error\":\"无法读取所选文件\"}");
+                    return;
+                }
+                try {
+                    JSONObject result = new JSONObject().put("files", files);
+                    if (failed > 0) result.put("error", failed + " 个文件读取失败");
+                    deliverDraftMedia(request, result.toString());
                 } catch (Exception e) {
-                    if (copy != null && !copy.delete()) note("could not clean up draft media");
-                    Log.w(Bridge.TAG, "Could not stage draft media", e);
+                    Log.w(Bridge.TAG, "Could not build draft media result", e);
                     deliverDraftMedia(request, "{\"error\":\"无法读取所选文件\"}");
                 }
             }
@@ -572,6 +611,20 @@ public class MainActivity extends Activity {
             activity.runJs("window.onDraftMedia && window.onDraftMedia("
                     + JSONObject.quote(request) + "," + result + ")");
         }
+    }
+
+    /** ShareActivity 已把多个文件复制成 draft-* 附件；页面就绪后交给「记一笔」草稿展示。 */
+    void flushPendingDraftShare() {
+        if (web == null || !pageReady) return;
+        final String payload = pendingDraftShare;
+        pendingDraftShare = null;
+        if (payload == null || payload.isEmpty()) return;
+        note("draft share deliver " + payload.length() + " chars");
+        web.postDelayed(new Runnable() {
+            @Override public void run() {
+                runJs("window.onSharedDraftFiles && window.onSharedDraftFiles(" + payload + ")");
+            }
+        }, 700);
     }
 
     private void appendPickedAttachments(String noteId, Intent data) {

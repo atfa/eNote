@@ -2561,8 +2561,16 @@ if (SPLIT) {
     d26.push('提交前需等待录音定稿');
   if (!/return Promise\.resolve\(\)/.test(vf26) || !/settleNow\(\)/.test(vf26))
     d26.push('voiceStop 不再返回「本段定稿」的 promise（onSttEnd 是异步的，提交会抢跑）');
+  const ma26 = read('src/dev/xduo/enote/MainActivity.java');
+  const sa26 = read('src/dev/xduo/enote/ShareActivity.java');
+  if ((ma26.match(/EXTRA_ALLOW_MULTIPLE/g) || []).length < 2
+      || !/getClipData\(\)/.test(ma26) || !/JSONArray files/.test(ma26))
+    d26.push('图片/文件选择器没有开多选，或没批量收 ClipData 并生成 files 数组');
+  if (!/ACTION_SEND_MULTIPLE/.test(sa26) || !/shareDraftFiles\(/.test(sa26)
+      || !/onSharedDraftFiles/.test(af26) || !/result\?\.files/.test(af26))
+    d26.push('多分享没有走批量草稿：ShareActivity 或 onSharedDraftFiles 断链');
   if (d26.length) bad('闸门㉖ 「记一笔」语音整理和统一提交', d26.join('；'));
-  else ok('闸门㉖ 草稿统一提交，圆钮长按录音并等待定稿');
+  else ok('闸门㉖ 草稿统一提交，圆钮长按录音并等待定稿，多选/多分享批量入草稿');
 }
 
 // ---------- 输出 ----------

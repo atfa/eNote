@@ -67,7 +67,12 @@
 .add-text-field{position:relative}
 .add-text-field textarea{display:block;padding-bottom:var(--s5)}
 .add-text-field .cnt{position:absolute;right:var(--s4);bottom:var(--s2);pointer-events:none}
+/* 两个选择按钮保持原尺寸，只在按钮行里居中 */
+.add-attachments{justify-content:center}
 .add-attachments .btn{flex:none;padding-inline:var(--s4);border-radius:var(--r-pill)}
+/* 已选附件：每项独立成卡，项间留白，避免线框贴在一起 */
+.draft-file-list{display:flex;flex-direction:column;gap:var(--s3);margin-top:var(--s3)}
+.draft-file{padding:var(--s3);background:var(--card2);border-radius:var(--r2)}
 /* 编辑内容单独滚动。固定的圆钮与首页使用相同的底部偏移。 */
 .sheet .panel[data-kind="add"]{display:flex;flex-direction:column;overflow:hidden;
   padding-bottom:calc(var(--compose-bottom) + env(safe-area-inset-bottom))}

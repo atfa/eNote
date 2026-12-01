@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.Gravity;
@@ -129,14 +130,125 @@ public class ShareActivity extends Activity {
 
     /** 一次分享多张图：逐张走图片链路；分享多段音频则合并成一条笔记（多段语音）。 */
     private void shareMultiple(Intent it) {
-        ArrayList<Uri> uris = it.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-        if (uris == null) return;
+        List<Uri> uris = sharedUris(it);
+        if (uris.isEmpty()) return;
         String type = it.getType() == null ? "" : it.getType();
         if (type.startsWith("audio/")) {
-            processAudio(uris);
+            processAudio(new ArrayList<Uri>(uris));
             return;
         }
-        for (Uri u : uris) processImage(u);
+        shareDraftFiles(uris, it.getStringExtra(Intent.EXTRA_TEXT),
+                it.getStringExtra(Intent.EXTRA_SUBJECT));
+    }
+
+    /** am / 某些 App 发的是 Uri[]，不是 ArrayList；两种都要认，单 Uri 也算「多个」的特例。 */
+    private List<Uri> sharedUris(Intent it) {
+        List<Uri> out = new ArrayList<Uri>();
+        ArrayList<Uri> list = it.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+        if (list != null) { out.addAll(list); return out; }
+        Parcelable[] arr = it.getParcelableArrayExtra(Intent.EXTRA_STREAM);
+        if (arr != null) {
+            for (Parcelable p : arr) if (p instanceof Uri) out.add((Uri) p);
+            return out;
+        }
+        String[] paths = it.getStringArrayExtra(Intent.EXTRA_STREAM);
+        if (paths != null) {
+            for (String path : paths) if (path != null) out.add(Uri.parse(path));
+            return out;
+        }
+        Uri one = it.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (one != null) out.add(one);
+        return out;
+    }
+
+    /** 多图 / 多文件不直接逐条入队，先收进「记一笔」草稿，让用户一次确认后再提交。 */
+    private void shareDraftFiles(List<Uri> uris, String text, String subject) {
+        JSONArray files = new JSONArray();
+        int failed = 0;
+        for (Uri uri : uris) {
+            File copy = null;
+            try {
+                String mime = mimeFor(uri);
+                copy = copyToDraftInbox(uri, extFor(mime));
+                JSONObject media = new JSONObject()
+                        .put("path", copy.getAbsolutePath())
+                        .put("name", displayName(uri))
+                        .put("mime", mime);
+                if (mime.startsWith("image/")) {
+                    OcrHelper.Out o = OcrHelper.get(this).recognizeFile(copy.getAbsolutePath());
+                    if (o.text != null && !o.text.isEmpty()) {
+                        media.put("ocr", o.text.length() > 12000 ? o.text.substring(0, 12000) : o.text);
+                    }
+                    if (o.error != null && !o.error.isEmpty()) media.put("ocrError", o.error);
+                    ui("正在识别图片（本机 OCR）…");
+                }
+                files.put(media);
+            } catch (Throwable t) {
+                failed++;
+                if (copy != null && !copy.delete()) Log.w(TAG, "Could not clean incomplete draft file");
+                note("draft share file failed: " + t);
+                Log.e(TAG, "draft share failed", t);
+            }
+        }
+        note("draft share staged=" + files.length() + " failed=" + failed);
+        if (files.length() == 0) {
+            ui("没有可保存的文件");
+            return;
+        }
+        try {
+            JSONObject payload = new JSONObject().put("files", files);
+            if (text != null && !text.trim().isEmpty()) payload.put("text", text.trim());
+            if (subject != null && !subject.trim().isEmpty()) payload.put("subject", subject.trim());
+            if (failed > 0) payload.put("error", failed + " 个文件读取失败");
+            MainActivity.pendingDraftShare = payload.toString();
+        } catch (Throwable t) {
+            Log.e(TAG, "draft share payload failed", t);
+            ui("处理失败: " + t);
+            return;
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        open.putExtra("draftShare", "1");
+        startActivity(open);
+        ui(files.length() + (failed > 0 ? " 个文件已收进草稿（" + failed + " 个失败）" : " 个文件已收进草稿，可在「记一笔」里确认"));
+    }
+
+    /** 分享进来的 mime 可能是通配符，以系统实际解析出的类型为准。 */
+    private String mimeFor(Uri uri) {
+        String mime = "";
+        try {
+            String reported = getContentResolver().getType(uri);
+            if (reported != null) mime = reported;
+        } catch (Throwable ignored) {
+        }
+        if (mime.isEmpty() || mime.contains("*") || "application/octet-stream".equals(mime)) {
+            String declared = getIntent().getType();
+            mime = declared == null ? "application/octet-stream" : declared;
+        }
+        if (mime.contains("*") || mime.isEmpty()) mime = "application/octet-stream";
+        return mime;
+    }
+
+    /** Draft 文件必须以 draft- 开头，/api/draft 只接受 inbox 下这个前缀。 */
+    File copyToDraftInbox(Uri uri, String defExt) throws Exception {
+        String name = displayName(uri);
+        String ext = defExt;
+        int dot = name.lastIndexOf('.');
+        if (dot > 0 && dot > name.length() - 7) ext = name.substring(dot);
+        if (!ext.matches("\\.[A-Za-z0-9]{1,8}")) ext = defExt;
+        File out = File.createTempFile("draft-", ext, OcrHelper.inboxDir(this));
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(out)) {
+            if (in == null) throw new IOException("Shared file has no stream");
+            byte[] buf = new byte[65536];
+            int count;
+            while ((count = in.read(buf)) != -1) output.write(buf, 0, count);
+        } catch (Exception e) {
+            if (!out.delete()) Log.w(TAG, "Could not clean incomplete draft file");
+            throw e;
+        }
+        return out;
     }
 
     /** 一张图 + 附带文字：图走图片链路，文字另存一条。 */

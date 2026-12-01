@@ -101,16 +101,55 @@ function removeDraftFile(path){
   discardDraftFile(path);
 }
 
+/* 一次选择 / 一次分享得到的都是 {files:[...]}；老的 {file:{...}} 继续认，别把旧 APK 的回调打断。 */
+function draftFilesFrom(result){
+  if (Array.isArray(result?.files)) return result.files.filter(f => f && f.path && f.name);
+  if (result?.file?.path && result.file.name) return [result.file];
+  return [];
+}
+
+function addDraftFiles(files){
+  const seen = new Set(DRAFTMEDIA.files.map(f => f.path));
+  let added = 0;
+  for (const file of files) {
+    if (seen.has(file.path)) continue;
+    seen.add(file.path);
+    DRAFTMEDIA.files.push(file);
+    added++;
+  }
+  return added;
+}
+
 window.onDraftMedia = (request, result) => {
+  const incoming = draftFilesFrom(result);
   if (request !== mediaRequest) {
-    if (!DRAFTMEDIA.files.some(file => file.path === result?.file?.path))
-      discardDraftFile(result?.file?.path);
+    /* 过期回调：只清理自己 stage 出来但没人收的副本，别动当前草稿。 */
+    if (!request || !request.startsWith('share-')) {
+      const live = new Set(DRAFTMEDIA.files.map(f => f.path));
+      incoming.forEach(f => { if (!live.has(f.path)) discardDraftFile(f.path) });
+    }
     return;
   }
   mediaRequest = '';
   DRAFTMEDIA.picking = false;
-  if (result?.file) DRAFTMEDIA.files.push(result.file);
-  else if (!result?.cancelled) toast(result?.error || '无法读取所选文件');
+  if (incoming.length) {
+    const added = addDraftFiles(incoming);
+    toast(result?.error || (added > 1 ? '已添加 ' + added + ' 个附件' : '已添加附件'));
+  } else if (!result?.cancelled) toast(result?.error || '无法读取所选文件');
+};
+
+/* ShareActivity 的 ACTION_SEND_MULTIPLE 落点：文件已 stage 成 draft-*，这里收进草稿并打开面板。 */
+window.onSharedDraftFiles = function(payload){
+  const files = draftFilesFrom(payload);
+  if (!files.length) { if (payload?.error) toast(payload.error); return }
+  const text = String(payload?.text || '').trim();
+  if (text) {
+    if (!FORMS.v.add) FORMS.v.add = { text: '' };
+    if (!FORMS.v.add.text) FORMS.v.add.text = text;
+  }
+  const added = addDraftFiles(files);
+  if (!shell.sheet.on || shell.sheet.kind !== 'add') addSheet();
+  toast(payload?.error || (added > 1 ? '已收进 ' + added + ' 个附件，可在「记一笔」里确认' : '已收进草稿，可在「记一笔」里确认'));
 };
 /* 给哪条笔记加待办：弹层组件不接 props（mountSheet 只挂不传），所以存进模块变量，
    组件挂载时读一次（见 views/sheets.js 的 AddTodoSheetView）。 */
