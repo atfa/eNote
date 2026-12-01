@@ -90,7 +90,7 @@ import { cdText, cdCls, syncReminders, exactGranted, askExact, notifyGranted, as
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet } from './settingsflow.js'
-import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, delAttach,
+import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment, delAttach,
          pickNoteAttachments, openNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
 /* P18：「记一笔」里的语音暂存区（多段识别 → 一次发送成一条 kind=voice 的笔记）。
@@ -202,7 +202,7 @@ var HOST = setHost({
      2s 轮询换掉 FA 后视图不会动（症状是「附件页永远停在首屏数据」）。 */
   get FA(){ return FA }, get q(){ return QB.v },
   attachCardCls: attachCardCls, attachGlyphName: attachGlyphName,
-  openAttach: openAttach, delAttach: delAttach, filesNow: filesNow,
+  openAttach: openAttach, previewAttachment: previewAttachment, delAttach: delAttach, filesNow: filesNow,
   /* 步骤 8 加：ShotsView / FoldersView / ShotProgress 的宿主接口。漏一个的症状同步骤 6：
      Vue 渲染抛错 → 静默回退字符串渲染器，闸门⑮ 静态扇模板里的 H.xxx 钉住它。
      SHOTS.list / SHOTS.sel / FOLD.all / FOLD.sel / SHOTPROG 会被整体赋值，必须走 getter
@@ -324,7 +324,7 @@ var HOST_KEYS = {
   'sheet:noteDescription': [],
   /* sheet:noteDetail  组件根 NoteDetailView，首页点开后显示全部内容 */
   'sheet:noteDetail': ['SR', 'addTodoSheet', 'cdCls', 'cdText', 'delNote', 'editNoteDescription',
-    'fmtTime', 'now', 'openAttach', 'openNoteAttachments', 'pickNoteAttachments', 'reocr',
+    'fmtTime', 'now', 'openNoteAttachments', 'pickNoteAttachments', 'previewAttachment', 'reocr',
     'reparse', 'revoice', 'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
   /* sheet:about  组件根 AboutSheetView，版本号直接读 Android 桥 / build.json */
   'sheet:about': [],
@@ -404,7 +404,7 @@ window.__enoteActions = {
   delTodo, doImportShots, expand, exportJSON, folderFilter, folderPick, folderPickShots,
   folderSave, folderSelAll, folderSheet, importClip, importJSON, jump,
   missedDismiss, missedDone, missedGoTodos, missedSheet, openAttach, openNoteDetail,
-  pickDraftFile, pickDraftImage, removeDraftFile,
+  pickDraftFile, pickDraftImage, pickNoteAttachments, previewAttachment, removeDraftFile,
   refresh, render, reocr, reparse, revoice, resetPrefs, rescanShots, saveSettings,
   scanShotsNow, settingsRefresh, settingsSheet, showDebug, showLog, sortSheet, statsNow,
   clearShots,

@@ -2268,6 +2268,10 @@ if (SPLIT) {
     if (!/cssMs\('--d1'\)/.test(cs)) leaks.push('closeSheet 的收场时长没从样式表读（cssMs(\'--d1\')，样式表是时长唯一来源）');
     if (!/shell\.sheet\.mounted = true/.test(pv)) leaks.push('pageSheetVue 没让节点先存在（shell.sheet.mounted = true）');
     const ccs = read('go/ui/css/components.css');
+    if (!/\.ovl\{[^}]*position:fixed[^}]*inset:0[^}]*display:flex[^}]*align-items:center[^}]*justify-content:center/.test(ccs))
+      leaks.push('进度层 .ovl 不是全屏 flex 双向居中（另一台手机上右上角定位会偏出屏幕中心）');
+    if (!/\.ovl \.ovlcard\{width:min\(88vw,320px\)\}/.test(ccs))
+      leaks.push('进度层卡片的宽度约束没从容器挪到 .ovl .ovlcard（居中容器不能自己限宽）');
     if (!/\.sheet\.closing \.panel\{animation:down/.test(ccs)) leaks.push('components.css 的收场动画选择器不是 .sheet.closing .panel（.closing 挂在根元素上）');
     if (!/\.sheet-ovl\.sheet-closing\{animation:van-fade-out/.test(ccs)) leaks.push('遮罩的收场动画没走 .sheet-ovl.sheet-closing（遮罩是 Vant 的 .van-overlay）');
     /* 步骤 17j：截图导入进度层住在外壳树里，靠 <teleport> 把 DOM 送到 body 级的
@@ -2571,6 +2575,37 @@ if (SPLIT) {
     d26.push('多分享没有走批量草稿：ShareActivity 或 onSharedDraftFiles 断链');
   if (d26.length) bad('闸门㉖ 「记一笔」语音整理和统一提交', d26.join('；'));
   else ok('闸门㉖ 草稿统一提交，圆钮长按录音并等待定稿，多选/多分享批量入草稿');
+}
+
+/* ---------- 闸门㉗：详情页附件格子统一预览 + 最后一格添加 ----------
+   详情页以前只有一张不可点的 img.thumb：多附件只给一个「附件（N）」按钮，文件类
+   还得先跳列表页。现在要求所有附件同屏矩阵化、点格子直接预览/打开，最后一格是「+」。
+   「+」必须走 pickNoteAttachments → nativeAppendAttachments 这条纯附件追加链路：
+   它只写 attachments[]、不打 OCR / 不设 imagePath / 不改正文，避免新图片被二次识别。 */
+{
+  const nd = read('go/ui/js/views/note-detail.js');
+  const ff = read('go/ui/js/filesflow.js');
+  const ap = read('go/ui/js/views/attachment-preview.js');
+  const app = read('go/ui/js/app.js');
+  const ncss = read('go/ui/css/views/notes.css');
+  const ga = read('go/attach_append.go');
+  const d = [];
+  if (!/class="att-grid"/.test(nd) || !/class="att-tile att-add"/.test(nd)
+      || !/H\.previewAttachment\([^)]*'detail'/.test(nd) || !/H\.pickNoteAttachments/.test(nd))
+    d.push('详情页没有「附件格子 + 最后一格添加」矩阵，或格子没接统一预览函数');
+  if (!/function previewAttachment/.test(ff) || !/kind === 'video'/.test(ff)
+      || !/Android\.openAttachment/.test(ff))
+    d.push('previewAttachment 没分流图片/音视频与系统查看器');
+  if (!/<video/.test(ap) || !/anative/.test(ap)) d.push('预览页缺少视频/原生打开兜底');
+  if (!/previewAttachment: previewAttachment/.test(app)
+      || !/'sheet:noteDetail':[\s\S]*?'previewAttachment'/.test(app))
+    d.push('previewAttachment 没挂进宿主或 noteDetail 的窄表');
+  if (!/\.att-grid\{/.test(ncss) || !/data-kind=doc/.test(ncss) || !/\.att-add\{/.test(ncss))
+    d.push('附件格子的矩阵/文件类型色/添加态样式断链');
+  if (/OcrHelper|recognizeFile|reocr\(|enqueueImage\(/.test(ga))
+    d.push('追加附件链路仍会触发 OCR / 重新识别（新图片不该再次处理）');
+  if (d.length) bad('闸门㉗ 详情页附件格子与直接预览', d.join('；'));
+  else ok('闸门㉗ 附件矩阵统一预览，最后一格添加且新图片不二次识别');
 }
 
 // ---------- 输出 ----------

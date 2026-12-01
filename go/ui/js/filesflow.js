@@ -5,6 +5,7 @@
 // paintStatus / errText / render / enterCls / toast / askDel / refresh）全部只在函数体里读。
 // `q` 与 `tab` 一样是会被重新赋值的 var，靠 ES module 的活绑定传过来。
 import { Vue } from './vue.js'
+import { NOTE_DETAIL } from './statebox.js'
 import { S, P, q, SRK, reassign, paintStatus, render, enterCls, askDel, refresh } from './app.js'
 import { api, apiTimeout, errText, toast } from './netflow.js'
 import { pageSheetVue } from './sheetflow.js'
@@ -24,6 +25,26 @@ var FA = Vue.reactive({items:[], total:0, bytes:0, files:0, missing:0, scanned:0
    ③ 失败记 FA.error 并自动退避重试（最多 2 次），骨架屏上同时给「重试」按钮。 */
 var filesSeq = 0, filesRetry = 0;
 var KIND = {image:'image',pdf:'file-pdf',doc:'file',sheet:'file-sheet',slides:'file-slides',text:'file-text',audio:'music',video:'film',archive:'archive',file:'clipfile'};
+/* 详情页附件格子：类型标签和字母徽标共用一份表，附件页与预览页也读它，避免各处一套文案。 */
+var TYPE_LABEL = {image:'图片', audio:'音频', video:'视频', pdf:'PDF', doc:'文档', sheet:'表格',
+  slides:'演示文稿', text:'文本', archive:'压缩包', file:'文件'};
+var TILE_META = {image:{icon:'image'}, audio:{icon:'music'}, video:{icon:'film'},
+  pdf:{icon:'file-pdf', letter:'PDF'}, doc:{icon:'file', letter:'W'},
+  sheet:{icon:'file-sheet', letter:'X'}, slides:{icon:'file-slides', letter:'P'},
+  text:{icon:'file-text'}, archive:{icon:'archive', letter:'ZIP'}, file:{icon:'clipfile'}};
+function attachmentTypeLabel(attachment){
+  return TYPE_LABEL[attachmentKind(attachment)] || attachment.mime || '文件';
+}
+function attachmentTile(attachment){
+  var kind = attachmentKind(attachment);
+  var meta = TILE_META[kind] || TILE_META.file;
+  var name = attachment.name || (kind === 'image' ? '图片' : '附件');
+  return { key: attachment.id || attachment.src || name, attachment: attachment, kind: kind,
+    icon: meta.icon, letter: meta.letter || '', name: name,
+    typeLabel: attachmentTypeLabel(attachment), sizeLabel: fmtSize(attachment.size),
+    src: attachment.src || ('/file?id=' + encodeURIComponent(attachment.id || '')),
+    label: name + '，' + attachmentTypeLabel(attachment) };
+}
 function fmtSize(b){
   b = b||0;
   if(b >= 1073741824) return (b/1073741824).toFixed(2)+' GB';
@@ -97,27 +118,37 @@ function noteAttachmentsSaved(ok, message){
   toast(message || (ok ? '附件已添加' : '添加附件失败'));
   if (ok) refresh();
 }
-function openAttach(attachment, backToNoteId){
-  if (attachment.missing) {
+/* 详情页格子、附件页列表、原来的 openAttach 都走这里：图片/音频/视频在应用内预览，
+   Office/PDF/压缩包等 WebView 渲不了的格式交给系统查看器（AttachmentProvider.open）。
+   bridge 缺失时不再静默失败，落一个说明页，开发调试时也能看出断在哪。 */
+/* backTo: 'detail' 从详情页格子进来，关预览要回详情页；默认回附件管理页。 */
+function previewAttachment(attachment, backToNoteId, backTo){
+  if (!attachment || attachment.missing) {
     toast('附件文件已不在');
     return;
   }
   const kind = attachmentKind(attachment);
-  if (kind === 'image' || kind === 'audio') {
-    attachmentPreview.value = {
-      kind,
-      name: attachment.name,
-      role: attachmentRoleLabel(attachment),
-      src: '/file?id=' + encodeURIComponent(attachment.id)
-    };
-    const onBack = backToNoteId ? () => openNoteAttachments(backToNoteId) : null;
-    return pageSheetVue('attachmentPreview', attachment.name || (kind === 'image' ? '图片' : '音频'), 'attachment-preview', onBack);
-  }
-  if (!window.Android || !Android.openAttachment) {
-    toast('请在 Android App 中打开附件');
+  const src = attachment.src || ('/file?id=' + encodeURIComponent(attachment.id || ''));
+  const inApp = kind === 'image' || kind === 'audio' || kind === 'video';
+  if (!inApp && window.Android && Android.openAttachment && attachment.id) {
+    Android.openAttachment(attachment.id);
     return;
   }
-  Android.openAttachment(attachment.id);
+  attachmentPreview.value = {
+    kind: inApp ? kind : 'native', name: attachment.name,
+    role: attachmentRoleLabel(attachment), typeLabel: attachmentTypeLabel(attachment),
+    src: src, native: !inApp
+  };
+  let onBack = null;
+  if (backToNoteId) {
+    onBack = backTo === 'detail'
+      ? function(){ NOTE_DETAIL.id = backToNoteId; return pageSheetVue('noteDetail', '笔记详情', 'note-detail') }
+      : function(){ return openNoteAttachments(backToNoteId) }
+  }
+  return pageSheetVue('attachmentPreview', attachment.name || attachmentTypeLabel(attachment), 'attachment-preview', onBack);
+}
+function openAttach(attachment, backToNoteId){
+  return previewAttachment(attachment, backToNoteId);
 }
 function delAttach(id, name){
   var a = FA.items.find(x => x.id === id);
@@ -138,5 +169,6 @@ function pickFile(){
 /* 步骤 31：app.js 把下面这些名字挂进 HOST / HOST_KEYS，views/files.js 通过 H.xxx 读它们。
    filesSeq / filesRetry 只在簇内用，导出来是为了闸门⑩ 的「定义了没人用」能看见引用侧。 */
 export { FA, filesSeq, filesRetry, KIND, fmtSize, filesNow, attachCardCls, attachGlyphName,
-  openAttach, delAttach, pickFile, attachmentKind, attachmentRoleLabel, attachmentPreview, noteAttachmentsId,
+  openAttach, previewAttachment, delAttach, pickFile, attachmentKind, attachmentRoleLabel,
+  attachmentTypeLabel, attachmentTile, attachmentPreview, noteAttachmentsId,
   openNoteAttachments, pickNoteAttachments, noteAttachmentsSaved }

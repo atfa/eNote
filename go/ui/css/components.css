@@ -108,9 +108,14 @@
    保留 .ovl/.ovlcard/.orw/.osub/.owarn 类名与 #shotOvlRoot/#shotOvl/#shotOvlSub DOM
    钩子（test.sh SIT 脚本按它们断言出现/消失/存活）。
    z-index 9000 不变：浮岛要压在弹层之上（步骤 18d 之后弹层是 Vant popup，
-   z-index 从 2000 起每开一个弹层 +1，固定层级的东西只能站到它上面去）。 */
-.ovl{position:fixed;top:calc(var(--s3) + env(safe-area-inset-top));right:var(--s3);z-index:9000;
-  width:min(88vw,320px);pointer-events:none;animation:ovlIn var(--d2) var(--ease)}
+   z-index 从 2000 起每开一个弹层 +1，固定层级的东西只能站到它上面去）。
+   步骤 72：另一台手机上「右上角定位」看起来并非屏幕居中；改成全屏定位容器 + flex
+   双向居中，视口尺寸/安全区差异都不影响中心点。容器 pointer-events:none，仍不截主界面点击。 */
+.ovl{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;
+  padding:calc(var(--s3) + env(safe-area-inset-top)) calc(var(--s3) + env(safe-area-inset-right))
+          calc(var(--s3) + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left));
+  pointer-events:none;animation:ovlIn var(--d2) var(--ease)}
+.ovl .ovlcard{width:min(88vw,320px)}
 @keyframes ovlIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .ovlcard{display:flex;align-items:flex-start;gap:var(--s3);width:100%;background:var(--card);
   border:var(--hair) solid var(--line);border-radius:var(--r3);padding:var(--s3);

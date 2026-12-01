@@ -39,7 +39,8 @@ func TestAppendPickedAttachmentsToExistingNote(t *testing.T) {
 		t.Fatalf("failed batch changed attachments: got %d", got)
 	}
 	audio := pickedAttachment{Path: writeFile("other.file"), Name: "另一个录音.wav"}
-	if err := s.appendAttachments("note", []pickedAttachment{pdf, audio}); err != nil {
+	image := pickedAttachment{Path: writeFile("photo.file"), Name: "新增图片.png"}
+	if err := s.appendAttachments("note", []pickedAttachment{pdf, audio, image}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,7 +49,7 @@ func TestAppendPickedAttachmentsToExistingNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := s.get("note")
-	if len(n.Attachments) != 3 || n.Source != "manual-voice" || n.Content != "录音正文" ||
+	if len(n.Attachments) != 4 || n.Source != "manual-voice" || n.Content != "录音正文" ||
 		len(n.Todos) != 1 || n.Todos[0].ID != "todo" {
 		t.Fatalf("append did not preserve the note: %+v", n)
 	}
@@ -60,5 +61,12 @@ func TestAppendPickedAttachmentsToExistingNote(t *testing.T) {
 	}
 	if a := n.Attachments[2]; a.Role != attachmentSupplemental || a.MIME != "audio/wav" {
 		t.Fatalf("unexpected supplemental audio metadata: %+v", a)
+	}
+	if a := n.Attachments[3]; a.Role != attachmentSupplemental || a.MIME != "image/png" {
+		t.Fatalf("unexpected supplemental image metadata: %+v", a)
+	}
+	/* 详情页「+」加进来的图片只是附件：不顶替原始图片、不触发 OCR、不改正文/状态。 */
+	if n.ImagePath != "" || n.Status != "" {
+		t.Fatalf("appended image must not start recognition or replace imagePath: %+v", n)
 	}
 }

@@ -27,5 +27,33 @@
 /* ---------- 笔记详情页（全屏弹层） ---------- */
 .note-detail h2{margin:0 0 var(--s1)}
 .note-detail .thumb{display:block;width:100%;border-radius:var(--r2);margin-top:var(--s2)}
+/* 附件格子：所有附件同屏铺开，最后一格固定是「+」添加入口。图片是缩略图，
+   文件是矩形类型卡（Word 蓝 W / Excel 绿 X / PPT 橙 P / PDF 红 PDF…），点哪格开哪个。 */
+.att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:var(--s2);margin-top:var(--s2)}
+.att-tile{position:relative;display:flex;flex-direction:column;min-width:0;height:104px;padding:var(--s2);
+  border:var(--hair) solid var(--line);border-radius:var(--r2);background:var(--card2);color:var(--fg);
+  font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.att-tile:active{transform:scale(.98)}
+.att-tile.is-image{padding:0;border-color:var(--line)}
+.att-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--thumb-bg)}
+.att-mark{position:relative;flex:1;display:grid;place-items:center;color:var(--att-color,var(--acc))}
+.att-mark .ic{width:30px;height:30px}
+.att-mark em{position:absolute;top:50%;left:50%;transform:translate(-50%,-46%);font-size:var(--fs-xs);
+  font-weight:800;font-style:normal;letter-spacing:-.4px}
+.att-info{display:flex;flex-direction:column;gap:var(--s0);min-width:0;line-height:1.35}
+.att-info b{font-size:var(--fs-xs);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-info small{font-size:var(--fs-xs);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-tile.is-image .att-info{position:absolute;left:0;right:0;bottom:0;padding:var(--s1) var(--s2);
+  background:linear-gradient(transparent,rgba(0,0,0,.72));color:var(--on-solid)}
+.att-tile.is-image .att-info small{color:rgba(255,255,255,.82)}
+.att-tile[data-kind=doc]{--att-color:var(--file-doc)}
+.att-tile[data-kind=sheet]{--att-color:var(--file-sheet)}
+.att-tile[data-kind=slides]{--att-color:var(--file-slides)}
+.att-tile[data-kind=pdf]{--att-color:var(--file-pdf)}
+.att-tile[data-kind=archive]{--att-color:var(--file-archive)}
+.att-tile[data-kind=audio]{--att-color:var(--tag)}
+.att-tile[data-kind=video]{--att-color:var(--bad)}
+.att-add{border-style:dashed;background:transparent}
+.att-add .att-mark{color:var(--acc)}
 .note-detail .errbox{margin-top:var(--s2)}
 .detail-todos{margin-top:var(--s3)}

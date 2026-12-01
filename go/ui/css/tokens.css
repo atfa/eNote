@@ -65,6 +65,9 @@
   --clear-bottom:calc(var(--compose-bottom) + var(--compose-button-size) + var(--s3));
   /* 附件列表的缩略图和文件图标共用方块尺寸。 */
   --tile-h:64px;
+  /* 详情页附件格子的类型色（Word 蓝 / Excel 绿 / PPT 橙 / PDF 红…）。 */
+  --file-doc:#2b579a; --file-sheet:#217346; --file-slides:#b7472a;
+  --file-pdf:#c62828; --file-archive:#b26a00;
   --toast-bottom:var(--clear-bottom);
 
   /* ---- 步骤 18b：Vant 组件的设计系统映射 ----
@@ -173,6 +176,8 @@ html[data-theme=dark]{
   --header-bg:rgba(13,19,27,.86); --nav-bg:rgba(13,19,27,.94);
   --toast-bg:#22303f; --toast-fg:#ffffff;
   --pre-bg:#0a0e13; --pre-fg:#9fd0ff; --thumb-bg:#000000; --grip:#39424f;
+  --file-doc:#8ab4ff; --file-sheet:#5ddb9a; --file-slides:#ffab8f;
+  --file-pdf:#ff8a8a; --file-archive:#ffc266;
   --sh:0 6px 24px rgba(0,0,0,.35);
   /* 暗色下阴影几乎不可见，层级靠"更亮的边 + 更深的底"表达 */
   --sh1:0 1px 2px rgba(0,0,0,.40), 0 4px 14px rgba(0,0,0,.30);

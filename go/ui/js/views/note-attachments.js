@@ -1,7 +1,7 @@
 import { Vue } from '../vue.js'
 import { S } from '../statebox.js'
 import { Ico } from '../components/leaf.js'
-import { attachmentKind, attachmentRoleLabel, delAttach, fmtSize, noteAttachmentsId,
+import { attachmentRoleLabel, attachmentTypeLabel, delAttach, fmtSize, noteAttachmentsId,
          openAttach } from '../filesflow.js'
 
 export const NoteAttachmentsView = {
@@ -11,10 +11,7 @@ export const NoteAttachmentsView = {
     const { inject } = Vue;
     const H = inject('H');
     const note = Vue.computed(() => (S.notes || []).find(n => n.id === noteAttachmentsId.value));
-    const kinds = { image: '图片', audio: '音频', pdf: 'PDF', doc: '文档', sheet: '表格',
-      slides: '演示文稿', text: '文本', video: '视频', archive: '压缩包' };
-    const typeLabel = a => kinds[attachmentKind(a)] || a.mime || '文件';
-    return { H, note, typeLabel, attachmentRoleLabel, delAttach, fmtSize, openAttach };
+    return { H, note, typeLabel: attachmentTypeLabel, attachmentRoleLabel, delAttach, fmtSize, openAttach };
   },
   template: `
 <div v-if="note">
