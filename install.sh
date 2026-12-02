@@ -35,18 +35,32 @@ fi
 # system_server is what opens the apk for `pm install` - it cannot read /data/data/com.termux,
 # so the file has to be staged somewhere world-readable first.
 STAGE="$ANDROID_STAGE_DIR/$APP_PACKAGE.apk"
-asroot "cp '$APK' '$STAGE' && chmod 644 '$STAGE'"
+# Two traps with Shizuku's rish: its shell (uid 2000) cannot read /data/data/com.termux, and
+# `rish -c` exits 0 whatever happens. So stage through external storage (readable by both) and
+# confirm by size instead of trusting the exit code.
+stage_apk() {
+  if [ "$ROOT" = rish ]; then
+    STASH="/storage/emulated/0/Download/$APP_PACKAGE.apk"
+    cp "$APK" "$STASH" 2>/dev/null || return 1
+    asroot "cp '$STASH' '$STAGE' && chmod 644 '$STAGE'" >/dev/null 2>&1
+  else
+    asroot "cp '$APK' '$STAGE' && chmod 644 '$STAGE'" >/dev/null 2>&1
+  fi
+  [ "$(asroot "stat -c %s '$STAGE'" 2>/dev/null | tr -dc 0-9)" = "$(wc -c <"$APK" | tr -dc 0-9)" ]
+}
+stage_apk || die "cannot stage $APK -> $STAGE"
 
 # Guard against a verifier dialog that never returns (see silent-install.sh).
 TMO=
 if asroot "timeout 1 true" >/dev/null 2>&1; then TMO="timeout 300 "; fi
 
-if ! asroot "${TMO}pm install -r -g '$STAGE'"; then
+pm_out() { asroot "${TMO}pm install -r -g '$STAGE'" 2>&1; }
+if ! pm_out | grep -q Success; then
   # OEM package verifiers (Play Protect on One UI, etc.) turn pm install into a dialog that
   # blocks forever, even as root. Turn verification off and retry once.
   warn "install failed - disabling the package verifier and retrying"
   sh "$HERE/silent-install.sh" >/dev/null 2>&1 || true
-  asroot "${TMO}pm install -r -g '$STAGE'" || die "install failed: $STAGE"
+  pm_out | grep -q Success || die "install failed: $STAGE"
 fi
 
 asroot "am force-stop '$APP_PACKAGE'" >/dev/null 2>&1 || true

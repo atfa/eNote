@@ -14,7 +14,7 @@
 #                             be chmod 644 or the app cannot read it.
 #   root_desc              -> short human description for logs
 #
-# ROOT is cached: su | sudo | self | none
+# ROOT is cached: su | sudo | rish | self | none
 
 ROOT=
 
@@ -28,6 +28,8 @@ detect_root() {
     ROOT=su
   elif command -v sudo >/dev/null 2>&1 && _root_probe "sudo -n"; then
     ROOT=sudo
+  elif command -v rish >/dev/null 2>&1 && _root_probe "rish -c"; then
+    ROOT=rish
   else
     ROOT=none
   fi
@@ -48,6 +50,7 @@ root_desc() {
   case $ROOT in
     su)   echo "su (Magisk/KernelSU)" ;;
     sudo) echo "sudo" ;;
+    rish) echo "rish (Shizuku: shell-level, no app-private reads)" ;;
     self) echo "already root" ;;
     *)    echo "none - install needs one tap in the system installer" ;;
   esac
@@ -58,6 +61,7 @@ asroot() {   # asroot "<command string>"
   case $ROOT in
     su)   su -c "$1" ;;
     sudo) sudo -n sh -c "$1" ;;
+    rish) rish -c "$1" ;;
     self) sh -c "$1" ;;
     *)    echo "asroot: no root: $1" >&2; return 1 ;;
   esac
@@ -73,6 +77,7 @@ asroot_global() {   # read app-private data: /data/data/<pkg>/files/...
         su -c "$1"      # older su: same namespace, usually still readable on Android <= 13
       fi ;;
     sudo) sudo -n sh -c "$1" ;;
+    rish) rish -c "$1" ;;   # shell uid only: /data/local/tmp reads fine, other apps' data only if debuggable
     self) sh -c "$1" ;;
     *)    echo "asroot_global: no root: $1" >&2; return 1 ;;
   esac

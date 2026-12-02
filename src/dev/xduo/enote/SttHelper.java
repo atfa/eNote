@@ -23,9 +23,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Owns the vivo offline ASR engine (libvasrjni.so + assets/stt/model, unpacked on first
- * run) and the microphone. One serial executor: the engine is not reentrant, exactly like
- * OcrHelper's single-thread rule.
+ * Owns the SenseVoice engine (see SttEngine) and the microphone. One serial executor: the
+ * engine is not reentrant, exactly like OcrHelper's single-thread rule.
  *
  * Two entry points:
  *  - startSession / stopSession: live mic recording (16 kHz / mono / PCM16). PCM is fed to
@@ -123,7 +122,7 @@ public class SttHelper {
         if (ready && engine != null && engine.isInited()) return true;
         try {
             if (engine == null) {
-                info = "解包模型…";
+                info = "准备模型…";
                 engine = new SttEngine();
                 /* 引擎 → 这里的回调接线。少了这一行 seg 永远是空的（放心：它不会报错，
                    症状是「识别结果一直是空白」，而 native 日志里 FINAL_JSON 明明有字）。 */
@@ -132,10 +131,18 @@ public class SttHelper {
                         SttHelper.this.onResult(text, isFinal);
                     }
                 });
+                /* 首次运行要下 239 MB 模型，不报进度就只能看到「解包模型…」卡在那里。 */
+                engine.setProgress(new SttEngine.Progress() {
+                    public void onProgress(String s) {
+                        info = s;
+                        Bridge.nativeSetStt(false, s);
+                    }
+                });
             }
             info = "初始化引擎…";
             if (!engine.init(ctx)) {
-                return fail("引擎初始化失败");
+                String why = engine.lastError();
+                return fail(why.isEmpty() ? "引擎初始化失败" : "引擎初始化失败：" + why);
             }
             engineVersion = engine.getVersion();
             info = "v" + engineVersion + " 就绪";

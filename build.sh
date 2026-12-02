@@ -32,11 +32,24 @@ aapt2 link -o "$OUT/apk/base.apk" -I "$ANDROID_JAR" --manifest AndroidManifest.x
   --min-sdk-version "$MIN_API" --target-sdk-version "$PLATFORM_API" \
   --auto-add-overlay --java "$OUT/gen" $LINK_RES
 
+# libs/*.jar are vendored Java/Kotlin libraries compiled into the app (e.g. sherpa-onnx's
+# STT API + kotlin-stdlib). They go on javac's classpath AND straight into d8, because the
+# project has no Gradle to merge them.
+CP="$ANDROID_JAR"
+LIB_JARS=
+if [ -d libs ]; then
+  for j in libs/*.jar; do
+    [ -f "$j" ] || continue
+    CP="$CP:$j"
+    LIB_JARS="$LIB_JARS $j"
+  done
+fi
+
 echo "==> javac"
 find src "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 [ -s "$OUT/sources.txt" ] || die "no .java files under src/"
 javac -nowarn -Xlint:-options -source 8 -target 8 \
-  -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" \
+  -bootclasspath "$ANDROID_JAR" -classpath "$CP" \
   -d "$OUT/classes" "@$OUT/sources.txt"
 find "$OUT/classes" -name '*.class' -print -quit | grep -q . || die "javac produced no classes"
 
@@ -50,7 +63,7 @@ else
   die "no dexer: $R8_JAR missing and d8 not installed"
 fi
 "${DEXER[@]}" --release --lib "$ANDROID_JAR" --min-api "$MIN_API" --output "$OUT/dex" \
-  $(find "$OUT/classes" -name '*.class')
+  $(find "$OUT/classes" -name '*.class') $LIB_JARS
 
 # --- Go native layer (optional) -----------------------------------------------------
 # If go/ holds a cgo module, it is built with -buildmode=c-shared into
