@@ -76,6 +76,9 @@ step "silent root install"
 if have_root; then
   sh "$HERE/silent-install.sh" 2>/dev/null | sed 's/^/  /' || warn "silent-install.sh failed"
 else
+  # termux-open cannot share files with the system installer unless this is on.
+  # Otherwise the user sees a misleading "problem parsing the package".
+  ensure_termux_open_access | sed 's/^/  /'
   say "  skipped (no root) - install.sh will use termux-open"
 fi
 

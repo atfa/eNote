@@ -22,6 +22,9 @@ APK=$(readlink -f "${APK:-$HERE/${APK_NAME:-app.apk}}")
 
 if ! have_root; then
   [ "$BG" = 1 ] && warn "--bg needs root; falling back to the normal install"
+  # Without this the installer cannot read the content:// URI and reports a bogus
+  # "problem parsing the package" even though the apk is perfectly valid.
+  ensure_termux_open_access
   say "no root: opening the system installer - tap Install, then start the app"
   termux-open "$APK"
   say "installed manually: $APP_PACKAGE"
