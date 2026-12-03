@@ -6,7 +6,7 @@
 // `q` 是只读绑定，resetPrefs 要清它，走 app.js 的 setQ()（同 SRK 装盒那条教训）。
 import { Vue, sheetPaint } from './vue.js'
 import { shell } from './shell.js'
-import { S, tab, prefs, P, savePrefs, searchNow, setQ, closeSheet, askDel, refresh, ST, statsNow, pageSheetVue, render } from './app.js'
+import { S, tab, prefs, P, savePrefs, searchNow, setQ, closeSheet, askDel, refresh, ST, statsNow, pageSheetVue, render, hbKick } from './app.js'
 import { $ } from './domutil.js'
 import { api, toast } from './netflow.js'
 
@@ -93,15 +93,19 @@ async function saveSettings(){
   if(r.ok){ S.settings=r.settings; formFill(); render(); }
 }
 /* 设置页「下载 / 重试」：让 Java 去下（或重下）SenseVoice 模型。进度从 Java 经 Go 的
-   /api/state 回流到设置卡，这里只负责触发；重复点安全（Java 侧有闩）。 */
+   /api/state 回流到设置卡，这里只负责触发；重复点安全（Java 侧有闩）。
+   hbKick() 不可省：Java 发布新状态是异步的，不主动开快轮询窗口，UI 要等到下一次
+   30s 心跳才动（真机：点了没反应，用户以为坏了又点一次）。 */
 function sttDownload(){
   if(window.Android && window.Android.sttDownload) window.Android.sttDownload();
+  hbKick();
   refresh(true);
 }
 /* 设置页「删除并重下」：让 Java 删掉 239 MB 模型再重下（录音中会被拒）。
    进度同样从 Java 经 /api/state 回流，这里只负责触发。 */
 function sttRedownload(){
   if(window.Android && window.Android.sttRedownload) window.Android.sttRedownload();
+  hbKick();
   refresh(true);
 }
 /* 步骤 32：app.js 把下面这些名字挂进 HOST / HOST_KEYS / window.__enoteActions，

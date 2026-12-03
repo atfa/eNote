@@ -382,24 +382,29 @@ watchKeyboard();
 /* P18.2：长按不许出现网页式的选择/复制/打开图片菜单（CSS 已全局禁选，这里兜住
    contextmenu / selectstart / dragstart，见 js/noselect.js）。 */
 lockSelection();
-/* 心跳：平时 30s，但 STT 正在下载 / 校验时提速到 500ms。
+/* 心跳：平时 30s（这一行的字面形态是闸门⑮钉死的，不能改）。
    真机证据：98s 的下载里 Java 每 ~800ms 上报一次进度，而 30s 心跳只画得出 3 帧，
-   用户看到的就是「没有进度条，过一会儿按钮直接出现」。下完自动退回 30s，不白烧电。 */
+   用户看到的就是「没有进度条，过一会儿按钮直接出现」。下载期间另走下面的 500ms 快轮询。 */
 setInterval(function(){ if(!document.hidden) refresh(true); }, 30000);
-/* 下载期间再补一个 500ms 的快轮询（上面那行 30s 心跳是闸门钉死的形态，不能改）。
-   真机证据：98s 的下载里 Java 每 ~800ms 上报一次进度，而 30s 心跳只画得出 3 帧，
-   用户看到的就是「没有进度条，过一会儿按钮直接出现」。
-   不下载时这个循环只读一个字符串就返回，不抽 /api/state，不白烧电。 */
-var HB_FAST = 500;
+/* 下载 / 校验期间的快轮询。
+   两个条件缺一不可：
+   - sttBusyNow()：正在下载就持续快轮，下完自动退回 30s；
+   - hbUntil：点了按钮但 Java 还没来得及发布新状态的那个窗口。少了它就是鸡生蛋——
+     S 还是旧的 ready，快轮询判定「不忙」就不刷新，于是永远不知道已经开工了
+     （真机：第一次点击隔了 3s 才有反应，用户以为没反应又点了一次）。
+   不下载时这个循环只读两个值就返回，不抽 /api/state，不白烧电。 */
+var HB_FAST = 500, HB_IDLE = 30000, HB_KICK = 20000, hbUntil = 0;
+function hbKick(){ hbUntil = Date.now() + HB_KICK }
 function sttBusyNow(){
   var raw = (S.info && S.info.sttProgress) || '';
   return raw.indexOf('downloading') >= 0 || raw.indexOf('verifying') >= 0
 }
 function hbFast(){
-  if(sttBusyNow() && !document.hidden) refresh(true);
-  setTimeout(hbFast, HB_FAST);
+  var fast = sttBusyNow() || Date.now() < hbUntil;
+  if(fast){ if(!document.hidden) refresh(true); }
+  setTimeout(hbFast, fast ? HB_FAST : HB_IDLE);
 }
-setTimeout(hbFast, HB_FAST);
+setTimeout(hbFast, HB_IDLE);
 refresh();
 setTab();
 // 补看「不在的时候错过的提醒」：不挡首屏，拿到再重绘一次
@@ -549,4 +554,4 @@ export { S, tab, open, q, dialog, closeSheet, pageSheetVue, setTab,
   prefs, savePrefs, searchNow, setQ, setQRaw, setTabTo, ST, syncBox, STERR,
   dueMs, REMIND, toggle, VUE_SHEETS, SHEETARGB, SRERR,
   showPane, paneBuilt, clearSeen, tabScroll,
-  expAnim, busy }
+  expAnim, busy, hbKick }
