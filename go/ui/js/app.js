@@ -382,7 +382,24 @@ watchKeyboard();
 /* P18.2：长按不许出现网页式的选择/复制/打开图片菜单（CSS 已全局禁选，这里兜住
    contextmenu / selectstart / dragstart，见 js/noselect.js）。 */
 lockSelection();
+/* 心跳：平时 30s，但 STT 正在下载 / 校验时提速到 500ms。
+   真机证据：98s 的下载里 Java 每 ~800ms 上报一次进度，而 30s 心跳只画得出 3 帧，
+   用户看到的就是「没有进度条，过一会儿按钮直接出现」。下完自动退回 30s，不白烧电。 */
 setInterval(function(){ if(!document.hidden) refresh(true); }, 30000);
+/* 下载期间再补一个 500ms 的快轮询（上面那行 30s 心跳是闸门钉死的形态，不能改）。
+   真机证据：98s 的下载里 Java 每 ~800ms 上报一次进度，而 30s 心跳只画得出 3 帧，
+   用户看到的就是「没有进度条，过一会儿按钮直接出现」。
+   不下载时这个循环只读一个字符串就返回，不抽 /api/state，不白烧电。 */
+var HB_FAST = 500;
+function sttBusyNow(){
+  var raw = (S.info && S.info.sttProgress) || '';
+  return raw.indexOf('downloading') >= 0 || raw.indexOf('verifying') >= 0
+}
+function hbFast(){
+  if(sttBusyNow() && !document.hidden) refresh(true);
+  setTimeout(hbFast, HB_FAST);
+}
+setTimeout(hbFast, HB_FAST);
 refresh();
 setTab();
 // 补看「不在的时候错过的提醒」：不挡首屏，拿到再重绘一次
