@@ -98,8 +98,14 @@ function sttDownload(){
   if(window.Android && window.Android.sttDownload) window.Android.sttDownload();
   refresh(true);
 }
+/* 设置页「删除并重下」：让 Java 删掉 239 MB 模型再重下（录音中会被拒）。
+   进度同样从 Java 经 /api/state 回流，这里只负责触发。 */
+function sttRedownload(){
+  if(window.Android && window.Android.sttRedownload) window.Android.sttRedownload();
+  refresh(true);
+}
 /* 步骤 32：app.js 把下面这些名字挂进 HOST / HOST_KEYS / window.__enoteActions，
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  sttDownload }
+  sttDownload, sttRedownload }

@@ -171,6 +171,53 @@ public class SttHelper {
         initAsync();
     }
 
+    /**
+     * 设置页的「删除并重下」：释放引擎 → 删掉 239 MB 模型 → 重新下载。
+     * 与 retry() 的区别是它不看 ready（已就绪也要真删）；录音中拒绝，因为拆掉在用的
+     * 引擎会让当前这次录音直接失败。先 destroy 再删：native 已 mmap 了权重，顺手把
+     * 568 MB 常驻内存也放掉，下完再重建。
+     */
+    void redownload() {
+        if (busy || recording) return;
+        busy = true;
+        ex.submit(new Runnable() {
+            public void run() {
+                try {
+                    SttEngine old = engine;
+                    engine = null;
+                    ready = false;
+                    lastDl = null;
+                    if (old != null) old.destroy();
+                    deleteModel();
+                    ensure();
+                } finally {
+                    busy = false;
+                }
+            }
+        });
+    }
+
+    /**
+     * 删掉模型与残留 .part。两处都得删：ensureModel() 取模型的顺序是
+     * filesDir → externalFilesDir → HTTP，只删第一处的话，外部那份缓存会被立即“导入”，
+     * 149ms 完事，根本不走网络（真机日志：导入 0% 与 100% 只差 149ms）——看上去就是
+     * 进度条闪一下就完，跟没下载一样。
+     */
+    private void deleteModel() {
+        wipe(new File(ctx.getFilesDir(), "stt-sensevoice"));
+        try {
+            File ext = ctx.getExternalFilesDir(null);
+            if (ext != null) wipe(new File(ext, "stt-sensevoice"));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void wipe(File dir) {
+        File[] fs = dir.listFiles();
+        if (fs == null) return;
+        for (File f : fs) f.delete();
+    }
+
     /** Must run on the STT executor (or anywhere, it's re-entrant enough; only callers on ex). */
     private synchronized boolean ensure() {
         if (ready && engine != null && engine.isInited()) return true;

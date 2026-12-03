@@ -142,6 +142,15 @@ public class Bridge {
         SttHelper.get(EnoteApp.app).retry();
     }
 
+    /**
+     * window.Android.sttRedownload(): 删掉已下载的 SenseVoice 模型并重新下载。
+     * 设置页「删除并重下」；录音中或已有任务在跑时静默忽略。
+     */
+    @JavascriptInterface
+    public void sttRedownload() {
+        SttHelper.get(EnoteApp.app).redownload();
+    }
+
     static volatile Context appCtx;  // set in init(), for the clipboard hint (no Activity needed)
 
     static synchronized void init(Context c) {
