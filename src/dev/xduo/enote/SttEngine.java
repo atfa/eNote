@@ -115,8 +115,31 @@ public class SttEngine {
     private static volatile String loadError = "";
 
     private OfflineRecognizer rec;
+    /** 用户主动停止：和真失败区分开，否则 UI 会从「已停止」跳回「下载失败」。 */
+    static class Cancelled extends IOException {
+        Cancelled() { super("已取消"); }
+    }
+
     private volatile Listener lis;
     private volatile Progress progress;
+    /** 用户点了「停止」：下载循环在下一块数据前退出，.part 留着，下次点下载续传。 */
+    private volatile boolean cancelReq;
+
+    /** 取消正在进行的下载/校验；对已就绪的引擎无作用（录音取消走 cancel()）。 */
+    void cancelDownload() {
+        cancelReq = true;
+    }
+
+    /** 模型是否已在本地（不下载、不加载）。设置页和录音入口用它判断该不该提示去下载。 */
+    static boolean hasModel(Context ctx) {
+        return complete(new File(ctx.getFilesDir(), "stt-sensevoice"))
+                || complete(new File(ctx.getExternalFilesDir(null), "stt-sensevoice"));
+    }
+
+    private static boolean complete(File dir) {
+        return new File(dir, "model.int8.onnx").length() == MODEL_BYTES
+                && new File(dir, "tokens.txt").length() == TOKENS_BYTES;
+    }
     private final Dl dl = new Dl();
     private volatile boolean inited;
     private volatile String lastError = "";
@@ -158,8 +181,9 @@ public class SttEngine {
     }
 
     /** Build the recognizer once. Returns false when the model or the native lib is unusable. */
-    public boolean init(Context ctx) {
+    public boolean init(Context ctx) throws IOException {
         if (inited && rec != null) return true;
+        cancelReq = false;   // 上一轮的停止不影响这一轮
         if (!isLoaded()) {
             lastError = loadError;
             return false;
@@ -189,6 +213,8 @@ public class SttEngine {
             inited = true;
             Log.i(TAG, "engine ready: " + VERSION + " (" + (System.currentTimeMillis() - t0) + "ms)");
             return true;
+        } catch (Cancelled e) {
+            throw e;                       // 用户停止：不当失败报
         } catch (Throwable t) {
             Log.e(TAG, "stt init failed", t);
             lastError = t.getClass().getSimpleName() + ": " + t.getMessage();
@@ -233,6 +259,7 @@ public class SttEngine {
             long got = 0;
             int n;
             while ((n = i.read(buf)) > 0) {
+                if (cancelReq) throw new Cancelled();
                 o.write(buf, 0, n);
                 got += n;
                 long now = System.currentTimeMillis();
@@ -288,6 +315,7 @@ public class SttEngine {
                 long lastReport = 0;
                 int n;
                 while ((n = in.read(buf)) > 0) {
+                    if (cancelReq) throw new Cancelled();
                     out.write(buf, 0, n);
                     got += n;
                     long now = System.currentTimeMillis();
@@ -302,6 +330,8 @@ public class SttEngine {
             say(Dl.VERIFYING, dst.getName(), total, total, "校验 " + dst.getName() + "…");
             verify(tmp, wantBytes, sha);
             rename(tmp, dst);
+        } catch (Cancelled e) {
+            throw e; // 不报 FAILED：.part 留着，状态由 SttHelper 回到 idle
         } catch (IOException e) {
             // Keep a truncated .part so the next attempt resumes instead of restarting.
             say(Dl.FAILED, dst.getName(), 0, 0, "下载失败: " + e);

@@ -108,8 +108,14 @@ function sttRedownload(){
   hbKick();
   refresh(true);
 }
+/* 设置页进度条旁的「停止」：中断下载，.part 留着，下次点下载续传。 */
+function sttCancel(){
+  if(window.Android && window.Android.sttCancel) window.Android.sttCancel();
+  hbKick();
+  refresh(true);
+}
 /* 步骤 32：app.js 把下面这些名字挂进 HOST / HOST_KEYS / window.__enoteActions，
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  sttDownload, sttRedownload }
+  sttDownload, sttRedownload, sttCancel }

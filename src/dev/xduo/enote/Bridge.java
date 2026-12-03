@@ -151,6 +151,15 @@ public class Bridge {
         SttHelper.get(EnoteApp.app).redownload();
     }
 
+    /**
+     * window.Android.sttCancel(): 停掉正在进行的下载（保留 .part，下次点下载续传）。
+     * 设置页进度条旁的「停止」；没在下或正在录音时静默忽略。
+     */
+    @JavascriptInterface
+    public void sttCancel() {
+        SttHelper.get(EnoteApp.app).cancelDownload();
+    }
+
     static volatile Context appCtx;  // set in init(), for the clipboard hint (no Activity needed)
 
     static synchronized void init(Context c) {

@@ -151,8 +151,19 @@ public class SttHelper {
 
     // ------------------------------------------------------------------ init
 
+    /**
+     * 启动时调用。模型在 → 加载引擎；不在 → 停在 idle，绝不自己动 239 MB。
+     *
+     * 之前首启就无条件开下，用户只是打开设置看一眼就被耗掉 239 MB 流量，而且这个阶段
+     * 除了进度条什么都做不了。现在下载是显式动作（设置页「下载」），录音入口发现缺模型
+     * 只提示去设置页（见 startSession）。
+     */
     void initAsync() {
         if (busy) return;
+        if (!SttEngine.hasModel(ctx)) {
+            publish(SttEngine.Dl.IDLE, "未下载");
+            return;
+        }
         busy = true;
         ex.submit(new Runnable() {
             public void run() {
@@ -165,10 +176,35 @@ public class SttHelper {
         });
     }
 
-    /** 设置页的「重试」：已就绪或正在下都直接忽略，重复点安全。 */
+    /** 设置页的「下载」：模型已在就直接就绪，否则开始下载。重复点安全。 */
     void retry() {
-        if (ready) return;
-        initAsync();
+        if (ready || busy) return;
+        busy = true;
+        ex.submit(new Runnable() {
+            public void run() {
+                try {
+                    ensure();
+                } finally {
+                    busy = false;
+                }
+            }
+        });
+    }
+
+    /**
+     * 设置页的「停止」：中断正在进行的下载，丢掉引擎但保留 .part（下次点下载续传）。
+     *
+     * 只在真在下（DOWNLOADING）时受理：「初始化引擎」阶段加载的是已落盘的 239 MB，
+     * 取消不了（native 构造 recognizer 不看这个标志），在那里点只会让 UI 先跳「已停止」
+     * 再跳回「就绪」，比不给按钮更糟。
+     */
+    void cancelDownload() {
+        if (!busy || recording) return;
+        SttEngine.Dl d = lastDl;
+        if (d == null || !SttEngine.Dl.DOWNLOADING.equals(d.state)) return;
+        SttEngine e = engine;
+        if (e != null) e.cancelDownload();
+        publish(SttEngine.Dl.IDLE, "已停止");
     }
 
     /**
@@ -249,6 +285,11 @@ public class SttHelper {
             publish(SttEngine.Dl.READY, engineVersion + " 就绪");
             Log.i(TAG, "STT ready: " + info);
             return true;
+        } catch (SttEngine.Cancelled e) {
+            // 用户点了停止：别报失败，回到 idle（.part 已在磁盘上，下次点下载续传）。
+            Log.i(TAG, "stt download cancelled");
+            publish(SttEngine.Dl.IDLE, "已停止");
+            return false;
         } catch (Throwable t) {
             Log.e(TAG, "stt init failed", t);
             return fail("初始化异常: " + t);
@@ -310,6 +351,11 @@ public class SttHelper {
     private void doStart(final SessionListener l, long requestedAt) {
         startRequested = false;
         if (recording) return;
+        // 没模型就别去开麦克风了：直接告诉用户去设置页下载（P19：不再首启自动下）。
+        if (!ready && !SttEngine.hasModel(ctx)) {
+            startFailed(l, "语音模型未下载，请到设置页下载");
+            return;
+        }
         final int min = AudioRecord.getMinBufferSize(SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         final int bufSize = Math.max(min, SAMPLE_RATE * 2);
