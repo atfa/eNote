@@ -7,15 +7,15 @@ import (
 )
 
 var (
-	goVersionString = runtime.Version()
-	ocrReady        bool // set by Java once the vivo OCR engine has initialised
-	ocrInfo         = ""
-	sttReady        bool // P16：离线语音识别引擎状态（Java 上报）
-	sttInfo         = ""
+	goVersionString  = runtime.Version()
+	ocrReady         bool // set by Java once the vivo OCR engine has initialised
+	ocrInfo          = ""
+	sttReady         bool // P16：离线语音识别引擎状态（Java 上报）
+	sttInfo          = ""
 	sttProgress      = `{"state":"idle"}` // SttEngine.Dl 的 JSON，设置页据此画进度条
 	sttProgressState = "idle"             // 上一份进度里的 state，日志只在它变化时写
-	tzOffset        = 0
-	tzID            = ""
+	tzOffset         = 0
+	tzID             = ""
 )
 
 // applyTZ pins time.Local to the device's wall clock. The Android Go runtime has no

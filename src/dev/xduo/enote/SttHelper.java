@@ -61,6 +61,8 @@ public class SttHelper {
     volatile String info = "未初始化";
     /* 下载状态的 JSON 快照（设置页画进度条用），与 info 同步更新。 */
     private volatile String progressJson = "{\"state\":\"idle\",\"text\":\"未初始化\"}";
+    /** 上一份 Dl，供 publish(state, text) 继承计数器（见那里的注释）。 */
+    private volatile SttEngine.Dl lastDl;
     /* initAsync 的闩：设置页的「重试」可以随便点，正在跑的那次没结束就不再排队。 */
     private volatile boolean busy;
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
@@ -116,15 +118,28 @@ public class SttHelper {
         return progressJson;
     }
 
-    /** 只带文案的阶段（准备 / 初始化 / 失败）：造一个空计数的 Dl 一起发出去。 */
+    /**
+     * 只带文案的阶段（准备 / 初始化 / 失败）。必须继承上一份 Dl 的计数器：发一个空计数的 Dl
+     * 会把刚下完的 100% 冲回 0%，进度条闪一下就没（真机日志：downloading 0% 与 verifying 0%
+     * 只差 2ms，中间没有任何字节进度）。
+     */
     private void publish(String state, String text) {
         SttEngine.Dl d = new SttEngine.Dl();
+        SttEngine.Dl prev = lastDl;
+        if (prev != null) {
+            d.file = prev.file;
+            d.got = prev.got;
+            d.total = prev.total;
+            d.pct = prev.pct;
+            d.bytesPerSec = prev.bytesPerSec;
+        }
         d.state = state;
         d.text = text;
         publish(d);
     }
 
     private void publish(SttEngine.Dl d) {
+        lastDl = d;
         info = d.text;
         progressJson = d.toJson();
         try {

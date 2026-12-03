@@ -219,10 +219,32 @@ public class SttEngine {
         return dir;
     }
 
+    /**
+     * Move a sideloaded file into place, reporting progress. The HTTP path reports every 500 ms;
+     * this path used to report nothing, so a sideloaded 239 MB model showed a bar stuck at 0%
+     * (the exact symptom the settings page was built to avoid).
+     */
     private void copyIn(File src, File dst, long wantBytes, String sha) throws IOException {
         if (!src.isFile() || src.length() != wantBytes) return;
         File tmp = new File(dst.getPath() + ".part");
-        copy(new FileInputStream(src), tmp);
+        long lastReport = 0;
+        try (InputStream i = new FileInputStream(src); OutputStream o = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[1 << 16];
+            long got = 0;
+            int n;
+            while ((n = i.read(buf)) > 0) {
+                o.write(buf, 0, n);
+                got += n;
+                long now = System.currentTimeMillis();
+                if (now - lastReport > 500 || got == wantBytes) {
+                    lastReport = now;
+                    say(Dl.DOWNLOADING, dst.getName(), got, wantBytes,
+                            "导入 " + dst.getName() + " " + (got * 100 / wantBytes) + "% ("
+                                    + (got >> 20) + "/" + (wantBytes >> 20) + " MB)");
+                }
+            }
+        }
+        say(Dl.VERIFYING, dst.getName(), wantBytes, wantBytes, "校验 " + dst.getName() + "…");
         verify(tmp, wantBytes, sha);
         rename(tmp, dst);
     }
@@ -287,16 +309,6 @@ public class SttEngine {
         } finally {
             if (c != null) c.disconnect();
         }
-    }
-
-    private static void copy(InputStream in, File dst) throws IOException {
-        File tmp = new File(dst.getPath() + ".part");
-        try (InputStream i = in; OutputStream o = new FileOutputStream(tmp)) {
-            byte[] buf = new byte[1 << 16];
-            int n;
-            while ((n = i.read(buf)) > 0) o.write(buf, 0, n);
-        }
-        rename(tmp, dst);
     }
 
     private static void verify(File f, long wantBytes, String sha) throws IOException {
