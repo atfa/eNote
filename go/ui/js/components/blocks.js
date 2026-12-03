@@ -13,7 +13,7 @@
    components: { Ico, KvRow, OcrReady, StatsHero, StatsLi, StatsNotesCard, StatsRunCard,
                  SettingsOcrCard, SettingsSttCard } */
 import { Vue } from '../vue.js'
-const { inject } = Vue
+const { computed, inject } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
 
 /* 我的页顶部整块：logo + 一句话 + 右上角齿轮（.hero 这个壳也在组件里，消费方只写一个标签）。
@@ -85,11 +85,28 @@ export const SettingsOcrCard = {
 /* 设置页「离线语音」卡（P18）：与 OCR 卡同构，只是讲的是录音那条链路。
    「记一笔」里点 🎤 就地录（多段识别 → 一次发送），系统分享的音频走同一条入队路径；
    两者都把 16k WAV 留在附件里，所以卡片上能给「↻ 重新识别语音」。 */
+/* 下载状态：Java 的 SttEngine.Dl 序列化成 JSON，经 Go 的 /api/state 到 i.sttProgress。
+   解析失败一律当 idle：进度条宁可不画，也不能让整张设置卡抛错。字段全部预算成字符串，
+   模板里不出现函数调用（闸门⑮：数据变了视图必须动，而纯函数在模板里不参与依赖跟踪）。 */
+const STT_DL0 = { state:'idle', pct:0, got:0, total:0, bytesPerSec:0, file:'', error:'', text:'' };
+function mb(n){
+  return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB'
+                       : Math.max(1, Math.round(n / 1024)) + ' KB'
+}
+function sttDl(raw){
+  var d = Object.assign({}, STT_DL0);
+  if(raw){ try{ Object.assign(d, JSON.parse(raw)) }catch(e){} }
+  d.pctText = d.pct + '%'
+  d.sizeText = d.total ? mb(d.got) + ' / ' + mb(d.total) : ''
+  d.speedText = d.bytesPerSec ? mb(d.bytesPerSec) + '/s' : ''
+  return d
+}
+
 export const SettingsSttCard = {
   name: 'SettingsSttCard',
   components: { Ico, KvRow, OcrReady },
   props: ['i'],
-  setup(){ const H = inject('H'); return { H, } },
+  setup(props){ const H = inject('H'); return { H, dl: computed(() => sttDl(props.i && props.i.sttProgress)) } },
   template: `
-<kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : '语音引擎启动中…' }}</span></kv-row><kv-row k="引擎信息">{{ i.sttInfo || H.S.sttInfo || 'vivo 离线语音识别' }}</kv-row><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
+<kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : (dl.text || '语音引擎启动中…') }}</span></kv-row><div v-if="dl.state==='downloading'||dl.state==='verifying'" class="stt-dl"><div class="stt-dl-track"><i class="stt-dl-fill" :style="{width: dl.pct+'%'}"/></div><div class="stt-dl-meta"><span>{{ dl.pctText }}</span><span v-if="dl.sizeText">{{ dl.sizeText }}</span><span v-if="dl.speedText">{{ dl.speedText }}</span><span class="stt-dl-file">{{ dl.file }}</span></div></div><div v-else-if="dl.state==='failed'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">{{ dl.error }}</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">重试</button></div><div v-else-if="dl.state==='idle'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">模型未下载（239 MB，仅首次）</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">下载</button></div><kv-row k="引擎信息">{{ i.sttInfo || H.S.sttInfo || 'sensevoice-small-int8 / sherpa-onnx' }}</kv-row><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
 };

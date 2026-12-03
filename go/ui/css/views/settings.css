@@ -22,6 +22,21 @@
 .backup-files .backup-file{width:100%;display:grid;gap:var(--s1);text-align:left;overflow-wrap:anywhere;white-space:normal}
 .backup-file small{color:var(--dim2);font-size:var(--fs-xs)}
 
+/* ---------- 离线语音：模型下载进度（设置 → 离线语音卡） ----------
+   首次启动要下 239 MB 模型，没这块就只能看着「语音引擎启动中…」干等：下载中/校验中
+   给进度条 + 百分比 + 已下/总量 + 速率，失败给原因 + 重试按钮。 */
+.stt-dl{display:grid;gap:var(--s2);margin:var(--s2) 0 0}
+.stt-dl-track{height:var(--s1);border-radius:var(--r3);background:var(--card2);overflow:hidden}
+.stt-dl-fill{display:block;height:100%;border-radius:var(--r3);background:var(--acc);
+  transition:width var(--d2) var(--ease)}
+.stt-dl-meta{display:flex;flex-wrap:wrap;gap:var(--s2);font-size:var(--fs-xs);color:var(--dim)}
+.stt-dl-file{margin-left:auto;color:var(--dim2);word-break:break-all}
+.stt-dl-fail{grid-template-columns:1fr auto;align-items:center}
+.stt-dl-msg{font-size:var(--fs-xs);color:var(--bad);word-break:break-all}
+.stt-dl-btn{justify-self:end;border:var(--hair) solid var(--line);background:var(--card2);
+  color:var(--fg);border-radius:var(--r2);padding:var(--s1) var(--s3);font-size:var(--fs-sm);
+  font-weight:600}
+
 /* ---------- 关于页（设置 → 关于） ---------- */
 .about-brand{display:flex;flex-direction:column;align-items:center;gap:var(--s1);
   padding:var(--s5) 0 var(--s4)}

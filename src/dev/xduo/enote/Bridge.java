@@ -49,6 +49,9 @@ public class Bridge {
     static native void nativeSetOcr(boolean ready, String info);
     static native void nativeSetStt(boolean ready, String info);
 
+    /** Java -> Go: structured download state (JSON of SttEngine.Dl) for the settings page. */
+    static native void nativeSetSttProgress(String json);
+
     @JavascriptInterface
     public void openAttachment(String id) {
         MainActivity activity = current.get();
@@ -127,6 +130,16 @@ public class Bridge {
     @JavascriptInterface
     public void cancelVoice() {
         SttHelper.get(EnoteApp.app).cancelSession();
+    }
+
+    /**
+     * window.Android.sttDownload(): start (or retry) fetching the SenseVoice model. The
+     * settings page's 「下载 / 重试」 button; safe to tap repeatedly — SttHelper ignores it
+     * while a run is in flight and once the engine is ready.
+     */
+    @JavascriptInterface
+    public void sttDownload() {
+        SttHelper.get(EnoteApp.app).retry();
     }
 
     static volatile Context appCtx;  // set in init(), for the clipboard hint (no Activity needed)

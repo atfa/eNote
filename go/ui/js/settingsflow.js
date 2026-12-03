@@ -92,7 +92,14 @@ async function saveSettings(){
   toast(r.ok?'已保存':'保存失败');
   if(r.ok){ S.settings=r.settings; formFill(); render(); }
 }
+/* 设置页「下载 / 重试」：让 Java 去下（或重下）SenseVoice 模型。进度从 Java 经 Go 的
+   /api/state 回流到设置卡，这里只负责触发；重复点安全（Java 侧有闩）。 */
+function sttDownload(){
+  if(window.Android && window.Android.sttDownload) window.Android.sttDownload();
+  refresh(true);
+}
 /* 步骤 32：app.js 把下面这些名字挂进 HOST / HOST_KEYS / window.__enoteActions，
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
-  clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet }
+  clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
+  sttDownload }

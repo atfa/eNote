@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"runtime"
 	"time"
 )
@@ -11,6 +12,8 @@ var (
 	ocrInfo         = ""
 	sttReady        bool // P16：离线语音识别引擎状态（Java 上报）
 	sttInfo         = ""
+	sttProgress      = `{"state":"idle"}` // SttEngine.Dl 的 JSON，设置页据此画进度条
+	sttProgressState = "idle"             // 上一份进度里的 state，日志只在它变化时写
 	tzOffset        = 0
 	tzID            = ""
 )
@@ -53,4 +56,22 @@ func setOCR(ready bool, info string) {
 func setSTT(ready bool, info string) {
 	sttReady, sttInfo = ready, info
 	logf("stt state: ready=%v %s", ready, info)
+}
+
+// setSTTProgress 收下 Java 转来的下载状态（SttEngine.Dl 的 JSON）。下载期间每 500ms 一份，
+// 所以日志只在 state 真变了的时候写一行，否则一次首启下载就把 enote.log 刷满。
+func setSTTProgress(j string) {
+	if j == "" {
+		return
+	}
+	sttProgress = j
+	var p struct {
+		State string `json:"state"`
+		Pct   int    `json:"pct"`
+	}
+	if json.Unmarshal([]byte(j), &p) != nil || p.State == sttProgressState {
+		return
+	}
+	sttProgressState = p.State
+	logf("stt progress: %s %d%%", p.State, p.Pct)
 }

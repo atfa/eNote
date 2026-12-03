@@ -527,6 +527,9 @@ func appInfo() map[string]any {
 		"ocrReady": ocrReady,
 		"sttReady": sttReady, // P16：离线语音识别引擎状态
 		"sttInfo":  sttInfo,
+		// 下载进度 JSON（idle/downloading/verifying/ready/failed），设置页据此画进度条。
+		// 不能进 SIG_SKIP：下载中它每 500ms 变一次，排掉就是进度条不动。
+		"sttProgress": sttProgress,
 	}
 	if store != nil {
 		for _, n := range store.snapshot() {

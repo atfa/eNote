@@ -136,7 +136,8 @@ func apiMux() *http.ServeMux {
 			n = 200
 		}
 		jsonOut(w, map[string]any{"ok": true, "log": readLog(n), "ocrReady": ocrReady,
-			"ocrInfo": ocrInfo, "sttReady": sttReady, "sttInfo": sttInfo, "server": srvURL,
+			"ocrInfo": ocrInfo, "sttReady": sttReady, "sttInfo": sttInfo,
+			"sttProgress": sttProgress, "server": srvURL,
 			"app": appInfo()})
 	})
 	m.HandleFunc("/api/export", handleExport)

@@ -59,6 +59,10 @@ public class SttHelper {
     private SttEngine engine;
     volatile boolean ready;
     volatile String info = "未初始化";
+    /* 下载状态的 JSON 快照（设置页画进度条用），与 info 同步更新。 */
+    private volatile String progressJson = "{\"state\":\"idle\",\"text\":\"未初始化\"}";
+    /* initAsync 的闩：设置页的「重试」可以随便点，正在跑的那次没结束就不再排队。 */
+    private volatile boolean busy;
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
 
     // ---- live session state (guarded by seg's lock) ----
@@ -107,14 +111,49 @@ public class SttHelper {
         return engineVersion;
     }
 
+    /** JSON of {@link SttEngine.Dl}: 下载进度 / 失败原因，设置页读它画进度条。 */
+    public String progressJson() {
+        return progressJson;
+    }
+
+    /** 只带文案的阶段（准备 / 初始化 / 失败）：造一个空计数的 Dl 一起发出去。 */
+    private void publish(String state, String text) {
+        SttEngine.Dl d = new SttEngine.Dl();
+        d.state = state;
+        d.text = text;
+        publish(d);
+    }
+
+    private void publish(SttEngine.Dl d) {
+        info = d.text;
+        progressJson = d.toJson();
+        try {
+            Bridge.nativeSetStt(SttEngine.Dl.READY.equals(d.state), info);
+            Bridge.nativeSetSttProgress(progressJson);
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ------------------------------------------------------------------ init
 
     void initAsync() {
+        if (busy) return;
+        busy = true;
         ex.submit(new Runnable() {
             public void run() {
-                ensure();
+                try {
+                    ensure();
+                } finally {
+                    busy = false;
+                }
             }
         });
+    }
+
+    /** 设置页的「重试」：已就绪或正在下都直接忽略，重复点安全。 */
+    void retry() {
+        if (ready) return;
+        initAsync();
     }
 
     /** Must run on the STT executor (or anywhere, it's re-entrant enough; only callers on ex). */
@@ -122,7 +161,7 @@ public class SttHelper {
         if (ready && engine != null && engine.isInited()) return true;
         try {
             if (engine == null) {
-                info = "准备模型…";
+                publish(SttEngine.Dl.DOWNLOADING, "准备模型…");
                 engine = new SttEngine();
                 /* 引擎 → 这里的回调接线。少了这一行 seg 永远是空的（放心：它不会报错，
                    症状是「识别结果一直是空白」，而 native 日志里 FINAL_JSON 明明有字）。 */
@@ -131,23 +170,21 @@ public class SttHelper {
                         SttHelper.this.onResult(text, isFinal);
                     }
                 });
-                /* 首次运行要下 239 MB 模型，不报进度就只能看到「解包模型…」卡在那里。 */
+                /* 首次运行要下 239 MB 模型，进度（含失败原因）转给设置页画进度条。 */
                 engine.setProgress(new SttEngine.Progress() {
-                    public void onProgress(String s) {
-                        info = s;
-                        Bridge.nativeSetStt(false, s);
+                    public void onProgress(SttEngine.Dl d) {
+                        publish(d);
                     }
                 });
             }
-            info = "初始化引擎…";
+            publish(SttEngine.Dl.VERIFYING, "初始化引擎…");
             if (!engine.init(ctx)) {
                 String why = engine.lastError();
                 return fail(why.isEmpty() ? "引擎初始化失败" : "引擎初始化失败：" + why);
             }
             engineVersion = engine.getVersion();
-            info = "v" + engineVersion + " 就绪";
             ready = true;
-            Bridge.nativeSetStt(true, info);
+            publish(SttEngine.Dl.READY, engineVersion + " 就绪");
             Log.i(TAG, "STT ready: " + info);
             return true;
         } catch (Throwable t) {
@@ -157,12 +194,8 @@ public class SttHelper {
     }
 
     private boolean fail(String why) {
-        info = why;
         ready = false;
-        try {
-            Bridge.nativeSetStt(false, info);
-        } catch (Throwable ignored) {
-        }
+        publish(SttEngine.Dl.FAILED, why);
         return false;
     }
 

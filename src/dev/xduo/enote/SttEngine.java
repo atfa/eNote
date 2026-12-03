@@ -69,9 +69,46 @@ public class SttEngine {
         void onResult(String text, boolean isFinal);
     }
 
-    /** Download progress, so the UI can say where a first run is stuck. */
+    /**
+     * Structured download state, so the settings page can draw a bar instead of a string.
+     * One instance per engine, mutated in place and handed to {@link Progress}; the consumer
+     * must copy what it needs (SttHelper snapshots it into a JSON string).
+     */
+    public static final class Dl {
+        public static final String IDLE = "idle", DOWNLOADING = "downloading",
+                VERIFYING = "verifying", READY = "ready", FAILED = "failed";
+
+        public volatile String state = IDLE;
+        public volatile String file = "";
+        public volatile int pct;
+        public volatile long got, total, bytesPerSec;
+        public volatile String error = "";
+        /** One-line form for the mic overlay, which still shows plain text. */
+        public volatile String text = "";
+        /** When the current file's download began; 0 = not downloading. */
+        volatile long startedAt;
+
+        public String toJson() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("state", state);
+                o.put("file", file);
+                o.put("pct", pct);
+                o.put("got", got);
+                o.put("total", total);
+                o.put("bytesPerSec", bytesPerSec);
+                o.put("error", error);
+                o.put("text", text);
+                return o.toString();
+            } catch (org.json.JSONException e) {
+                return "{\"state\":\"" + state + "\"}";
+            }
+        }
+    }
+
+    /** Called whenever {@link Dl} changes. */
     public interface Progress {
-        void onProgress(String s);
+        void onProgress(Dl dl);
     }
 
     private static volatile boolean loaded;
@@ -80,6 +117,7 @@ public class SttEngine {
     private OfflineRecognizer rec;
     private volatile Listener lis;
     private volatile Progress progress;
+    private final Dl dl = new Dl();
     private volatile boolean inited;
     private volatile String lastError = "";
 
@@ -154,7 +192,7 @@ public class SttEngine {
         } catch (Throwable t) {
             Log.e(TAG, "stt init failed", t);
             lastError = t.getClass().getSimpleName() + ": " + t.getMessage();
-            say("初始化异常: " + t);
+            say(Dl.FAILED, "初始化异常: " + t);
             return false;
         }
     }
@@ -197,10 +235,13 @@ public class SttEngine {
         // bytes=<len>- on a <len>-byte resource makes the CDN answer 416, which used to
         // surface as 「引擎初始化失败：IOException: http 416」 on every later launch.
         if (have == wantBytes) {
+            say(Dl.VERIFYING, dst.getName(), wantBytes, wantBytes, "校验 " + dst.getName() + "…");
             verify(tmp, wantBytes, sha);
             rename(tmp, dst);
             return;
         }
+        dl.startedAt = System.currentTimeMillis();
+        dl.bytesPerSec = 0;
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -210,6 +251,7 @@ public class SttEngine {
             int code = c.getResponseCode();
             boolean append = code == 206 && have > 0;
             if (code == 416) { // server says our range is past EOF -> the file is complete
+                say(Dl.VERIFYING, dst.getName(), wantBytes, wantBytes, "校验 " + dst.getName() + "…");
                 verify(tmp, wantBytes, sha);
                 rename(tmp, dst);
                 return;
@@ -229,14 +271,18 @@ public class SttEngine {
                     long now = System.currentTimeMillis();
                     if (now - lastReport > 500 || got == total) {
                         lastReport = now;
-                        say("下载 " + dst.getName() + " " + (got * 100 / total) + "% (" + (got >> 20) + "/" + (total >> 20) + " MB)");
+                        say(Dl.DOWNLOADING, dst.getName(), got, total,
+                                "下载 " + dst.getName() + " " + (got * 100 / total) + "% ("
+                                        + (got >> 20) + "/" + (total >> 20) + " MB)");
                     }
                 }
             }
+            say(Dl.VERIFYING, dst.getName(), total, total, "校验 " + dst.getName() + "…");
             verify(tmp, wantBytes, sha);
             rename(tmp, dst);
         } catch (IOException e) {
             // Keep a truncated .part so the next attempt resumes instead of restarting.
+            say(Dl.FAILED, dst.getName(), 0, 0, "下载失败: " + e);
             throw e;
         } finally {
             if (c != null) c.disconnect();
@@ -276,9 +322,27 @@ public class SttEngine {
         if (!from.renameTo(to)) throw new IOException("rename " + from + " -> " + to);
     }
 
-    private void say(String s) {
+    /** Update the shared Dl and notify. `text` doubles as the error when state is FAILED. */
+    private void say(String state, String file, long got, long total, String text) {
+        dl.state = state;
+        dl.file = file == null ? "" : file;
+        dl.got = got;
+        dl.total = total;
+        dl.pct = total > 0 ? (int) Math.max(0, Math.min(100, got * 100 / total)) : 0;
+        dl.error = Dl.FAILED.equals(state) ? text : "";
+        dl.text = text;
+        if (Dl.DOWNLOADING.equals(state) && dl.startedAt > 0) {
+            long ms = System.currentTimeMillis() - dl.startedAt;
+            if (ms > 200 && got > 0) dl.bytesPerSec = got * 1000 / ms;
+        }
         Progress p = progress;
-        if (p != null) p.onProgress(s);
+        if (p != null) p.onProgress(dl);
+    }
+
+    /** Plain-text phase message (preparing, initializing, failed) with no byte counters. */
+    private void say(String state, String text) {
+        say(state, dl.file, Dl.DOWNLOADING.equals(state) ? dl.got : 0,
+                Dl.DOWNLOADING.equals(state) ? dl.total : 0, text);
     }
 
     public boolean isInited() {

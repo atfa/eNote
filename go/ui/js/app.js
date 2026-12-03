@@ -89,7 +89,8 @@ import { prefs, P, prefQS, flattenPrefs, savePrefs, CUR, themeOf, applyTheme, se
 import { cdText, cdCls, syncReminders, exactGranted, askExact, notifyGranted, askNotify, testNotify, testNotifyDelayed, openNotifySettings,
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
-         clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet } from './settingsflow.js'
+         clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
+         sttDownload } from './settingsflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -264,6 +265,7 @@ var HOST = setHost({
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
+  sttDownload: sttDownload,
   rescanShots: rescanShots, clearShots: clearShots
 });
 
@@ -305,7 +307,7 @@ var HOST_KEYS = {
     'batteryIgnoring', 'clearAllNotes', 'clearShots', 'exactGranted', 'exportJSON', 'folderSheet',
     'formInput', 'importJSON', 'keepAliveOn', 'llmTest', 'notifyGranted', 'openNotifySettings',
     'remindPending', 'rescanShots', 'saveSettings', 'scanShotsNow', 'setTheme', 'shotSheet',
-    'showDebug', 'showLog', 'testLLM', 'testNotify', 'testNotifyDelayed', 'toggleAI',
+    'showDebug', 'showLog', 'sttDownload', 'testLLM', 'testNotify', 'testNotifyDelayed', 'toggleAI',
     'toggleKeepAlive'],
   /* sheet:sort     组件根 SortSheetView，5 个 key */
   'sheet:sort': ['P', 'closeSheet', 'resetPrefs', 'setPref', 'tab'],

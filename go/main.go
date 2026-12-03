@@ -189,6 +189,14 @@ func Java_dev_xduo_enote_Bridge_nativeSetStt(env *C.JNIEnv, cls C.jclass, ready 
 	setSTT(ready != 0, j2s(env, js))
 }
 
+// nativeSetSttProgress(json) - Java reports the structured download state (SttEngine.Dl)
+// so the settings page can draw a progress bar instead of a plain string.
+//
+//export Java_dev_xduo_enote_Bridge_nativeSetSttProgress
+func Java_dev_xduo_enote_Bridge_nativeSetSttProgress(env *C.JNIEnv, cls C.jclass, js C.jstring) {
+	setSTTProgress(j2s(env, js))
+}
+
 //export Java_dev_xduo_enote_Bridge_nativeAttachment
 func Java_dev_xduo_enote_Bridge_nativeAttachment(env *C.JNIEnv, cls C.jclass, id C.jstring) C.jstring {
 	return guard(env, "nativeAttachment", func() C.jstring {
