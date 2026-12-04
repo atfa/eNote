@@ -36,7 +36,7 @@
 ```bash
 cd ~/eNote
 GO_TEST=1 ./build.sh      # 编译 Go（含单元测试）+ javac + d8 + aapt2 + 签名 → enote.apk
-./install.sh              # 静默安装并启动；没有 root 时自动拉起系统安装器（点一下安装）
+./install.sh              # 有真 root 才静默装；只有 Shizuku/没 root 时直接拉起系统安装器（点一下）
 ./test.sh                 # 端到端验收测试（需要 root，或 Shizuku 的 shell 能力）
 ./test.sh --vd            # 同上，但跑在隐形后台屏上，手机面板归你（需要真 root）
 ```

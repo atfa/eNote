@@ -151,13 +151,22 @@ launch traps, `references/vendor.md` the bundled binaries.
 
 ## Root is optional
 
-| step | with root | without root |
-|---|---|---|
-| build, sign | yes | yes |
-| install | `pm install -r -g` + `am start`, unattended | `termux-open`, one tap |
-| probe / logcat / screencap | yes | not available |
-| background virtual display (`vd.sh`) | yes | not available (settings overlay is) |
-| automated acceptance test | yes | builds, installs, then stops |
+| step | real root (`su`/`sudo`) | Shizuku `rish` (uid 2000) | neither |
+|---|---|---|---|
+| build, sign | yes | yes | yes |
+| install | `pm install -r -g` + `am start`, unattended | `termux-open`, one tap (silent install not attempted) | `termux-open`, one tap |
+| `am` / `input` / `dumpsys` / `screencap` | yes | yes | no |
+| app-private files (`/data/data/<pkg>`) | yes | no (only `debuggable` + `run-as`) | no |
+| background virtual display (`vd.sh`) | yes | no | no (settings overlay is) |
+| automated acceptance test | yes | partially: shell-driving works, private reads do not | builds, installs, then stops |
+
+`rish -c` exits 0 even when Shizuku is not running, so `lib/root.sh` probes a real answer
+(`id -u`) and `real_root` distinguishes it from actual root. **A Shizuku shell is not a silent
+installer**: `install.sh` opens `termux-open` instead of trying `pm install`, because on the
+ROMs where this bites the result alternates between Success,
+`INSTALL_FAILED_ABORTED: User rejected permissions` and a multi-minute hang - and wrapping it
+in `timeout` flips it to the failure. Real root keeps the silent path (one bounded attempt,
+then the installer). `--bg` needs `real_root`; it says so and installs normally otherwise.
 
 Every script degrades with a message instead of failing: `test.sh` exits 3 ("skipped") when
 there is no root, so a CI-ish loop can tell "not verified" from "failed". `APK_NO_ROOT=1`

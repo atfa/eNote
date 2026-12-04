@@ -22,7 +22,12 @@ and waits for a human: `pm install` prints nothing, never returns, and logcat sh
 `Play Protect doesn't know this app` / `file:///data/app/vmdl...tmp`. The old escape hatch
 `pm install --disable-verification` was removed in Android 16 (`Unknown option`).
 
-`silent-install.sh` (run by `setup-toolchain.sh`, and by `install.sh` as a retry) turns the
+With real root `install.sh` does **one bounded attempt** (`timeout -k 5 120 pm install …`) and
+then opens the system installer; it does not retry, because on the phones where this bites the
+result alternates between Success, `INSTALL_FAILED_ABORTED: User rejected permissions` and a
+multi-minute hang, so a retry is a coin flip that costs minutes.
+
+`silent-install.sh` (run by `setup-toolchain.sh`, or by hand with real root) turns the
 verification path off with `settings put`:
 
 ```
@@ -33,6 +38,10 @@ global verifier_verify_adb_installs 0 secure install_non_market_apps 1
 
 Some ROMs do not know every key; each failure is reported and skipped. Re-run after a factory
 reset. If installs still hang, install once by hand and watch which dialog appears.
+
+With Shizuku's shell this script is a **no-op that looks successful**: `settings put` needs
+`WRITE_SECURE_SETTINGS`, `rish -c` exits 0 anyway, and reading the keys back shows `null`.
+Do not trust it on a no-root phone - that is why `install.sh` no longer calls it.
 
 ## Without root
 
@@ -47,6 +56,25 @@ termux-open app.apk        # opens the system installer; tap Install
 `install.sh` does this automatically when it finds no root and exits 0. Everything after the
 tap - launching with extras, reading logs, screenshots - needs root, so `test.sh` reports
 "skipped" (exit 3) instead of pretending.
+
+## Shizuku's `rish` is not root
+
+`rish` runs commands as shell (uid 2000). That is enough for `pm install` from
+`/data/local/tmp`, `am`, `input`, `dumpsys` and `screencap`, but not for app-private files or
+the virtual display. Two traps, both observed on a no-root vivo phone:
+
+1. **`rish -c` exits 0 whatever happens** - Shizuku down, command missing, permission denied.
+   Never trust the exit code; check output (`id -u`, a write to `/data/local/tmp`) or a size.
+2. **The shell cannot read `/data/data/com.termux`**, so `asroot "cp $APK ..."` stages nothing.
+   `install.sh` copies the apk to `/storage/emulated/0/Download` first, then has `rish` copy it
+   to `/data/local/tmp` and compares byte counts.
+
+A Shizuku shell is **not** a silent installer on such a ROM: `pm install` from uid 2000
+alternates between Success, `INSTALL_FAILED_ABORTED: User rejected permissions` and a
+multi-minute hang, with or without `-g`, and wrapping it in `timeout` deterministically flips
+it to the failure. So `install.sh` does not try: with `rish` (no `real_root`) it goes straight
+to `termux-open` - one tap. `--bg` requires `real_root` (`su`/`sudo`); with `rish` it warns and
+installs normally.
 
 ## Launching
 

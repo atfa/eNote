@@ -1,3 +1,28 @@
+# 0.3.4
+
+## Installing on a phone with no root (Shizuku `rish` only)
+
+* `lib/root.sh` - new `real_root` (`su`/`sudo`/`self` only) and a `_probe_rish` that requires a
+  real answer: `rish -c` exits 0 even when Shizuku is down, so the probe reads `id -u` (from a
+  file, see `asroot_capture`) instead of trusting the exit code.
+* `scripts/install.sh` - **a Shizuku shell no longer tries a silent install at all.** It used to
+  retry (and to run `silent-install.sh` between tries), which on a vivo phone just repeated a
+  lottery: `pm install` alternates between Success, `INSTALL_FAILED_ABORTED: User rejected
+  permissions` and a multi-minute hang, with or without `-g`, and wrapping it in `timeout`
+  deterministically flips it to the failure. Now: `real_root` gets one bounded attempt
+  (`timeout -k 5 120 pm install -r -g`), anything else goes straight to `termux-open` - one tap,
+  no wasted minutes. `--bg` says it needs `real_root` instead of trying `vd.sh` from uid 2000.
+* `lib/root.sh` - `asroot_capture`: rish writes only the first line of a `;` chain to a pipe and
+  leaks the rest to the terminal, so every parsed output (`stat`, `pm install`) goes through a
+  file instead. `silent-install.sh` is documented as a no-op under rish (`settings put` needs
+  `WRITE_SECURE_SETTINGS`, and `rish -c` exits 0 regardless).
+* `SKILL.md`, `references/install.md` - the root table now has three columns (real root /
+  Shizuku shell / neither) and a section on the two `rish` traps: the exit code lies, and the
+  shell cannot read `/data/data/com.termux` (the apk is staged through external storage and
+  verified by byte count).
+* The skill's `scripts/install.sh` and `lib/root.sh` were stale copies of an older project;
+  synced and then fixed here, so a scaffolded project gets the same behaviour.
+
 # 0.3.3
 
 ## Input and display failures found by a real regression run
