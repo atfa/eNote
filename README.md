@@ -36,9 +36,9 @@
 ```bash
 cd ~/eNote
 GO_TEST=1 ./build.sh      # 编译 Go（含单元测试）+ javac + d8 + aapt2 + 签名 → enote.apk
-./install.sh              # pm install -g 并启动
-./test.sh                 # 端到端验收测试（需要 root）
-./test.sh --vd            # 同上，但跑在隐形后台屏上，手机面板归你
+./install.sh              # 静默安装并启动；没有 root 时自动拉起系统安装器（点一下安装）
+./test.sh                 # 端到端验收测试（需要 root，或 Shizuku 的 shell 能力）
+./test.sh --vd            # 同上，但跑在隐形后台屏上，手机面板归你（需要真 root）
 ```
 
 脚本都是 bash/sh，**必须写成 `./build.sh`**，不要 `sh build.sh`。
@@ -98,6 +98,7 @@ GO_TEST=1 ./build.sh      # 编译 Go（含单元测试）+ javac + d8 + aapt2 +
 在「设置 → AI 模型」选择连接方式：
 
 - **ChatGPT 套餐**：打开系统浏览器登录并授权使用套餐用量。返回 eNote 后，从账号可用的模型中选择一个，再点「测试连接」。模型请求会发送给 OpenAI，并计入 ChatGPT 套餐用量。可在同一页面断开连接。
+- **WorkBuddy（实验性）**：仅支持国内个人账号。在系统浏览器登录后回到 eNote，点「测试连接」验证账号能否调用 `hy3`。此连接使用 WorkBuddy 桌面端协议，并非官方第三方 Open API。启用后笔记文本会发送给腾讯 WorkBuddy；上游不接受请求时仍保留原文。
 - **API Key**：填写 OpenAI 兼容服务的 API Base URL、Key 和模型名。模型不可用时，笔记会按原文保存，之后可以重新解析。
 
 ## 3. 架构

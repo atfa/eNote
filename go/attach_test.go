@@ -168,9 +168,17 @@ func TestAttachDeleteRemovesFileAndKeepsImageInSync(t *testing.T) {
 }
 
 func TestRemoveNoteDeletesEveryAttachment(t *testing.T) {
-	a := attachFile(t, "a.jpg", 10)
-	b := attachFile(t, "b.pdf", 20)
 	testStore(t, note("a", "两条附件", "正文", "", "share-image", stDone, 5))
+	inbox := filepath.Join(filepath.Dir(store.path), "inbox")
+	if err := os.MkdirAll(inbox, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a, b := filepath.Join(inbox, "a.jpg"), filepath.Join(inbox, "b.pdf")
+	for _, path := range []string{a, b} {
+		if err := os.WriteFile(path, []byte("attachment"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	store.update("a", func(n *Note) {
 		n.ImagePath = a
 		attachTo(n, attachmentFor("a", a, "a.jpg", "", "share-image", n.CreatedAt))

@@ -16,6 +16,53 @@ const { reactive } = Vue
 
 export const oa = reactive({status:null, models:[], error:'', callbackURL:'', busy:false, modelBusy:false, saving:false});
 
+export const wb = reactive({status:null, error:'', busy:false});
+let checkingWB = false;
+let wbRevision = 0;
+
+async function loadWorkBuddy(){
+  if (checkingWB || wb.busy) return;
+  checkingWB = true;
+  const revision = wbRevision;
+  try {
+    const status = await api('/api/workbuddy/status');
+    if (revision === wbRevision) wb.status = status;
+  } catch(e){ if (revision === wbRevision) wb.error = `状态读取失败：${e.message}` }
+  finally { checkingWB = false }
+}
+
+export async function workBuddyLogin(){
+  if (wb.busy) return;
+  wb.error = '';
+  wb.busy = true;
+  ++wbRevision;
+  try {
+    if (!window.Android?.openWorkBuddyLogin) throw new Error('请在 eNote Android 应用中连接 WorkBuddy');
+    const r = await api('/api/workbuddy/login', {});
+    if (!r.ok || !r.url) throw new Error(r.error || '无法开始 WorkBuddy 登录');
+    wb.status = {...wb.status, pending:true, error:''};
+    if (!window.Android.openWorkBuddyLogin(r.url)) {
+      const cancelled = await api('/api/workbuddy/cancel', {});
+      if (cancelled.ok) wb.status = {...wb.status, pending:false};
+      throw new Error('无法打开 WorkBuddy 登录页面');
+    }
+  } catch(e){ wb.error = e.message }
+  finally { wb.busy = false }
+}
+
+export async function workBuddyLogout(){
+  if (wb.busy) return;
+  wb.error = '';
+  wb.busy = true;
+  ++wbRevision;
+  try {
+    const r = await api(wb.status?.pending ? '/api/workbuddy/cancel' : '/api/workbuddy/logout', {});
+    if (!r.ok) throw new Error(r.error || '无法取消或断开 WorkBuddy 连接');
+    wb.status = null;
+  } catch(e){ wb.error = e.message }
+  finally { wb.busy = false; await loadWorkBuddy() }
+}
+
 let mounted = false;
 let timer;
 let checkingStatus = false;
@@ -26,7 +73,7 @@ export async function loadOpenAI(){
   try {
     oa.status = await api('/api/openai/status');
     if (mounted && oa.status.authorized && !oa.status.pending && !oa.models.length) await loadModels();
-  } catch(e){ oa.error = '状态读取失败：' + e.message }
+  } catch(e){ oa.error = `状态读取失败：${e.message}` }
   finally { checkingStatus = false }
 }
 export async function loadModels(){
@@ -93,6 +140,7 @@ export async function setProvider(provider){
   if (S.settings.provider === provider) return;
   await saveProvider({provider});
   if (S.settings.provider === 'chatgpt') await loadOpenAI();
+  if (S.settings.provider === 'workbuddy') await loadWorkBuddy();
 }
 export function setChatGPTModel(chatGPTModel){
   return saveProvider({chatGPTModel});
@@ -102,8 +150,12 @@ export function setChatGPTModel(chatGPTModel){
 export function openAIMount(){
   mounted = true;
   if (S.settings.provider === 'chatgpt') loadOpenAI();
+  if (S.settings.provider === 'workbuddy') loadWorkBuddy();
   clearInterval(timer);
-  timer = setInterval(()=>{ if (oa.status?.pending) loadOpenAI() }, 1500);
+  timer = setInterval(()=>{
+    if (oa.status?.pending) loadOpenAI();
+    if (S.settings.provider === 'workbuddy' && wb.status?.pending) loadWorkBuddy();
+  }, 1500);
 }
 export function openAIUnmount(){
   mounted = false;

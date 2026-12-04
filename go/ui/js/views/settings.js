@@ -31,7 +31,7 @@ import { SettingsOcrCard, SettingsSttCard, StatsLi, StatsRunCard }
   from '../components/blocks.js'
 import {
   oa, openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
-  openAIMount, openAIUnmount
+  wb, workBuddyLogin, workBuddyLogout, openAIMount, openAIUnmount
 } from '../openaiflow.js'
 
 const { computed, inject, onMounted, onUnmounted } = Vue
@@ -56,25 +56,28 @@ export const SettingsSheetView = {
          value 属性（test.sh 断言 #sUrl 有 value 属性），v-model 写的是 property。 */
       f: computed(() => H.SFORM || { baseUrl:'', apiKey:'', model:'', timeoutS:90, maxTokens:2048, temperature:0.2 }),
       oa, openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
+      wb, workBuddyLogin, workBuddyLogout,
       i: computed(() => ({ ...H.S.info })),
       // 提醒卡：副标题的插值切分必须与遗留拼接一一对应（三个文本节点）
       notifyGranted: computed(() => { nat(); return H.notifyGranted() }),
-      notifyBtnCls: computed(() => { nat(); return 'btn sm ' + (H.notifyGranted() ? 'gh' : '') }),
+      notifyBtnCls: computed(() => { nat(); return `btn sm ${H.notifyGranted() ? 'gh' : ''}` }),
       notifyBtnText: computed(() => { nat(); return H.notifyGranted() ? '已开启' : '开启通知' }),
       // 后台卡
       keepAlive: computed(() => { nat(); return H.keepAliveOn() }),
       batteryIgn: computed(() => { nat(); return H.batteryIgnoring() }),
-      keepSub: computed(() => { nat(); return H.keepAliveOn()
-        ? (H.batteryIgnoring() ? '已开启 · 已豁免电池优化' : '已开启 · 建议再豁免电池优化')
-        : '关闭 · 只在打开 app 时可靠，后台可能收不到提醒' }),
-      keepSwCls: computed(() => { nat(); return 'sw' + (H.keepAliveOn() ? ' on' : '') }),
+      keepSub: computed(() => {
+        nat();
+        if (!H.keepAliveOn()) return '关闭 · 只在打开 app 时可靠，后台可能收不到提醒';
+        return H.batteryIgnoring() ? '已开启 · 已豁免电池优化' : '已开启 · 建议再豁免电池优化';
+      }),
+      keepSwCls: computed(() => { nat(); return `sw${H.keepAliveOn() ? ' on' : ''}` }),
       /* 「测试连接」的结果（步骤 19 起是响应式盒子，app.js 的 testLLM() 只写状态）。
          两态的 DOM 与旧 innerHTML 逐字相同：连接中 = <span class="spin"> + 文本，
          结果 = 一行结论 + <br> + 回复/错误原文。转义交给插值（textContent），不再 esc()。 */
       llmBusy: computed(() => !!(H.llmTest && H.llmTest.busy)),
       llmLine: computed(() => { var t = H.llmTest; if(!t || t.busy) return '';
-        return t.ok ? '✅ 成功（' + t.ms + 'ms，HTTP ' + t.httpCode + '）'
-                    : '❌ 失败（' + (t.ms || 0) + 'ms）' }),
+        return t.ok ? `✅ 成功（${t.ms}ms，HTTP ${t.httpCode}）`
+                    : `❌ 失败（${t.ms || 0}ms）` }),
       llmBody: computed(() => { var t = H.llmTest; if(!t || t.busy) return '';
         return t.ok ? t.reply : (t.error || '') }),
       themes: computed(function(){
@@ -83,18 +86,18 @@ export const SettingsSheetView = {
         return ['light', 'dark', 'auto'].map(function(m){
           return {
             m: m, cls: m === cur ? 'on' : '', label: label[m],
-            icon: m === 'light' ? 'sun' : m === 'dark' ? 'moon' : 'monitor'
+            icon: {light:'sun', dark:'moon', auto:'monitor'}[m]
           };
         });
       }),
-      aiSwCls: computed(() => 'sw' + (H.S.settings.useAI ? ' on' : '')),
+      aiSwCls: computed(() => `sw${H.S.settings.useAI ? ' on' : ''}`),
       // 截图捕获三行的副标题（P19 从我的页搬过来）：三处都是「权限/开关没到位时说什么」
       shotSubs: computed(function(){
         var sf = H.SHOTFLAGS || {};
         return {
-          folders: sf.enabled ? ((sf.folders || 0) + ' 个 · 点这里增删') : '未开启 · 点这里开始',
+          folders: sf.enabled ? `${sf.folders || 0} 个 · 点这里增删` : '未开启 · 点这里开始',
           scan: sf.granted ? '只看上次之后的新图' : '需要先允许读取照片',
-          staged: '当前 ' + ((H.S.info && H.S.info.shot) || 0) + ' 张待整理'
+          staged: `当前 ${H.S.info?.shot || 0} 张待整理`
         };
       }),
       provider: computed(() => H.S.settings.provider || 'api'),
@@ -132,7 +135,11 @@ export const SettingsSheetView = {
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)"><div><b>启用 AI 解析</b><div class="fhint">关闭后只保存原文</div></div>
   <van-switch :class="aiSwCls" :model-value="s.useAI" @update:model-value="H.toggleAI"/></div>
-  <div class="seg" aria-label="模型提供方"><button :class="provider==='chatgpt'?'on':''" :disabled="oa.saving" @click="setProvider('chatgpt')">ChatGPT 套餐</button><button :class="provider==='api'?'on':''" :disabled="oa.saving" @click="setProvider('api')">API Key</button></div>
+  <div class="seg" aria-label="模型提供方">
+    <button :class="provider==='chatgpt'?'on':''" :disabled="oa.saving" @click="setProvider('chatgpt')">ChatGPT 套餐</button>
+    <button :class="provider==='workbuddy'?'on':''" :disabled="oa.saving" @click="setProvider('workbuddy')">WorkBuddy</button>
+    <button :class="provider==='api'?'on':''" :disabled="oa.saving" @click="setProvider('api')">API Key</button>
+  </div>
   <template v-if="provider==='chatgpt'">
     <div class="fhint">在浏览器授权后，eNote 会将模型请求发送给 OpenAI，并计入你的 ChatGPT 套餐用量。</div>
     <div class="kv" role="status"><span>连接状态</span><span>{{ oa.status?.pending ? '等待浏览器授权…' : oa.status?.authorized ? '已授权使用套餐' : oa.status?.connected ? '已登录，套餐未授权' : '未连接' }}</span></div>
@@ -157,6 +164,18 @@ export const SettingsSheetView = {
       <option v-for="m in oa.models" :key="m.slug" :value="m.slug">{{ m.display_name }}</option>
     </select>
     <div class="acts"><button class="btn" @click="H.testLLM()" :disabled="!oa.status?.authorized || !chatGPTModel || oa.saving || llmBusy">测试连接</button></div>
+  </template>
+  <template v-else-if="provider==='workbuddy'">
+    <div class="fhint">目前只支持国内个人账号。请在系统浏览器里登录，完成后返回 eNote。启用 AI 解析后，笔记文本会发送给腾讯 WorkBuddy。</div>
+    <div class="kv" role="status"><span>连接状态</span><span>{{ wb.status?.pending ? '等待浏览器授权…' : wb.status?.connected ? '已连接' : '未连接' }}</span></div>
+    <div class="kv" v-if="wb.status?.account"><span>账号</span><span>{{ wb.status.account }}</span></div>
+    <div class="kv" v-if="wb.status?.connected"><span>模型</span><span>{{ wb.status.model }}</span></div>
+    <div class="acts">
+      <button class="btn pri" @click="workBuddyLogin" :disabled="wb.busy || wb.status?.pending">{{ wb.status?.connected ? '重新登录' : '使用 WorkBuddy 登录' }}</button>
+      <button class="btn" v-if="wb.status?.connected || wb.status?.pending" @click="workBuddyLogout" :disabled="wb.busy">{{ wb.status?.pending ? '取消登录' : '断开连接' }}</button>
+      <button class="btn" @click="H.testLLM()" :disabled="!wb.status?.connected || wb.status?.pending || wb.busy || oa.saving || llmBusy">测试连接</button>
+    </div>
+    <div v-if="wb.error || wb.status?.error" class="body" role="status">{{ wb.error || wb.status?.error }}</div>
   </template>
   <template v-else>
   <label>API Base URL（OpenAI 兼容）</label><input id="sUrl" :value.attr="f.baseUrl" @input="H.formInput('baseUrl', $event.target.value)" placeholder="https://your-server:8080/v1">

@@ -335,10 +335,10 @@ func (s *Store) remove(id string) bool {
 			seen := map[string]bool{}
 			for _, a := range n.Attachments {
 				seen[a.Path] = true
-				removeFile(a.Path)
+				s.removeInboxFile(a.Path)
 			}
 			if n.ImagePath != "" && !seen[n.ImagePath] {
-				removeFile(n.ImagePath)
+				s.removeInboxFile(n.ImagePath)
 			}
 			if err := s.save(); err != nil {
 				logf("store remove: %v", err)
@@ -347,6 +347,20 @@ func (s *Store) remove(id string) bool {
 		}
 	}
 	return false
+}
+
+func (s *Store) openInboxFile(path string) (*os.File, error) {
+	inbox := filepath.Join(filepath.Dir(s.path), "inbox")
+	path = restoredAttachmentPath(path, inbox)
+	if path == "" {
+		return nil, os.ErrNotExist
+	}
+	return os.OpenInRoot(inbox, filepath.Base(path))
+}
+
+func (s *Store) removeInboxFile(path string) {
+	inbox := filepath.Join(filepath.Dir(s.path), "inbox")
+	removeFile(restoredAttachmentPath(path, inbox))
 }
 
 func removeFile(p string) {

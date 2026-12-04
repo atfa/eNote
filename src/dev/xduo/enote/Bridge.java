@@ -516,6 +516,25 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public boolean openWorkBuddyLogin(String url) {
+        MainActivity activity = current.get();
+        if (activity == null || url == null) return false;
+        Uri uri = Uri.parse(url);
+        if (!"https".equals(uri.getScheme()) || !"copilot.tencent.com".equals(uri.getHost())
+                || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)
+                || !"/login".equals(uri.getEncodedPath())) return false;
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            activity.startActivity(intent);
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to start WorkBuddy sign-in");
+            return false;
+        }
+    }
+
+    @JavascriptInterface
     public void backupRequest(String requestId, String action, String name) {
         MainActivity a = current.get();
         if (a != null) BackupFiles.request(a, requestId, action, name);

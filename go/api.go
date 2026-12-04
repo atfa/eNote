@@ -8,7 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -76,6 +76,17 @@ func handleVoice(w http.ResponseWriter, r *http.Request) {
 	if err := readBody(r, &body); err != nil {
 		jsonOut(w, map[string]any{"ok": false, "error": err.Error()})
 		return
+	}
+	inbox := filepath.Join(filepath.Dir(store.path), "inbox")
+	if body.Path != "" && restoredAttachmentPath(body.Path, inbox) == "" {
+		jsonOut(w, map[string]any{"ok": false, "error": "语音文件保存位置无效"})
+		return
+	}
+	for _, audio := range body.Audios {
+		if audio.Path != "" && restoredAttachmentPath(audio.Path, inbox) == "" {
+			jsonOut(w, map[string]any{"ok": false, "error": "语音文件保存位置无效"})
+			return
+		}
 	}
 	req := ingestReq{ID: body.ID, Kind: "voice", Source: body.Source}
 	if req.Source == "" {
@@ -264,7 +275,7 @@ func handleSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Open this setting in eNote", http.StatusForbidden)
 		return
 	}
-	if p.Provider != nil && *p.Provider != "api" && *p.Provider != "chatgpt" {
+	if p.Provider != nil && *p.Provider != "api" && *p.Provider != "chatgpt" && *p.Provider != "workbuddy" {
 		jsonOut(w, map[string]any{"ok": false, "error": "无效的模型提供方"})
 		return
 	}
@@ -379,7 +390,7 @@ func handleImg(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	f, err := os.Open(n.ImagePath)
+	f, err := store.openInboxFile(n.ImagePath)
 	if err != nil {
 		http.NotFound(w, r)
 		return

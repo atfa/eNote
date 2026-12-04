@@ -77,7 +77,7 @@ func openConfig(dir string) (*Config, error) {
 }
 
 func (s *Settings) normalize() {
-	if s.Provider != "chatgpt" {
+	if s.Provider != "chatgpt" && s.Provider != "workbuddy" {
 		s.Provider = "api"
 	}
 	s.BaseURL = trimSlash(strings.TrimSpace(s.BaseURL))

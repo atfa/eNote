@@ -91,8 +91,8 @@ import { cdText, cdCls, syncReminders, exactGranted, askExact, notifyGranted, as
 import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
-import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel }
-         from './openaiflow.js'
+import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
+         workBuddyLogin, workBuddyLogout } from './openaiflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -438,6 +438,7 @@ window.__enoteActions = {
   /* ChatGPT 提供方那一块（openaiflow.js）：设置页模板直接调 setProvider / setChatGPTModel /
      pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
   openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
+  workBuddyLogin, workBuddyLogout,
   clearShots,
   setPref, setTheme, shotIgnoreSel, shotOverlay, shotOvlSub, shotPick, shotSelAll, shotSetup,
   shotGo, shotSheet, testLLM, toAlarm, toCalendar,

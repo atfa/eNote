@@ -372,8 +372,15 @@ func handleFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such attachment", http.StatusNotFound)
 		return
 	}
-	if it.Missing || it.Path == "" {
+	f, err := store.openInboxFile(it.Path)
+	if err != nil {
 		http.Error(w, "文件已不在磁盘上", http.StatusGone)
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		http.Error(w, "无法读取附件", http.StatusGone)
 		return
 	}
 	w.Header().Set("Content-Type", attachmentMIME(it.Attachment))
@@ -381,7 +388,7 @@ func handleFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
-	http.ServeFile(w, r, it.Path)
+	http.ServeContent(w, r, it.Name, info.ModTime(), f)
 }
 
 // handleAttachDelete POST {id} - remove one file and its record; clears Note.ImagePath when
@@ -423,7 +430,7 @@ func handleAttachDelete(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]any{"ok": false, "error": "移除附件失败"})
 		return
 	}
-	removeFile(it.Path)
+	store.removeInboxFile(it.Path)
 	logf("attach delete %s (%s)", it.ID, it.Name)
 	jsonOut(w, map[string]any{"ok": true, "name": it.Name})
 }

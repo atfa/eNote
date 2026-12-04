@@ -74,9 +74,12 @@ func requireOpenAISession(next http.HandlerFunc) http.HandlerFunc {
 
 func requireInferenceSession(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if config != nil && config.get().Provider == "chatgpt" && !validOpenAISession(r) {
-			http.Error(w, "Open this page in eNote", http.StatusForbidden)
-			return
+		if config != nil && !validOpenAISession(r) {
+			switch config.get().Provider {
+			case "chatgpt", "workbuddy":
+				http.Error(w, "Open this page in eNote", http.StatusForbidden)
+				return
+			}
 		}
 		next(w, r)
 	}
@@ -126,6 +129,10 @@ func apiMux() *http.ServeMux {
 	m.HandleFunc("POST /api/openai/callback", requireOpenAISession(handleOpenAIAuthPaste))
 	m.HandleFunc("POST /api/openai/logout", requireOpenAISession(handleOpenAIAuthDisconnect))
 	m.HandleFunc("GET /api/openai/models", requireOpenAISession(handleChatGPTModels))
+	m.HandleFunc("GET /api/workbuddy/status", requireOpenAISession(handleWBStatus))
+	m.HandleFunc("POST /api/workbuddy/login", requireOpenAISession(handleWBLogin))
+	m.HandleFunc("POST /api/workbuddy/cancel", requireOpenAISession(handleWBCancel))
+	m.HandleFunc("POST /api/workbuddy/logout", requireOpenAISession(handleWBLogout))
 	m.HandleFunc("GET /auth/callback", handleOpenAIAuthCallback)
 	m.HandleFunc("/api/llmlog", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]any{"ok": true, "calls": llmHistory()})
