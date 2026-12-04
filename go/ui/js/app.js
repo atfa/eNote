@@ -91,6 +91,8 @@ import { cdText, cdCls, syncReminders, exactGranted, askExact, notifyGranted, as
 import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
+import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel }
+         from './openaiflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -105,7 +107,7 @@ import { CLIP, openClip, importClip, clipItemCls, clipPrevText, clipThumbText, c
          clipSheet, loadClips, clipPick, clipSelAll, clipDel, clipDelSel,
          clipParse } from './clipflow.js'
 import { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, shotFlags, shotGo, shotSetup, askShotPerm,
-         shotSheet, fmtClock, shotPick, shotSelAll, doImportShots, shotOverlay, shotOvlSub,
+         shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, doImportShots, shotOverlay, shotOvlSub,
          folderSheet, folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter,
          folderSave, shotIntroOnce, scanShotsNow, rescanShots,
          loadShots, shotIgnoreSel, clearShots } from './shotflow.js'
@@ -214,7 +216,7 @@ var HOST = setHost({
   get folderAll(){ return FOLD.all }, get folderSel(){ return FOLD.sel },
   get folderQ(){ return FOLD.q }, get SHOTPROG(){ return SHOTPROG },
   fmtClock: fmtClock, folderLabel: folderLabel,
-  shotPick: shotPick, shotSelAll: shotSelAll, shotIgnoreSel: shotIgnoreSel,
+  shotPick: shotPick, shotPreview: shotPreview, shotSelAll: shotSelAll, shotIgnoreSel: shotIgnoreSel,
   doImportShots: doImportShots,
   folderPick: folderPick, folderSelAll: folderSelAll, folderPickShots: folderPickShots,
   folderFilter: folderFilter, folderSave: folderSave,
@@ -293,9 +295,9 @@ var HOST_KEYS = {
   /* view:mine      组件根 StatsView，6 个 key（P19：设置/截图/备份/诊断都搬进设置弹层，
      这一页只读统计 + 齿轮开设置） */
   'view:mine': ['ST', 'fmtSize', 'settingsSheet', 'stErr', 'statCls', 'statsNow'],
-  /* sheet:shots    组件根 ShotsView，9 个 key */
+  /* sheet:shots    组件根 ShotsView，10 个 key（步骤：缩略图本体走预览，勾选只认 .shotck） */
   'sheet:shots': ['doImportShots', 'fmtClock', 'shotError', 'shotIgnoreSel', 'shotList',
-    'shotLoading', 'shotPick', 'shotSel', 'shotSelAll'],
+    'shotLoading', 'shotPick', 'shotPreview', 'shotSel', 'shotSelAll'],
   /* sheet:folders  组件根 FoldersView，9 个 key */
   'sheet:folders': ['folderAll', 'folderFilter', 'folderLabel', 'folderPick', 'folderPickShots',
     'folderQ', 'folderSave', 'folderSel', 'folderSelAll'],
@@ -433,6 +435,9 @@ window.__enoteActions = {
   openNoteDetail, pickDraftFile, pickDraftImage, pickNoteAttachments, previewAttachment, removeDraftFile,
   refresh, render, reocr, reparse, revoice, resetPrefs, rescanShots, saveSettings,
   scanShotsNow, settingsRefresh, settingsSheet, showDebug, showLog, sortSheet, statsNow,
+  /* ChatGPT 提供方那一块（openaiflow.js）：设置页模板直接调 setProvider / setChatGPTModel /
+     pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
+  openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
   clearShots,
   setPref, setTheme, shotIgnoreSel, shotOverlay, shotOvlSub, shotPick, shotSelAll, shotSetup,
   shotGo, shotSheet, testLLM, toAlarm, toCalendar,

@@ -69,13 +69,24 @@
 .shotbanner b{color:var(--teal)}
 .shotbanner .cbsub{font-size:var(--fs-xs);color:var(--dim)}
 .shotbanner .cbar{color:var(--teal);font-size:var(--fs-sm);white-space:nowrap}
+/* 图片查看器（components/image-zoom.js）：两个看图入口共用这一个组件，样式也只有这一份。
+   固定高度 + overflow:hidden 是手势几何的前提 —— 容器自己不被 transform，rect 才恒定；
+   touch-action:none 让浏览器不把捏合/拖动抢去滚层（否则手指一动先滚弹层，手势就断了）。 */
+.imgzoom{width:100%;height:78vh;overflow:hidden;touch-action:none;
+  display:flex;align-items:center;justify-content:center}
+.imgzoom img{display:block;max-width:100%;max-height:100%;object-fit:contain;
+  transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
+
 /* 截图网格：3 列，选中的盖品牌色边框 + 右下角勾 */
 .shotgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin:var(--s2) 0}
 .shotitem{position:relative;border-radius:var(--r1);overflow:hidden;background:var(--card2);
   border:2px solid transparent;cursor:pointer;aspect-ratio:9/14}
 .shotitem img{width:100%;height:100%;object-fit:cover;display:block}
 .shotitem.on{border-color:var(--acc)}
-.shotitem.on:after{content:'';position:absolute;inset:0;background:var(--acc-s)}
+/* pointer-events:none 不是装饰：这层遮罩作为伪元素铺满 inset:0，会替右下角的 .shotck 接住
+   点击（点击目标按绘制顺序取最上层），于是「已选中的那张点圆勾」变成开预览而不是取消
+   选中。点击区分工见 views/shots.js 的注释。 */
+.shotitem.on:after{content:'';position:absolute;inset:0;background:var(--acc-s);pointer-events:none}
 .shotck{position:absolute;right:5px;bottom:5px;width:20px;height:20px;border-radius:50%;
   background:rgba(0,0,0,.45);border:1.5px solid var(--on-solid);display:flex;align-items:center;
   justify-content:center;color:var(--on-solid);font-size:var(--fs-xs)}

@@ -7,12 +7,17 @@
 // 与自己新建的 reactive 盒子，app.js 那边（S / tab / toast / closeSheet …）全部只在函数体
 // 里读，求值时不会碰到 TDZ。这条契约是这次搬迁的前提，写在这里防止以后有人在顶层加
 // `var x = S.foo` 这种求值期读取。
-import { Vue, mountSheet, unmountAllSheets, sheetPaint } from './vue.js'
-import { CLIP } from './clipflow.js'   /* 步骤 30：CLIP 搬去 clipflow.js 了 */
-import { S, tab, q, dialog, closeSheet, pageSheetVue, setTab, refresh, paneDirty, statsNow } from './app.js'
-import { $, esc } from './domutil.js'
+import { Vue } from './vue.js'   /* 步骤 30：CLIP 搬去 clipflow.js；遗留路径删后 mountSheet /
+   unmountAllSheets / sheetPaint 在这簇里也没人调了，不再从 vue.js 拿 */
+/* 预览复用附件预览那一套（状态 + 组件都在 filesflow / views/attachment-preview.js）：
+   截图和笔记附件在应用内都是「一张图」，没必要两套渲染器。
+   直接从 sheetflow.js 拿 subSheetVue（同 filesflow.js 拿 pageSheetVue 的做法），
+   不绕 app.js：循环依赖契约要求本模块只在函数体里读 app.js，这里走的是它自己的模块。 */
+import { subSheetVue } from './sheetflow.js'
+import { attachmentPreview } from './filesflow.js'
+import { S, tab, dialog, closeSheet, pageSheetVue, setTab, refresh, paneDirty, statsNow } from './app.js'
+import { esc } from './domutil.js'
 import { api, toast } from './netflow.js'
-import { now } from './timeflow.js'
 
 // ---- 截图捕获（P11）：扫描监控文件夹 → 横幅 → 多选 → 导入笔记 ----
 var SHOTFLAGS = Vue.reactive({ v: null });    // {enabled, granted, folders:n, watermark}  便宜的状态，每次 refresh 都行
@@ -42,7 +47,7 @@ function shotFlags(cb){
   try{
     var d = JSON.parse(Android.shotFlags() || '{}');
     SHOTFLAGS.v = d && typeof d === 'object' ? d : null;
-  }catch(e){ SHOTFLAGS.v = null }
+  }catch{ SHOTFLAGS.v = null }
   if(cb) cb();
 }
 /* 截图横幅四种状态点下去各去哪：Vue 模板里写成 H.shotGo(kind) 而不是 H[text.go]()，
@@ -96,7 +101,7 @@ async function loadShots(){
     SHOTS.sel = keep;
     SHOTS.loading = false; SHOTS.error = '';
     return Promise.resolve();   /* 步骤 17d：SHOTS 是 reactive，Vue 自己重画 */
-  }catch(e){
+  }catch{
     SHOTS.loading = false; SHOTS.error = 'fail';
     return Promise.resolve();
   }
@@ -106,8 +111,23 @@ function fmtClock(sec){
   var d = new Date(sec * 1000);
   return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
 }
-function shotPick(id, el){
+/* 勾选只认右下角那个圆勾（.shotck 上的 @click.stop）；缩略图本体归预览。
+   以前整张卡片都是「切选中」，想看清一张图只能先勾上再猜，现在两个动作各回各位。 */
+function shotPick(id){
   SHOTS.sel[id] = !SHOTS.sel[id];   /* 步骤 17d：class 由 computed 重算，不用 bump tick */
+}
+/* 点缩略图 = 预览这张截图。开在第二层弹层（subSheetVue）而不是主层：主层的截图列表
+   不拆不重建，关掉预览停在原来的滚动位置，也不会因为重新 loadShots() 闪一次「加载中…」。
+   （主层那条路是笔记附件预览在用的，它需要 onBack 把返回接回详情页；这里用不着。） */
+function shotPreview(id){
+  var x = SHOTS.list.filter(function(v){ return v.id === id })[0];
+  if(!x) return toast('截图已不在暂存区');
+  attachmentPreview.value = {
+    kind: 'image', id: id, mime: x.mime || 'image/jpeg',
+    name: x.name || '截图', role: '', typeLabel: '图片', sizeLabel: '',
+    src: '/shotimg?id=' + encodeURIComponent(id), native: false
+  };
+  return subSheetVue('attachmentPreview', true, 'attachment-preview');
 }
 function shotSelAll(on){
   SHOTS.list.forEach(function(x){ SHOTS.sel[x.id] = !!on });
@@ -228,7 +248,7 @@ function waitShotsDone(ids, total){
   }, 1500);
 }
 function keepShotsLight(on){
-  if(window.Android && Android.keepScreenOn){ try { Android.keepScreenOn(!!on) } catch(e){} }
+  if(window.Android && Android.keepScreenOn){ try { Android.keepScreenOn(!!on) } catch{} }
 }
 async function shotIgnoreSel(){
   var picks = shotPicked();
@@ -255,8 +275,8 @@ function folderSheet(){
 }
 function loadFolders(){
   var raw = '[]';
-  try{ raw = (window.Android && Android.shotFolders) ? Android.shotFolders() : '[]' }catch(e){}
-  try{ FOLD.all = JSON.parse(raw) || [] }catch(e){ FOLD.all = [] }
+  try{ raw = (window.Android && Android.shotFolders) ? Android.shotFolders() : '[]' }catch{}
+  try{ FOLD.all = JSON.parse(raw) || [] }catch{ FOLD.all = [] }
   var want = {};
   ((SHOTFLAGS.v && SHOTFLAGS.v.list) || []).forEach(function(p){ want[p] = 1 });
   FOLD.sel = {};
@@ -319,7 +339,7 @@ function shotIntroOnce(){
   var f = SHOTFLAGS.v || {};
   if(f.enabled) return;
   var asked = false;
-  try{ asked = localStorage.getItem('shotIntro') === '1' }catch(e){}
+  try{ asked = localStorage.getItem('shotIntro') === '1' }catch{}
   if(asked) return;
   setTimeout(function(){
     if(SHOTFLAGS.v && SHOTFLAGS.v.enabled) return;   // 这期间用户已经自己开了
@@ -328,11 +348,11 @@ function shotIntroOnce(){
       body: '选几个文件夹盯着（默认就是截图目录），之后新截图会先排队，你勾选后一次性变成笔记。随时可以在「我的 → 截图捕获」里改。',
       ok: '选择文件夹', cancel: '以后再说',
       onOk: function(){
-        try{ localStorage.setItem('shotIntro','1') }catch(e){}
+        try{ localStorage.setItem('shotIntro','1') }catch{}
         shotSetup();
       },
       onCancel: function(){
-        try{ localStorage.setItem('shotIntro','1') }catch(e){}
+        try{ localStorage.setItem('shotIntro','1') }catch{}
         toast('随时可以在「我的 → 截图捕获」里打开');
       }
     });
@@ -376,7 +396,7 @@ async function clearShots(){
    模块内部互相调用的（shotTimer / shotPicked / runImportShots / waitShotsDone /
    keepShotsLight / loadFolders）也一并导出，闸门⑩ 的「定义了没人用」才看得见引用侧。 */
 export { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, shotFlags, shotGo, shotSetup, askShotPerm,
-  shotSheet, fmtClock, shotPick, shotSelAll, shotPicked, doImportShots, runImportShots,
+  shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, shotPicked, doImportShots, runImportShots,
   shotOverlay, shotOvlSub, waitShotsDone, keepShotsLight, folderSheet, loadFolders,
   folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter, folderSave,
   shotIntroOnce, scanShotsNow, rescanShots,

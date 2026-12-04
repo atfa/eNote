@@ -29,107 +29,25 @@ import { V, Vue } from '../vue.js'
 import { Ico, KvRow } from '../components/leaf.js'
 import { SettingsOcrCard, SettingsSttCard, StatsLi, StatsRunCard }
   from '../components/blocks.js'
-import { api } from '../netflow.js'
+import {
+  oa, openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
+  openAIMount, openAIUnmount
+} from '../openaiflow.js'
 
-const { computed, inject, reactive, onMounted, onUnmounted } = Vue
+const { computed, inject, onMounted, onUnmounted } = Vue
 
 export const SettingsSheetView = {
   name: 'SettingsSheetView',
   components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard },
   setup(){
     const H = inject('H');
-    const oa = reactive({status:null, models:[], error:'', callbackURL:'', busy:false, modelBusy:false, saving:false});
-    let mounted = false;
-    let timer;
-    let checkingStatus = false;
-    async function loadOpenAI(){
-      if (checkingStatus) return;
-      checkingStatus = true;
-      try {
-        oa.status = await api('/api/openai/status');
-        if (mounted && oa.status.authorized && !oa.status.pending && !oa.models.length) await loadModels();
-      } catch(e){ oa.error = '状态读取失败：' + e.message }
-      finally { checkingStatus = false }
-    }
-    async function loadModels(){
-      if (oa.modelBusy || !oa.status?.authorized || oa.status.pending) return;
-      oa.modelBusy = true;
-      oa.error = '';
-      try {
-        const r = await api('/api/openai/models');
-        if(!r.ok) throw new Error(r.error || '模型列表读取失败');
-        oa.models = r.models;
-      } catch(e){ oa.error = e.message }
-      finally { oa.modelBusy = false }
-    }
-    async function openAILogin(){
-      oa.error = '';
-      oa.busy = true;
-      try {
-        if (!window.Android?.openOpenAILogin) throw new Error('请在 eNote Android 应用中连接 ChatGPT');
-        const r = await api('/api/openai/login', {});
-        if (!r.ok || !r.url) throw new Error(r.error || '无法开始 ChatGPT 登录');
-        if (!window.Android.openOpenAILogin(r.url)) throw new Error('无法打开登录页面');
-        oa.models = [];
-        oa.status = {...oa.status, pending:true};
-      } catch(e){ oa.error = e.message }
-      finally { oa.busy = false }
-    }
-    async function pasteOpenAI(){
-      const url = oa.callbackURL.trim();
-      if (!url || oa.busy) return;
-      oa.callbackURL = '';
-      oa.error = '';
-      oa.busy = true;
-      try {
-        const result = await api('/api/openai/callback', {url});
-        if (!result.ok) throw new Error(result.error || '无法完成 ChatGPT 登录');
-        await loadOpenAI();
-      } catch(e){ oa.error = e.message }
-      finally { oa.busy = false }
-    }
-    async function openAILogout(){
-      oa.error = '';
-      oa.busy = true;
-      try {
-        const r = await api('/api/openai/logout', {});
-        if(!r.ok) throw new Error(r.error || '退出失败');
-        oa.models = [];
-        await loadOpenAI();
-        oa.error = r.warning || '';
-      } catch(e){ oa.error = e.message }
-      finally { oa.busy = false }
-    }
-    async function saveProvider(patch){
-      if (oa.saving) return;
-      oa.error = '';
-      oa.saving = true;
-      try {
-        const r = await api('/api/settings', patch);
-        if(!r.ok) throw new Error(r.error || '保存失败');
-        H.S.settings = r.settings;
-      } catch(e){ oa.error = e.message }
-      finally { oa.saving = false }
-    }
-    async function setProvider(provider){
-      if (H.S.settings.provider === provider) return;
-      await saveProvider({provider});
-      if (H.S.settings.provider === 'chatgpt') await loadOpenAI();
-    }
-    function setChatGPTModel(chatGPTModel){
-      return saveProvider({chatGPTModel});
-    }
-    onMounted(()=>{
-      mounted = true;
-      if (H.S.settings.provider === 'chatgpt') loadOpenAI();
-      timer = setInterval(()=>{ if (oa.status?.pending) loadOpenAI() }, 1500);
-    });
-    onUnmounted(()=>{ mounted = false; clearInterval(timer) });
+    onMounted(openAIMount);
+    onUnmounted(openAIUnmount);
     /* 通知权限 / 常驻后台 / 电池优化这三样是 Android 桥的「拉」式接口，本身不可观察。
        V.tick 现在是「原生状态可能变了」的纪元号：onAppResume / notifyResult 里的
        settingsRefresh() bump 一次，下面这几个 computed 显式读它才会重算。
        （步骤 17h 之前：所有 computed 靠 live() 隐式绑 tick，每次 render 全量重绘。） */
-    const nat = computed(() => V.tick.v);
+    const nat = () => V.tick.v;   /* 不是 computed：只是让下面几个 computed 显式绑上 V.tick 这个纪元号 */
     return {
       H,
       s: computed(() => ({ ...H.S.settings })),
@@ -140,16 +58,16 @@ export const SettingsSheetView = {
       oa, openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
       i: computed(() => ({ ...H.S.info })),
       // 提醒卡：副标题的插值切分必须与遗留拼接一一对应（三个文本节点）
-      notifyGranted: computed(() => { nat.value; return H.notifyGranted() }),
-      notifyBtnCls: computed(() => { nat.value; return 'btn sm ' + (H.notifyGranted() ? 'gh' : '') }),
-      notifyBtnText: computed(() => { nat.value; return H.notifyGranted() ? '已开启' : '开启通知' }),
+      notifyGranted: computed(() => { nat(); return H.notifyGranted() }),
+      notifyBtnCls: computed(() => { nat(); return 'btn sm ' + (H.notifyGranted() ? 'gh' : '') }),
+      notifyBtnText: computed(() => { nat(); return H.notifyGranted() ? '已开启' : '开启通知' }),
       // 后台卡
-      keepAlive: computed(() => { nat.value; return H.keepAliveOn() }),
-      batteryIgn: computed(() => { nat.value; return H.batteryIgnoring() }),
-      keepSub: computed(() => { nat.value; return H.keepAliveOn()
+      keepAlive: computed(() => { nat(); return H.keepAliveOn() }),
+      batteryIgn: computed(() => { nat(); return H.batteryIgnoring() }),
+      keepSub: computed(() => { nat(); return H.keepAliveOn()
         ? (H.batteryIgnoring() ? '已开启 · 已豁免电池优化' : '已开启 · 建议再豁免电池优化')
         : '关闭 · 只在打开 app 时可靠，后台可能收不到提醒' }),
-      keepSwCls: computed(() => { nat.value; return 'sw' + (H.keepAliveOn() ? ' on' : '') }),
+      keepSwCls: computed(() => { nat(); return 'sw' + (H.keepAliveOn() ? ' on' : '') }),
       /* 「测试连接」的结果（步骤 19 起是响应式盒子，app.js 的 testLLM() 只写状态）。
          两态的 DOM 与旧 innerHTML 逐字相同：连接中 = <span class="spin"> + 文本，
          结果 = 一行结论 + <br> + 回复/错误原文。转义交给插值（textContent），不再 esc()。 */

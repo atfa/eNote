@@ -2536,6 +2536,11 @@ js = r'''(async function(){
     var poll=async function(f,n,ms){ var i=0; while(i<(n||40)){ if(await f()) return i; await sleep(ms||200); i++; } return -1 };
     /* 稳定 id 定位（步骤 14，同剪贴板页）：q()[0] 在 DOM 顺序一变时会点到别的截图。 */
     var sitem=function(i){ var x=(E.state.shotList||[])[i]||{}; return x.id?document.getElementById("shotitem-"+x.id):null };
+    /* 两个点击区分开验（用户要求：点缩略图=预览，只有点右下角圆勾才切选中）：
+       sck() 取 .shotck（勾选区，带 @click.stop）、simg() 取 <img>（预览区，卡片根上的 @click）。
+       只点卡片根不能证明 .stop 在挡：少了它，点圆勾会先弹出预览，这一遍要能报出来。 */
+    var sck=function(i){ var e=sitem(i); return e?e.querySelector(".shotck"):null };
+    var simg=function(i){ var e=sitem(i); return e?e.querySelector("img"):null };
     shotSheet();
     await new Promise(function(res){ var t=0;(function probe(){
       if(q().length||t>20){res();return} t++; setTimeout(probe,200); })(); });
@@ -2546,10 +2551,21 @@ js = r'''(async function(){
     L("item0="+(sitem(0)?"found":"no"));
     L("id0="+((E.state.shotList[0]||{}).id||""));
     L("on0="+on()); L("foot0="+foot());
-    sitem(0).click();                     // 真点击：证明 @click 真的绑上了
+    // 1) 点缩略图本体 → 开预览层，且一个勾选都不许动。
+    simg(0).click();
+    var tPrev=await poll(function(){ return !!document.querySelector("#subsheet .attachment-preview img") },30,200);
+    L("tPrev="+tPrev);
+    L("prevSrc="+((document.querySelector("#subsheet .attachment-preview img")||{}).getAttribute("src")||""));
+    L("onAfterPrev="+on());
+    document.querySelector("#subsheet .pclose").click();               // 真点关闭，不直接调函数
+    var tPrevGone=await poll(function(){ return !document.querySelector("#subsheet") },30,200);
+    L("tPrevGone="+tPrevGone);
+    // 2) 点右下角圆勾 → 只改选中，不开预览。
+    sck(0).click();                      // 真点击：证明 @click.stop 真的绑上了
     // 目标状态：至少一行带 on（点击真的落到 shotPick 并重绘）。
     var tPick=await poll(function(){ return on()>=1 },30,200);
     L("tPick="+tPick); L("on1="+on());
+    L("prevAfterPick="+(document.querySelector("#subsheet")?1:0));
  L("foot1="+foot());
     document.querySelector("#sheet #shotSelAll").click();               // 全选
     var tAll=await poll(function(){ var n=q().length; return n>0 && on()===n },30,200);
@@ -2559,7 +2575,7 @@ js = r'''(async function(){
     var tNone=await poll(function(){ return on()===0 },30,200);
     L("tNone="+tNone); L("on3="+on());
  L("foot3="+foot());
-    sitem(0).click();                     // 只选 1 张：三个导入按钮塌成
+    sck(0).click();                       // 只选 1 张：三个导入按钮塌成
     // 目标状态：勾选数恰好 1（按钮收敛这条断言的前提）。
     var tOne=await poll(function(){ return on()===1 },30,200);
     L("tOne="+tOne);
@@ -2642,7 +2658,14 @@ assert n >= 2, "截图页没卡片（n=%s）：夹具没到位，这一遍是空
 # 稳定 id 定位（步骤 14）：找不到 shotitem-<id> 就是模板的 :id 断了，本用例在点空气。
 assert d.get("item0") == "found", \
   "稳定 id shotitem-<id> 找不到那一张（id0=%s）：模板的 :id 断了，本用例在点空气" % d.get("id0")
-assert d.get("on1") != d.get("on0"), "点一张卡片后勾选数没变（%s → %s）：响应式链断了" % (d.get("on0"), d.get("on1"))
+assert d.get("tPrev") != "-1", "点缩略图没开出预览层：@click 没绑上 shotPreview，或预览没落在 #subsheet 里"
+assert d.get("prevSrc") == "/shotimg?id=" + d.get("id0"), \
+  "预览层显示的不是点的那一张（src=%r，期望 /shotimg?id=%s）" % (d.get("prevSrc"), d.get("id0"))
+assert d.get("onAfterPrev") == d.get("on0"), \
+  "点缩略图预览时顺手改了勾选数（%s → %s）：预览应当不碰选中态" % (d.get("on0"), d.get("onAfterPrev"))
+assert d.get("tPrevGone") != "-1", "预览层的 ✕ 没关掉它（#subsheet 一直在）"
+assert d.get("on1") != d.get("on0"), "点圆勾后勾选数没变（%s → %s）：响应式链断了" % (d.get("on0"), d.get("on1"))
+assert d.get("prevAfterPick") == "0", "点圆勾时顺手把预览弹出来了（#subsheet 还在）：.shotck 上的 @click.stop 丢了"
 assert d.get("foot1") != d.get("foot0"), "点一张卡片后计数文案没变（%s → %s）" % (d.get("foot0"), d.get("foot1"))
 assert d.get("on2") == d.get("n"), "全选后应全部勾中（on2=%s n=%s）" % (d.get("on2"), d.get("n"))
 assert d.get("on3") == "0", "全不选后应一个不剩（on3=%s）" % d.get("on3")
@@ -2660,7 +2683,7 @@ assert d.get("ovlAfterClose") == "1", "截图弹层一关进度层就没了（�
 assert "1 / 2" in d.get("ovlSub2", ""), "shotOvlSub 更新没反映到进度层（实际 %r）" % d.get("ovlSub2")
 assert d.get("ovlLeft") == "0", "关掉之后 #shotOvl 还留在 DOM 里（透明遮罩吃掉点击）"
 assert d.get("ovlUnmounted") == "0", "关掉之后进度层还挂在 #shotOvlRoot 里（SHOTPROG.on 的 v-if 没关掉它）"
-print("  ok (真点击 %s 张：勾选 %s→%s、计数跟变、全选/全不选、单张时按钮塌成 %r；"
+print("  ok (真点击 %s 张：缩略图=预览不碰勾选、圆勾=勾选 %s→%s、计数跟变、全选/全不选、单张时按钮塌成 %r；"
       "进度层 body 级、活过 closeSheet、shotOvlSub 实时更新、关掉后零残留)" % (
     d.get("n"), d.get("on0"), d.get("on1"), d.get("foot1")))
 '

@@ -8,7 +8,7 @@ import { Vue } from './vue.js'
 import { NOTE_DETAIL } from './statebox.js'
 import { S, P, q, SRK, reassign, paintStatus, render, enterCls, askDel, refresh } from './app.js'
 import { api, apiTimeout, errText, toast } from './netflow.js'
-import { pageSheetVue } from './sheetflow.js'
+import { subSheetVue } from './sheetflow.js'
 
 const attachmentPreview = Vue.shallowRef(null)
 
@@ -126,10 +126,14 @@ function noteAttachmentsSaved(ok, message){
 /* 详情页格子、附件页列表、原来的 openAttach 都走这里：图片/音频/视频在应用内预览，
    Office/PDF/压缩包等 WebView 渲不了的格式交给系统查看器（AttachmentProvider.open）。
    bridge 缺失时不再静默失败，落一个说明页，开发调试时也能看出断在哪。 */
-/* 所有格子都开同一个预览页：只有图片/音频/视频能可靠内嵌；PDF、TXT 和其它格式
+/* 所有格子都开同一个预览层：只有图片/音频/视频能可靠内嵌；PDF、TXT 和其它格式
    一律走文件信息卡 + 「用其他应用打开」——嵌 iframe 会被 /file 的 CSP 挡掉，
-   文本动辄几 MB 也不该在 WebView 里 fetch 回来渲染。backToNoteId 只用于从详情页进来时把返回接回详情页。 */
-function previewAttachment(attachment, backToNoteId){
+   文本动辄几 MB 也不该在 WebView 里 fetch 回来渲染。
+
+   开法与截图整理那边逐字一样（subSheetVue 第二层，不是整页）：两个入口共用同一个组件、同一个外壳，
+   预览一关底下那张笔记还在原处（不重建、不跳回顶部），也不再需要 onBack 把「返回」接回详情页。
+   详情页仍传 note.id（闸门㉗ 钉着那个调用形状），这里不再用它。 */
+function previewAttachment(attachment){
   if (!attachment || attachment.missing) {
     toast('附件文件已不在');
     return;
@@ -144,13 +148,10 @@ function previewAttachment(attachment, backToNoteId){
     typeLabel: attachmentTypeLabel(attachment), sizeLabel: fmtSize(attachment.size),
     src: src, native: !inApp
   };
-  const onBack = backToNoteId
-    ? function(){ NOTE_DETAIL.id = backToNoteId; return pageSheetVue('noteDetail', '笔记详情', 'note-detail') }
-    : null;
-  return pageSheetVue('attachmentPreview', attachment.name || attachmentTypeLabel(attachment), 'attachment-preview', onBack);
+  return subSheetVue('attachmentPreview', true, 'attachment-preview');
 }
-function openAttach(attachment, backToNoteId){
-  return previewAttachment(attachment, backToNoteId);
+function openAttach(attachment){
+  return previewAttachment(attachment);
 }
 function delAttach(id, name){
   var a = FA.items.find(x => x.id === id);

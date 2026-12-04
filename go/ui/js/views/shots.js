@@ -28,7 +28,14 @@ const { computed, inject } = Vue
    <div class="shotitem on" onclick="shotPick('id',this)"><img src="/shotimg?id=…" alt=""
    loading="lazy"><div class="shottime">HH:MM</div><div class="shotck">ic('check')</div></div>
    class 用拼接而不是静态 class + 对象语法：Vue 合并 class 的顺序与字符串拼接不同，
-   VDIFF 比的是 class 属性字符串，多一个空格或多一次重复就红（见 views/files.js 的 acard）。 */
+   VDIFF 比的是 class 属性字符串，多一个空格或多一次重复就红（见 views/files.js 的 acard）。
+
+   两个点击区各管各的（用户反馈：整张卡片都是「切选中」时，想看清一张图只能先勾上）：
+   - 卡片本体（图 + 时间条）→ H.shotPreview：开预览层，不碰选中态；
+   - 右下角圆勾 .shotck → H.shotPick，带 .stop：只切选中，不开预览。
+   .stop 少了就是「点圆勾先把预览弹出来」——事件从 .shotck 冒泡到卡片根。
+   另一侧的坑在 CSS：.shotitem.on:after 那层选中遮罩铺满 inset:0，作为伪元素它会替
+   .shotck 接住点击（选中后点圆勾就变成开预览），所以它必须 pointer-events:none。 */
 export const ShotItem = {
   name: 'ShotItem',
   components: { Ico },
@@ -44,10 +51,10 @@ export const ShotItem = {
   },
   template: `
   <!-- 稳定 id（步骤 14，同 clip.js 的 ClipItem）：截图页用例也靠它定位那一条。 -->
-  <div :id="'shotitem-'+x.id" :class="cls" @click="H.shotPick(x.id)">
+  <div :id="'shotitem-'+x.id" :class="cls" @click="H.shotPreview(x.id)">
     <img :src="src" alt="" loading="lazy">
     <div class="shottime">{{ clock }}</div>
-    <div class="shotck"><ico n="check"/></div>
+    <div class="shotck" @click.stop="H.shotPick(x.id)"><ico n="check"/></div>
   </div>`
 };
 
