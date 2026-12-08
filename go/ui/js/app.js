@@ -93,6 +93,7 @@ import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
+import { testLocal, importModelFolder } from './localllmflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -439,6 +440,7 @@ window.__enoteActions = {
      pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
   openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
   workBuddyLogin, workBuddyLogout,
+  testLocal, importModelFolder,
   clearShots,
   setPref, setTheme, shotIgnoreSel, shotOverlay, shotOvlSub, shotPick, shotSelAll, shotSetup,
   shotGo, shotSheet, testLLM, toAlarm, toCalendar,

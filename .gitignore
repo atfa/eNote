@@ -23,3 +23,16 @@ go/ui/build.json
 .test/chk.mjs
 
 .cache/enote-llama/
+
+# 本机大模型（localllm/）：MNN 3.6.2 的头文件和预编译库按需取到 deps/（mnn-deps.py），
+# shim 编译产物在 out/。两者都是构建产物 —— 只有 enote_llm.cpp 和脚本进仓库。
+localllm/deps/
+localllm/out/
+localllm/work/
+localllm/.cache/
+localllm/compile_commands.json
+# bench/ 下的可执行产物（bench.sh / build-shim.sh 现造）
+localllm/bench/libenote_llm.so
+localllm/bench/llm-run
+localllm/bench/polish-bench
+localllm/bench/shim-smoke

@@ -32,6 +32,12 @@ public class Bridge {
     static volatile String loadError = "";
 
     static native String nativeInit(String filesDir, int tzOffsetSec, String tzId);
+    /**
+     * 本机模型引擎的预加载结果（P20 试验）：Java 用 System.loadLibrary 把它装进进程，
+     * 因为系统加载器才保证 classloader namespace 里含 nativeLibraryDir；Go 侧只负责
+     * dlopen 同一个 soname（已加载时直接复用）。成功/失败都以 JSON 转给 Go 显示。
+     */
+    static native String nativeLocalEngineState(String stateJson);
     static native String nativeStartServer();
     static native String nativeOpenAISession();
     static native boolean nativeOpenAILoginPending();
@@ -175,8 +181,33 @@ public class Bridge {
         }
         java.util.TimeZone tz = java.util.TimeZone.getDefault();
         int off = tz.getOffset(System.currentTimeMillis()) / 1000;
+        // 本机模型引擎先由系统加载器装进来（必须在 nativeInit 之前：Go 那边的状态接口
+        // 一起来就会读这份结果）。加载失败不算致命 —— 云端提供商照常可用。
+        preloadLocalEngine();
         initResult = nativeInit(c.getFilesDir().getAbsolutePath(), off, tz.getID());
         Log.i(TAG, "nativeInit -> " + initResult + " tz=" + tz.getID() + " off=" + off);
+    }
+
+    /**
+     * 本机模型引擎（localllm/）：只有系统加载器能保证在 classloader 的 namespace 里找到
+     * nativeLibraryDir，所以先 System.loadLibrary，再把结果（含真实失败原因）交给 Go。
+     * 失败不影响 app：云端提供商照常，设置页会显示原因。
+     */
+    private static void preloadLocalEngine() {
+        String state;
+        try {
+            System.loadLibrary("enote_llm");
+            state = "{\"ok\":true}";
+        } catch (Throwable t) {
+            String message = String.valueOf(t);
+            Log.e(TAG, "loadLibrary(enote_llm) failed", t);
+            state = "{\"ok\":false,\"error\":" + JSONObject.quote(message) + "}";
+        }
+        try {
+            nativeLocalEngineState(state);
+        } catch (Throwable t) {
+            Log.e(TAG, "nativeLocalEngineState failed", t);
+        }
     }
 
     static String startServer() {
@@ -538,6 +569,18 @@ public class Bridge {
     public void backupRequest(String requestId, String action, String name) {
         MainActivity a = current.get();
         if (a != null) BackupFiles.request(a, requestId, action, name);
+    }
+
+    /** window.Android.modelImportState(): 本机模型文件夹导入的进度（JSON 字符串）。 */
+    @JavascriptInterface
+    public String modelImportState() {
+        return LocalModelImport.stateJson();
+    }
+
+    /** window.Android.pickModelFolder(): 打开系统文件选择器挑一个 MNN 导出目录。 */
+    @JavascriptInterface
+    public void pickModelFolder() {
+        LocalModelImport.pick(current.get());
     }
 
     @JavascriptInterface

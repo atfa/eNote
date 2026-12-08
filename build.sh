@@ -133,6 +133,18 @@ if [ -f "$GO_DIR/go.mod" ]; then
   fi
 fi
 
+echo "==> local LLM shim (localllm/ -> libenote_llm.so)"
+# 本机模型引擎：我们自己写的 C shim（约 70 KB）编到 localllm/out/，MNN 3.6.2 预编译库随
+# jniLibs/ 一起打进 APK。没有 NDK / 没有依赖时只跳过这一层：app 照常构建，设置里的
+# 「本机模型」会报「本地引擎不可用」，云端提供商不受影响。
+if [ -x localllm/build-shim.sh ]; then
+  ./localllm/build-shim.sh || warn "localllm: shim 没编出来，本机模型会显示不可用"
+  if [ -d "localllm/out/$ABI" ]; then
+    mkdir -p "$OUT/native"
+    cp localllm/out/$ABI/*.so "$OUT/native/"
+  fi
+fi
+
 echo "==> package"
 cp "$OUT/apk/base.apk" "$OUT/apk/unaligned.apk"
 (cd "$OUT/dex" && zip -q -X -j "$OLDPWD/$OUT/apk/unaligned.apk" classes.dex)

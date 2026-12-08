@@ -22,6 +22,9 @@ type Settings struct {
 	UseAI        bool                 `json:"useAI"` // off = save shared content as-is, no LLM call
 	Theme        string               `json:"theme"` // light | dark | auto, default light
 	UI           map[string]ViewPrefs `json:"ui"`    // per-page remembered search/sort/filter
+	// 本机模型（见 localllm.go）。
+	LocalModelDir string `json:"localModelDir"` // 已导入的模型目录；为空时提示选择。
+	LocalThreads  int    `json:"localThreads"`  // CPU 线程数
 }
 
 // ViewPrefs is one page's remembered query state (notes / todos / files).
@@ -77,8 +80,11 @@ func openConfig(dir string) (*Config, error) {
 }
 
 func (s *Settings) normalize() {
-	if s.Provider != "chatgpt" && s.Provider != "workbuddy" {
+	if s.Provider != "chatgpt" && s.Provider != "workbuddy" && s.Provider != "local" {
 		s.Provider = "api"
+	}
+	if s.LocalThreads < 1 || s.LocalThreads > 8 {
+		s.LocalThreads = 4
 	}
 	s.BaseURL = trimSlash(strings.TrimSpace(s.BaseURL))
 	if s.Theme != "dark" && s.Theme != "auto" {

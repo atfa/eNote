@@ -97,6 +97,9 @@ func callLLM(system, user string) (*LLMCall, error) {
 		return callChatGPT(c, s)
 	case "workbuddy":
 		return callWorkBuddy(c, s)
+	case "local":
+		// 本机 MNN 引擎（localllm.go）：不联网，同一个 c 记录这次调用供「AI 调用记录」查看。
+		return callLocal(c, s)
 	}
 	if strings.TrimSpace(s.BaseURL) == "" {
 		return c.fail("未配置大模型地址：在设置里填 OpenAI 兼容的 API Base URL")

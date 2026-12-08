@@ -275,7 +275,7 @@ func handleSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Open this setting in eNote", http.StatusForbidden)
 		return
 	}
-	if p.Provider != nil && *p.Provider != "api" && *p.Provider != "chatgpt" && *p.Provider != "workbuddy" {
+	if p.Provider != nil && *p.Provider != "api" && *p.Provider != "chatgpt" && *p.Provider != "workbuddy" && *p.Provider != "local" {
 		jsonOut(w, map[string]any{"ok": false, "error": "无效的模型提供方"})
 		return
 	}
@@ -412,4 +412,53 @@ func contentTypeOf(p string) string {
 	default:
 		return "image/jpeg"
 	}
+}
+
+// handleLLMLocal is the 本机模型 card's API (localllm.go).
+//
+//	GET                     返回模型状态
+//	POST {action:"import"} 准备刚通过系统选择器导入的模型
+//	POST {action:"test"}   运行一次离线问答
+func handleLLMLocal(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Action string `json:"action"`
+	}
+	if err := readBody(r, &body); err != nil {
+		jsonOut(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	out := map[string]any{"ok": true}
+	switch body.Action {
+	case "", "status":
+	case "import":
+		dir := filepath.Join(appDir, "enote", "llm", "saf-import")
+		if _, err := prepareLocalModel(dir); err != nil {
+			out["ok"] = false
+			out["error"] = err.Error()
+			break
+		}
+		s := config.get()
+		s.LocalModelDir = dir
+		if err := config.set(s); err != nil {
+			out["ok"] = false
+			out["error"] = err.Error()
+			break
+		}
+		// 两次导入使用同一目录，确保下次测试重新加载新权重。
+		localUnload()
+		out["settings"] = maskedSettings()
+	case "test":
+		text, _, err := localGenerate("你是一个助手，请用一句简短的话回答。", "你好，请用一句话介绍自己。")
+		if err != nil {
+			out["ok"] = false
+			out["error"] = err.Error()
+			break
+		}
+		out["reply"] = text
+	default:
+		out["ok"] = false
+		out["error"] = "未知操作：" + body.Action
+	}
+	out["status"] = localStatusOf()
+	jsonOut(w, out)
 }

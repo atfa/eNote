@@ -106,6 +106,20 @@ func Java_dev_xduo_enote_Bridge_nativeInit(env *C.JNIEnv, cls C.jclass, jdir C.j
 	})
 }
 
+// nativeLocalEngineState(json) - Java already ran System.loadLibrary("enote_llm") (the local-model
+// shim, P20 trial) and hands the outcome over. The system loader is the only path guaranteed to
+// search the app's nativeLibraryDir, so a success here means dlopen in localllm.go will dedupe
+// onto the same handle; a failure carries the real reason (e.g. a missing DT_NEEDED) that Go's
+// own dlopen would only report as "library not found".
+//
+//export Java_dev_xduo_enote_Bridge_nativeLocalEngineState
+func Java_dev_xduo_enote_Bridge_nativeLocalEngineState(env *C.JNIEnv, cls C.jclass, js C.jstring) C.jstring {
+	return guard(env, "nativeLocalEngineState", func() C.jstring {
+		setLocalEnginePreload(j2s(env, js))
+		return s2j(env, `{"ok":true}`)
+	})
+}
+
 // nativeStartServer() - starts the HTTP server (idempotent) and returns its URL.
 //
 //export Java_dev_xduo_enote_Bridge_nativeStartServer

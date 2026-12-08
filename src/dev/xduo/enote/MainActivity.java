@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     static final int REQ_NOTE_ATTACHMENTS = 13;
     static final int REQ_DRAFT_IMAGE = 14;
     static final int REQ_DRAFT_FILE = 15;
+    static final int REQ_MODEL_TREE = 16;
     private static final String NOTE_ATTACHMENT_TARGET = "noteAttachmentTarget";
     private String noteAttachmentTarget;
     private String draftMediaRequest;
@@ -501,6 +502,11 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == REQ_BACKUP_STORAGE) {
             runJs("window.dispatchEvent(new Event('enoteBackupAccessChanged'))");
+            return;
+        }
+        if (req == REQ_MODEL_TREE) {
+            if (res == RESULT_CANCELED) LocalModelImport.cancel();
+            else LocalModelImport.start(this, res == RESULT_OK && data != null ? data.getData() : null);
             return;
         }
         if (req == REQ_NOTE_ATTACHMENTS) {

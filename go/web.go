@@ -124,6 +124,7 @@ func apiMux() *http.ServeMux {
 	m.HandleFunc("/api/import", handleImport)
 	m.HandleFunc("/api/clear", handleClear)
 	m.HandleFunc("/api/llm/test", requireInferenceSession(handleLLMTest))
+	m.HandleFunc("/api/llm/local", requireInferenceSession(handleLLMLocal))
 	m.HandleFunc("GET /api/openai/status", requireOpenAISession(handleOpenAIAuthStatus))
 	m.HandleFunc("POST /api/openai/login", requireOpenAISession(handleOpenAIAuthStart))
 	m.HandleFunc("POST /api/openai/callback", requireOpenAISession(handleOpenAIAuthPaste))

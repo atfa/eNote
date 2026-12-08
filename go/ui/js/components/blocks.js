@@ -11,10 +11,11 @@
    闸门⑮ 每个文件只取第一处 components 注册表当整份文件的名单，所以全量名单写在下面
    这行注释里；运行时每个组件仍各自注册自己模板里用到的那些。
    components: { Ico, KvRow, OcrReady, StatsHero, StatsLi, StatsNotesCard, StatsRunCard,
-                 SettingsOcrCard, SettingsSttCard } */
+                 SettingsOcrCard, SettingsSttCard, SettingsLocalCard } */
 import { Vue } from '../vue.js'
-const { computed, inject } = Vue
+const { computed, inject, onMounted } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
+import { local, loadLocal, testLocal, importModelFolder } from '../localllmflow.js'
 
 /* 我的页顶部整块：logo + 一句话 + 右上角齿轮（.hero 这个壳也在组件里，消费方只写一个标签）。
    统计数字全部交给下面的统计卡（这一页叫「我的」，首页只讲「我是谁 / 我的数据」），
@@ -95,7 +96,7 @@ function mb(n){
 }
 function sttDl(raw){
   var d = Object.assign({}, STT_DL0);
-  if(raw){ try{ Object.assign(d, JSON.parse(raw)) }catch(e){} }
+  if(raw){ try{ Object.assign(d, JSON.parse(raw)) }catch{} }
   d.pctText = d.pct + '%'
   d.sizeText = d.total ? mb(d.got) + ' / ' + mb(d.total) : ''
   d.speedText = d.bytesPerSec ? mb(d.bytesPerSec) + '/s' : ''
@@ -109,4 +110,37 @@ export const SettingsSttCard = {
   setup(props){ const H = inject('H'); return { H, dl: computed(() => sttDl(props.i && props.i.sttProgress)) } },
   template: `
 <kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : (dl.text || '语音引擎启动中…') }}</span></kv-row><div v-if="dl.state==='downloading'||dl.state==='verifying'" class="stt-dl"><div class="stt-dl-track"><i class="stt-dl-fill" :style="{width: dl.pct+'%'}"/></div><div class="stt-dl-meta"><span>{{ dl.pctText }}</span><span v-if="dl.sizeText">{{ dl.sizeText }}</span><span v-if="dl.speedText">{{ dl.speedText }}</span><span class="stt-dl-file">{{ dl.file }}</span><button v-if="dl.state==='downloading'" class="stt-dl-btn" type="button" @click="H.sttCancel()">停止</button></div></div><div v-else-if="dl.state==='failed'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">{{ dl.error }}</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">重试</button></div><div v-else-if="dl.state==='idle'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">模型未下载（239 MB，仅首次）</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">下载</button></div><kv-row k="引擎信息">{{ i.sttInfo || H.S.sttInfo || 'sensevoice-small-int8 / sherpa-onnx' }}</kv-row><div v-if="dl.state==='ready'" style="display:flex;justify-content:flex-end;margin-top:var(--s2)"><button class="stt-dl-btn" type="button" @click="H.sttRedownload()">删除并重下</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
+};
+
+/* 设置页本机模型：用户只需要选择模型文件夹并试运行。 */
+export const SettingsLocalCard = {
+  name: 'SettingsLocalCard',
+  components: { KvRow },
+  setup(){
+    onMounted(loadLocal);
+    const st = computed(() => local.status || {});
+    const modelText = computed(() => {
+      if (!local.status) return local.error ? '未能读取状态' : '正在读取…';
+      return local.status.prepared ? (local.status.modelName || '已导入') : '尚未导入';
+    });
+    const importText = computed(() => {
+      const s = local.importState;
+      if (s?.state === 'picking') return '请在系统文件选择器中确认模型文件夹。';
+      if (s?.state === 'copying' && s.total > 0) return `正在导入模型… ${Math.floor(s.done * 100 / s.total)}%`;
+      if (s?.state === 'copying') return '正在导入模型…';
+      if (s?.state === 'done') return '正在准备模型…';
+      return '';
+    });
+    return { local, st, modelText, importText, testLocal, importModelFolder };
+  },
+  template: `
+<kv-row k="本机模型">{{ modelText }}</kv-row>
+<div class="fhint" v-if="!st.prepared">请进入 Download 内含模型文件的子文件夹，再点「使用此文件夹」。</div>
+<div class="acts">
+  <button class="btn pri" type="button" @click="importModelFolder()" :disabled="local.busy">{{ st.prepared ? '更换模型' : '选择模型文件夹' }}</button>
+  <button class="btn" type="button" @click="testLocal()" :disabled="local.busy || !st.prepared || !st.available">测试本机回答</button>
+</div>
+<div class="body" role="status" v-if="local.busy">{{ importText || '正在处理…' }}</div>
+<div class="body" role="status" v-if="local.error || st.error">{{ local.error || st.error }}</div>
+<div class="body" role="status" v-if="local.test">{{ local.test }}</div>`
 };

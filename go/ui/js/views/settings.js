@@ -24,10 +24,11 @@
       接同一个状态源，app.js 里那两处 DOM 写操作随之删掉。
 
    闸门⑮ 每个文件只取第一处 components 注册表当整份文件的名单，所以全量名单写在下面这行：
-   components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard } */
+   components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard,
+                 SettingsLocalCard } */
 import { V, Vue } from '../vue.js'
 import { Ico, KvRow } from '../components/leaf.js'
-import { SettingsOcrCard, SettingsSttCard, StatsLi, StatsRunCard }
+import { SettingsOcrCard, SettingsSttCard, StatsLi, StatsRunCard, SettingsLocalCard }
   from '../components/blocks.js'
 import {
   oa, openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
@@ -38,7 +39,7 @@ const { computed, inject, onMounted, onUnmounted } = Vue
 
 export const SettingsSheetView = {
   name: 'SettingsSheetView',
-  components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard },
+  components: { Ico, KvRow, StatsLi, StatsRunCard, SettingsOcrCard, SettingsSttCard, SettingsLocalCard },
   setup(){
     const H = inject('H');
     onMounted(openAIMount);
@@ -139,8 +140,13 @@ export const SettingsSheetView = {
     <button :class="provider==='chatgpt'?'on':''" :disabled="oa.saving" @click="setProvider('chatgpt')">ChatGPT 套餐</button>
     <button :class="provider==='workbuddy'?'on':''" :disabled="oa.saving" @click="setProvider('workbuddy')">WorkBuddy</button>
     <button :class="provider==='api'?'on':''" :disabled="oa.saving" @click="setProvider('api')">API Key</button>
+    <button :class="provider==='local'?'on':''" :disabled="oa.saving" @click="setProvider('local')">本机模型</button>
   </div>
-  <template v-if="provider==='chatgpt'">
+  <template v-if="provider==='local'">
+    <div class="fhint">笔记在这台设备上解析，无需联网或 API Key。</div>
+    <settings-local-card/>
+  </template>
+  <template v-else-if="provider==='chatgpt'">
     <div class="fhint">在浏览器授权后，eNote 会将模型请求发送给 OpenAI，并计入你的 ChatGPT 套餐用量。</div>
     <div class="kv" role="status"><span>连接状态</span><span>{{ oa.status?.pending ? '等待浏览器授权…' : oa.status?.authorized ? '已授权使用套餐' : oa.status?.connected ? '已登录，套餐未授权' : '未连接' }}</span></div>
     <div class="kv" v-if="oa.status?.account"><span>账号</span><span>{{ oa.status.account }}</span></div>
