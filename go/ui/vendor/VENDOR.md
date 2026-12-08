@@ -85,7 +85,7 @@ Vant 遮罩下面。
 ## 为什么 vendor 而不是 npm
 
 本项目**全程在 Android 手机的 Termux 里构建**：没有 PC、没有 Gradle、没有 npm、没有 bundler
-（见 `README.md` 第 1 节与 `plan.md` §0）。`vue.global.prod.js` 是自带**模板编译器**的全局构建，
+（见 `README.md` 第 1 节）。`vue.global.prod.js` 是自带**模板编译器**的全局构建，
 页面里直接 `<script src="/vendor/vue.global.prod.js">` 就能用 `template:` 字符串，
 所以引入 Vue 不需要给项目加一条构建链。
 

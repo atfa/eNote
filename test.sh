@@ -212,7 +212,7 @@ asroot "pm install -g '$APK'" >/dev/null || die "pm install failed"
 if [ "$RESET" = 1 ]; then
   # 截图相关的三张表是跨轮状态：shot.json 是暂存记录 +「永远别再提醒」表，shotseen.json 是
   # 「已扫过」表，inbox/ 是暂存图。上一轮忽略过 one-shot.png，这一轮扫描就直接跳过它，
-  # P11 的用例必红（plan.md §9.4 记的累积状态）。app 只在启动时读这三样，所以必须赶在
+  # P11 的用例必红（跨轮累积状态）。app 只在启动时读这三样，所以必须赶在
   # am_start 之前删——启动后再删，内存里的旧表会被写回来。
   asroot "rm -rf '$DATA/enote/shot.json' '$DATA/enote/shotseen.json' '$DATA/enote/inbox'" >/dev/null 2>&1 || true
 fi
@@ -232,7 +232,7 @@ PORT=$(readlog | grep -o '127.0.0.1:[0-9]*' | tail -1 | cut -d: -f2)
 say "  api: http://127.0.0.1:$PORT/"
 
 # 跑前重置数据（D18）。设备上的累积状态会让计数类断言假红：上轮附件断言就是被
-# 「一张截图被 23 条笔记复用」搞红的（plan.md §9.4）。pm clear 不可用——LLM 的
+# 「一张截图被 23 条笔记复用」搞红的。pm clear 不可用——LLM 的
 # base URL / key / 目标文件夹存在 app 私有 prefs 里，test.sh 全程不写它们，清了必红，
 # 而且这是用户的真机。所以只清数据（notes.json / clip.json / shot.json），不碰 settings.json。
 # 变量名注意：BASE 已被上面的日志行偏移占用（newtlog 用它做 tail -n +），这里一律用 BASELINE。
@@ -2324,7 +2324,7 @@ assert int(d.get("items2",0))>0, "重开弹层后条目数还是 0"
 assert d.get("clipError2") in ("", "None"), "列表回来了但 clipError 没清（实际 %r）" % d.get("clipError2")
 print("  ok (clipError：注入 /api/clip/list 失败 → #clipList 出「加载失败」空态并记下原因；清掉注入再开列表回来)")
 ' "$TMPDIR/cperr.log" || fail "clipError 分支客户端回归失败"
-# 套件最后一次剪贴板写入必须是空（跨轮泄漏的因果记在 plan.md §9.20 ⑥ / §9.4）：本步是全套
+# 套件最后一次剪贴板写入必须是空（跨轮泄漏的因果见下文与闸门㉑）：本步是全套
 # 最后一个往剪贴板写夹具文本的地方。留着不管的话 app 启动扫一次剪贴板 + 前台轮询 clipAdd
 # 会把它加回暂存区，下一轮的硬基线（test.sh:280「重置后基线不对 … clip=1」）必红 —— 单用
 # /api/clip/clear 没用，剪贴板里那段文本还在，几秒内就被轮询重新暂存（实测残留
@@ -2851,7 +2851,7 @@ step "Todos 交互在 Vue 路径上真的生效（勾选 → done 翻转 → 再
 #   2) 点 .cb 真的提交到服务端（done 翻转），再点回来；
 #   3) 搜索态下 Vue 渲染的行数 = 服务端 SR.todoIds 的条数（SR 是模块 var，
 #      computed 没依赖就永远缓存 → 搜索后待办列表不动）。
-# 顺带把 .cb 的几何量出来：plan.md 记的「.cb 被左边缘裁一半」要靠数据判，不靠描述。
+# 顺带把 .cb 的几何量出来：历史上出现过「.cb 被左边缘裁一半」，要靠数据判，不靠描述。
 NIT=$(readtlog | wc -l)
 "$PY" -c 'import json,sys; print(json.dumps({"js": sys.argv[1]}))' '(async function(){
   var L=function(m){console.log("TINT "+m)};

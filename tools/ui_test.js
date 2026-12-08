@@ -49,7 +49,7 @@ function walkJs(d) {
   }
   return out;
 }
-function read(p) { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch (e) { return ''; } }
+function read(p) { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } }
 
 // 剔注释，但要认字符串：handler 就活在字符串字面量里（'<button onclick="foo()">'），
 // 用正则一把抹会连真 handler 一起抹掉。反过来，注释里举的例子也不能当真：
@@ -1104,7 +1104,7 @@ if (SPLIT) {
         const src = fs.readFileSync(f, 'utf8');
         const code = stripComments(src);
         viewCode.set(path.relative(root, f), code);
-        for (const m of code.matchAll(/\blive\s*\(/g))
+        for (const _m of code.matchAll(/\blive\s*\(/g))
           bareComputed.push(path.relative(root, f) + '：还活着一个 live()（17h 已删，用裸 computed）')
         for (const m of code.matchAll(/computed\(\s*(?:\(\)\s*=>|function\s*\(\s*\)\s*\{?)\s*H\.(\w+)\s*\)\s*[,}]/g))
           if (CONTAINER_GETTERS.has(m[1]))
@@ -1157,7 +1157,7 @@ if (SPLIT) {
       // prod 构建不报错，症状是整块 DOM 直接没（步骤 5 的 <note-card> 就是这么静默掉的）。
       const compSrc = fs.existsSync(path.join(uiDir, 'js/components.js'))
         ? fs.readFileSync(path.join(uiDir, 'js/components.js'), 'utf8') : '';
-      const globalComps = new Set([...compSrc.matchAll(/export const (\w+)/g)].map(m => m[1]));
+      void compSrc;
       for (const [f, t] of tpls) {
         const src = fs.readFileSync(path.join(root, f), 'utf8');
         const cm = /components:\s*\{([^}]*)\}/.exec(src);
@@ -2342,7 +2342,7 @@ if (SPLIT) {
       lib/*.sh / .test/*.sh 同一个坑）。
    2) 套件最后一次剪贴板写入必须是空：写夹具的步骤收尾要 clipset ' ' + clip/clear + 断空，
       否则 app 启动扫剪贴板 / 前台轮询 clipAdd 会把残留夹具重新暂存，红的是下一轮开头的
-      硬基线（test.sh:280 clip=1）。见 plan.md §9.20 ⑥ / §9.4。 */
+      硬基线（test.sh:280 clip=1）。 */
 {
   const drift = [];
   // 扫仓库里所有 .sh（同一类坑在 build.sh / install.sh / lib/*.sh / .test/*.sh 一样会炸）。
@@ -2451,8 +2451,8 @@ if (SPLIT) {
   const ih = [];
   for (const [rel, src] of walkJs(uiDir)) {
     const code = stripComments(src);
-    for (const m of code.matchAll(/{\.(innerHTML|outerHTML)\s*=/g)) ih.push(rel);
-    for (const m of code.matchAll(/\.(innerHTML|outerHTML)\s*=[^=]/g)) ih.push(rel);
+    for (const _m of code.matchAll(/{\.(innerHTML|outerHTML)\s*=/g)) ih.push(rel);
+    for (const _m of code.matchAll(/\.(innerHTML|outerHTML)\s*=[^=]/g)) ih.push(rel);
   }
   if (hits.length) bad('闸门㉓ 模板里还有 v-html（字符串 HTML 绕过闸门⑮ 的模板编译与 tick 检查）',
     [...new Set(hits)].join(', '));
