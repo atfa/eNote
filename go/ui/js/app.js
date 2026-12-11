@@ -93,7 +93,7 @@ import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
-import { imeOn, imeSelected, imeSheet, toggleIme, openImePage } from './imesetflow.js'
+import { imeOn, imeSelected, imeSheet, toggleIme, imeSetDefault, openImePage } from './imesetflow.js'
 import { testLocal, importModelFolder } from './localllmflow.js'
 /* 设置页「本地 OCR」卡（ocrflow.js）：引擎开关与模型导入。它们必须同时进
    window.__enoteActions —— 模板里是裸名调用（blocks.js 的 @click="setOcrEngine(…)"），
