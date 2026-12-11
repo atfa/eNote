@@ -110,6 +110,32 @@ Java 侧 `LocalModelImport.missing()` 与 Go 侧 `modelRequired` 是同一张表
 **578 s** 的 prefill —— 同一个提示词、同一份权重，重跑就是 3 s。
 可用内存 < 900 MB 时 `localGenerate` 会提示用户释放内存再试。
 
+## 3b. 换模型的横向评测（同一台机器、同一提示词、`tools/model_matrix.sh`）
+
+「解析不了 JSON」这个症状是在 0.3B 那档上出现的：它话说的像，但 `facts` 会给成字符串数组、
+`todos` 给成字符串数组、还自己补 `timestamp` 键——`parseNoteJSON` 解不出来。所以下面每一行
+都同时量**速度**和**输出能不能 `json.loads`**（三条样例：群消息、发票 OCR、体检语音）。
+
+| 模型（Download 目录名） | 权重 | 加载 | decode | 峰值 RSS | JSON 3 条 | 备注 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `qwen-pocket`（MNN-Pocket 0.3B） | 163 MB | 0.7–1.0 s | 65–69 tok/s | 309 MB | 3/3 但**形状漂** | 最快最省；`q` 写成整句、`todos` 不是 `{text,due,priority}` |
+| `lazytype-polish`（Qwen3.5-0.8B 导出） | 448 MB | 1.8–2.2 s | 36–39 tok/s | 909 MB | **1/3** | 会套 ` ```json ` 围栏 → `Extra data` |
+| `lazytype-polish-2b`（Qwen3.5-2B 旧导出） | 1.01 GB | 2.4–4.0 s | 20–21 tok/s | 1680 MB | 3/3 | 干净，但比官方导出慢 |
+| **`Qwen3.5-2B-MNN`（taobao-mnn 官方导出）** | 1.01 GB | 2.2–3.9 s | **20–25 tok/s** | 1677 MB | **3/3** | 抽取最实：发票那条给出购买方 / 金额 / 税额 |
+| `Qwen3-4B-MNN` | 2.34 GB | 9.1–10.5 s | 8.7–10.4 tok/s | 2.6–3.1 GB | 3/3 | 质量**没有**更好：发票只给「何时 / 何事」，反而比 2B 少；冷启动 10 s |
+
+两点值得记住：
+
+1. **大一号不等于更准**。4B 在结构化抽取上输给 2B（提示词要求「`q` 用两到四字的问法」，
+   2B 照做，4B 偷懒写「何事」），而代价是 2 倍解码时间 + 10 s 冷启动 + 3 GB 常驻。
+2. **围栏是 0.8B 的病**。它把 JSON 包在 ` ```json ` 里，`parseNoteJSON` 前面要剥围栏才不炸。
+
+现在的默认取 `Qwen3.5-2B-MNN`（设置 → AI 模型 → 本机模型 → 选这个目录）：和旧 2B 导出
+同样吃 1.7 GB，但更快且三条样例全部干净。要省内存/要快就换回 `qwen-pocket`。
+
+拉模型用 `tools/hf_pull_model.sh taobao-mnn/Qwen3.5-2B-MNN`（只拉 llm 那几件，
+`visual.mnn` / `audio.mnn` 这些多模态附件 eNote 用不到）。
+
 ## 4. 质量：能解析，但谁都不能当成品
 
 三条输入的结构都合法（`{"title","content","facts","tags","todos"}`，2B 与 qwen-pocket 不加

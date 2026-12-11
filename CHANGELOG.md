@@ -7,6 +7,14 @@
 
 按时间倒序：
 
+* **本机模型选型重做**：症状是「润色很快但整理成 JSON 常解析不了」——那是 0.3B 档的通病
+  （`facts` 给成字符串数组、`todos` 不是对象、自补 `timestamp` 键）。在真机上把 5 个候选
+  各跑 3 条样例（群消息 / 发票 OCR / 体检语音），同时量 decode 速度与 `json.loads` 通过率：
+  `Qwen3.5-2B-MNN`（taobao-mnn 官方导出）20–25 tok/s、峰值 1.68 GB、**3/3 干净**，抽取还比
+  `Qwen3-4B-MNN`（8.7–10.4 tok/s、3.1 GB、冷启动 10 s）更实——**大一号不等于更准**。
+  默认换成它；要快要省内存仍可切回 `qwen-pocket`。新增 `tools/model_matrix.sh`（带 JSON 判定）
+  与 `tools/hf_pull_model.sh`（只拉 llm 那几件，跳过用不到的 visual/audio 附件）。
+
 * **本地 OCR 多了第二个引擎（实验性）**：设置页「本地 OCR」可在 vivo 离线引擎与
   **PaddleOCR**（PP-OCRv6 ONNX，百度 PaddleOCR Android SDK）之间切换；选 PaddleOCR 时
   可从 `Download/` 里导入模型目录（`det/inference.onnx` + `rec/inference.onnx` + `rec/inference.yml`，

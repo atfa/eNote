@@ -22,6 +22,9 @@ MAXTOK=${MAXTOK:-512}
 [ -f "$D/lib/arm64-v8a/libllm.so" ] || python3 mnn-deps.py "$D"
 
 mkdir -p bench
+# -static-libstdc++ 不是可选项：Termux 的 clang 用 Termux 那份 libc++，而 MNN 预编译库
+# 是按 NDK 的 libc++ 编的，两家的 basic_stringstream / basic_ifstream vtable 名字对不上，
+# 动态链接会在 ld 阶段报 undefined symbol（enote_llm.cpp 里同一个坑，见它的 SinkBuf 注释）。
 clang++ -x c++ -std=c++17 -O2 -I "$D/include" -I "$D/include/llm" \
   -o bench/llm-run llm-run.cpp \
   -L "$D/lib/arm64-v8a" -lllm -lMNN -lMNN_Express \

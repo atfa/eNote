@@ -6,8 +6,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <sstream>
+#include <cstring>
+#include <streambuf>
 #include <string>
 #include <chrono>
 #include <memory>
@@ -21,21 +21,46 @@ static long long now_ms() {
             std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+// 不用 ifstream / stringstream：Termux 的 clang 链 Termux 那份 libc++，MNN 预编译库
+// 是按 NDK 的 libc++ 编的，fstream/sstream 的 vtable 符号两家对不上，ld 阶段就报
+// undefined symbol（enote_llm.cpp 里的 SinkBuf 是同一个坑的另一半）。
 static int peak_rss_mb() {
-    std::ifstream status("/proc/self/status");
-    std::string line;
-    while (std::getline(status, line)) {
-        if (line.compare(0, 6, "VmHWM:") == 0) return atoi(line.c_str() + 6) / 1024;
+    FILE* f = fopen("/proc/self/status", "r");
+    if (f == nullptr) return -1;
+    char line[512];
+    int mb = -1;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "VmHWM:", 6)) { mb = atoi(line + 6) / 1024; break; }
     }
-    return -1;
+    fclose(f);
+    return mb;
 }
 
 static std::string read_file(const char* path) {
-    std::ifstream in(path);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
+    FILE* f = fopen(path, "rb");
+    if (f == nullptr) return std::string();
+    std::string out;
+    char buf[1 << 16];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
 }
+
+/** 把 ostream 写进来的内容收进 string，替掉 std::stringstream（理由同上）。 */
+class SinkBuf : public std::streambuf {
+public:
+    std::string text;
+protected:
+    std::streamsize xsputn(const char* s, std::streamsize n) override {
+        text.append(s, (size_t) n);
+        return n;
+    }
+    int_type overflow(int_type c) override {
+        if (c != traits_type::eof()) text.push_back((char) c);
+        return c;
+    }
+};
 
 int main(int argc, char** argv) {
     if (argc < 4) {
@@ -49,11 +74,14 @@ int main(int argc, char** argv) {
     long long t0 = now_ms();
     std::unique_ptr<Llm> llm(Llm::createLLM(dir + "/config.json"));
     if (llm == nullptr) { fprintf(stderr, "createLLM failed\n"); return 1; }
-    std::ostringstream extra;
-    extra << "{\"async\":false,\"thread_num\":" << threads
-          << ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.05"
-          << ",\"jinja\":{\"context\":{\"enable_thinking\":false}}}";
-    llm->set_config(extra.str());
+    char cfg[512];
+    snprintf(cfg, sizeof cfg,
+             "{\"async\":false,\"thread_num\":%d"
+             ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.05"
+             ",\"max_new_tokens\":%d"
+             ",\"jinja\":{\"context\":{\"enable_thinking\":false}}}",
+             threads, maxTokens);
+    llm->set_config(cfg);
     bool loaded = llm->load();
     long long t1 = now_ms();
     if (!loaded) { fprintf(stderr, "load failed\n"); return 1; }
@@ -67,10 +95,11 @@ int main(int argc, char** argv) {
     const auto* context = llm->getContext();
     const_cast<LlmContext*>(context)->status = LlmStatus::RUNNING;
     long long s0 = now_ms();
-    std::stringstream out;
+    SinkBuf sink;
+    std::ostream out(&sink);
     llm->response(messages, &out, "<eop>", maxTokens);
     long long s1 = now_ms();
-    std::string text = out.str();
+    std::string text = sink.text;
     for (size_t at = text.find("<eop>"); at != std::string::npos; at = text.find("<eop>", at)) text.erase(at, 5);
     double decode_s = context->decode_us / 1e6;
     printf("{\"loadMs\":%lld,\"wallMs\":%lld,\"prefillMs\":%.0f,\"decodeMs\":%.0f,\"promptTokens\":%d,"
