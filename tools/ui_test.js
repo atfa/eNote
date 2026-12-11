@@ -158,7 +158,10 @@ function exportTableKeys(src) {
   if (body === null || body === 'UNCLOSED') return body;
   const keys = new Set();
   for (const part of splitTopLevel(body, ',')) {
-    const p = part.trim();
+    /* 块注释要和 key 分开判：注释挂在某个 key 前面时，part 是「注释+名字」，
+       下面的整段匹配认不出名字，那个 key 就从表里静默消失（openAILogin 早就中招，
+       只是它的模板走 H. 前缀没暴露）。先剥注释再匹配。 */
+    const p = part.replace(/\/\*[\s\S]*?\*\//g, '').trim();
     const short = p.match(/^([A-Za-z_$][\w$]*)$/);                 // 简写 { api }
     if (short) { keys.add(short[1]); continue; }
     const kv = p.match(/^['"]?([A-Za-z_$][\w$]*)['"]?\s*:/);        // { api: api }

@@ -52,8 +52,14 @@ function enterCls(id){
 }
 function clearSeen(){ seen = {} }
 async function delTodo(nid,tid){ await api('/api/todo',{action:'delete',noteId:nid,todoId:tid}); refresh(); }
+// busy[id] 是防连点的闩：请求期间再点不重复发。它必须复位——原来只有置 1 没有
+  // 清零，闩once落下就永远开不了：第二次点「重新解析」直接命中 guard 返回，
+  // 用户看到的就是「重试按钮点了一下没反应」。失败路径（api 抛错）也要复位，
+  // 否则一次网络抖动就把这条笔记的按钮永久废掉。finally 两处都管。
 async function reparse(id){ if(busy[id])return; busy[id]=1; toast('AI 重新解析中…');
-  await api('/api/reparse',{id:id}); setTimeout(refresh,600); setTimeout(refresh,4000); }
+  try { await api('/api/reparse',{id:id}) }
+  finally { busy[id]=0 }
+  setTimeout(refresh,600); setTimeout(refresh,4000); }
 function delNote(id){
   askDel('这条笔记？删除后不可恢复。', function(){
     api('/api/delete', {id:id}).then(function(){ toast('已删除'); refresh(); });

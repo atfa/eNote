@@ -94,6 +94,10 @@ import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON,
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
 import { testLocal, importModelFolder } from './localllmflow.js'
+/* 设置页「本地 OCR」卡（ocrflow.js）：引擎开关与模型导入。它们必须同时进
+   window.__enoteActions —— 模板里是裸名调用（blocks.js 的 @click="setOcrEngine(…)"），
+   闸门⑮/① 按导出表解析，不在表里就是「点了没反应」。 */
+import { setOcrEngine, importOcrModel } from './ocrflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -440,7 +444,7 @@ window.__enoteActions = {
      pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
   openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
   workBuddyLogin, workBuddyLogout,
-  testLocal, importModelFolder,
+  testLocal, importModelFolder, setOcrEngine, importOcrModel,
   clearShots,
   setPref, setTheme, shotIgnoreSel, shotOverlay, shotOvlSub, shotPick, shotSelAll, shotSetup,
   shotGo, shotSheet, testLLM, toAlarm, toCalendar,
