@@ -42,10 +42,20 @@ function applyIme(on){
            : '已关闭输入法');
   setTimeout(function(){ settingsRefresh(); if(document.querySelector('#sheet.on')) { /* 二级页开着时重画由 refresh 驱动 */ } }, 500);
 }
-/* 键盘自己的设置页（键位、词典、离线润色都在里面），是独立的 Activity。 */
+/* 只把自家键盘设为默认（二级页「已开启但不是默认」中间态的引导动作）。
+   vivo 上写 secure settings 后当前焦点窗口往往不立刻换键盘，这个按钮就是
+   给用户的那个显式一步；Java 侧写 DEFAULT_INPUT_METHOD，重读后状态行自己变。 */
+function imeSetDefault(){
+  if(!window.Android || !Android.imeSetDefault){ toast('设为默认只在 app 内可用'); return }
+  Android.imeSetDefault();
+  settingsRefresh();
+  toast(imeSelected() ? '已设为默认键盘' : '系统没切过来 · 可点「打开键盘设置」或在输入框里手动选');
+  setTimeout(settingsRefresh, 500);
+}
+/* 键盘自己的设置页（键位、词典、离线润色、无障碍回切都在里面），是独立的 Activity。 */
 function openImePage(){
   if(!window.Android || !Android.openImePage){ toast('键盘设置只在 app 内可用'); return }
   Android.openImePage();
 }
 
-export { imeOn, imeSelected, imeSheet, toggleIme, applyIme, openImePage }
+export { imeOn, imeSelected, imeSheet, toggleIme, applyIme, imeSetDefault, openImePage }

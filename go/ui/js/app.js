@@ -274,6 +274,7 @@ var HOST = setHost({
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
   imeOn: imeOn, imeSelected: imeSelected, imeSheet: imeSheet, toggleIme: toggleIme, openImePage: openImePage,
+  imeSetDefault: imeSetDefault,
   sttDownload: sttDownload,
   sttRedownload: sttRedownload,
   sttCancel: sttCancel,
@@ -344,8 +345,8 @@ var HOST_KEYS = {
   /* sheet:addtodo  组件根 AddTodoSheetView，2 个 key */
   /* sheet:addtodo  组件根 AddTodoSheetView，4 个 key（步骤 21 加 FORMS / formSet） */
   'sheet:addtodo': ['addTodo', 'formSet', 'FORMS', 'sheetArg'],
-  /* sheet:ime      组件根 ImeSettingsSheetView，4 个 key（输入法子模块的总开关与键盘设置页入口） */
-  'sheet:ime': ['imeOn', 'imeSelected', 'toggleIme', 'openImePage'],
+  /* sheet:ime      组件根 ImeSettingsSheetView，5 个 key（输入法子模块的总开关、默认引导与键盘设置页入口） */
+  'sheet:ime': ['imeOn', 'imeSelected', 'toggleIme', 'imeSetDefault', 'openImePage'],
   /* sheet:log      组件根 LogSheetView，1 个 key */
   'sheet:log': ['logData'],
   /* sheet:debug    组件根 DebugSheetView，3 个 key */

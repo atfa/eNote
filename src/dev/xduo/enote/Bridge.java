@@ -823,6 +823,20 @@ public class Bridge {
         } catch (Throwable t) { Log.w(TAG, "openImePage: " + t); }
     }
 
+    /**
+     * window.Android.imeSetDefault(): 只把自家键盘设为默认，不动启用列表。
+     * 给二级页的「已开启但不是默认」中间态用：vivo 上写了 secure settings 之后
+     * 当前焦点窗口往往不立刻换键盘，用户需要这一个显式的「设为默认」动作。
+     */
+    @JavascriptInterface
+    public void imeSetDefault() {
+        Log.i(TAG, "js imeSetDefault");
+        try {
+            android.provider.Settings.Secure.putString(EnoteApp.app.getContentResolver(),
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, imeOwnId());
+        } catch (Throwable t) { Log.w(TAG, "imeSetDefault: " + t); }
+    }
+
     /** window.Android.askBattery(): open the standard battery-optimisation settings. */
     @JavascriptInterface
     public void askBattery() {
