@@ -204,6 +204,9 @@ export const SettingsSheetView = {
   <stats-li icon="calendar" title="扫描最近 7 天" sub="自动跳过已收集的截图" @go="H.rescanShots(7)"/>
   <stats-li icon="trash" title="清空截图暂存" sub="保留系统相册里的原图" danger @go="H.clearShots()"/>
 </div>
+<div class="pgroup">输入法</div><div class="card mine-actions">
+  <stats-li icon="keyboard" title="键盘设置" sub="开启 / 关闭懒得记键盘 · 键位、词典与离线润色在键盘自己的设置页" @go="H.imeSheet()"/>
+</div>
 <div class="pgroup">本地 OCR</div><div class="card"><settings-ocr-card :i="i"/></div>
 <div class="pgroup">离线语音</div><div class="card"><settings-stt-card :i="i"/></div>
 <div class="pgroup">备份与数据</div>

@@ -1,0 +1,12 @@
+# vendored sime（build/deps 下，SHA 固定的第三方引擎）：clangd 在 Termux 上经常
+# 拿不到 compile_commands.json 的条目（或索引过期），这里用 .clangd 兜底把 C++20 与
+# include 路径补上，免得每个文件都喷一串「string_view 不是 std 的成员」的级联误报。
+If:
+  PathMatch: (build/deps/sime|jni)/(src/|include/)?[^/]*\.(h|hpp|cc|cpp|cpp\.in)$
+CompileFlags:
+  Add:
+    - -std=c++20
+    - -Ibuild/deps/sime/include
+    - -Ibuild/deps/sime/src
+    - -Ilocalllm/deps/include
+    - -Ilocalllm/deps/include/llm

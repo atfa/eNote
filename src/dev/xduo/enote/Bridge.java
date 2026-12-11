@@ -755,6 +755,74 @@ public class Bridge {
         return KeepAlive.ignoringBattery(EnoteApp.app);
     }
 
+    // ------------------------------------------------------- ime (输入法子模块，原 lazytype)
+
+    /** 自家键盘的系统 ID：dev.xduo.enote/io.github.atfa.lazytype.LazyIme。 */
+    private static String imeOwnId() {
+        return new android.content.ComponentName(EnoteApp.app, io.github.atfa.lazytype.LazyIme.class)
+            .flattenToShortString();
+    }
+
+    /** window.Android.imeOn(): 系统已启用自家键盘？（开关的读端） */
+    @JavascriptInterface
+    public boolean imeOn() {
+        try {
+            String own = imeOwnId();
+            android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager)
+                    EnoteApp.app.getSystemService(Context.INPUT_METHOD_SERVICE);
+            for (android.view.inputmethod.InputMethodInfo ime : imm.getEnabledInputMethodList()) {
+                if (own.equals(ime.getId())) return true;
+            }
+        } catch (Throwable t) { Log.w(TAG, "imeOn: " + t); }
+        return false;
+    }
+
+    /** window.Android.imeSelected(): 当前默认键盘是不是自家（二级页的状态行）。 */
+    @JavascriptInterface
+    public boolean imeSelected() {
+        try {
+            String cur = android.provider.Settings.Secure.getString(
+                EnoteApp.app.getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            return imeOwnId().equals(cur);
+        } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * window.Android.setIme(on): 开 / 关自家键盘。写的是系统的两个 secure setting：
+     * enabled_input_methods（列表里有没有它）与 default_input_method（开启时顺手设为默认）。
+     * 需要 WRITE_SECURE_SETTINGS——本包是 debuggable（manifest），development 级权限装机即授；
+     * 万一没授（SecurityException）日志会记下，UI 重读后开关会停在原状。
+     */
+    @JavascriptInterface
+    public void setIme(final boolean on) {
+        Log.i(TAG, "js setIme " + on);
+        try {
+            android.content.ContentResolver cr = EnoteApp.app.getContentResolver();
+            String key = android.provider.Settings.Secure.ENABLED_INPUT_METHODS;
+            String cur = android.provider.Settings.Secure.getString(cr, key);
+            java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+            if (cur != null) for (String s : cur.split(",")) if (!s.isEmpty()) ids.add(s.trim());
+            String own = imeOwnId();
+            if (on) ids.add(own); else ids.remove(own);
+            StringBuilder joined = new StringBuilder();
+            for (String id : ids) { if (joined.length() > 0) joined.append(','); joined.append(id); }
+            android.provider.Settings.Secure.putString(cr, key, joined.toString());
+            if (on) android.provider.Settings.Secure.putString(cr,
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, own);
+        } catch (Throwable t) { Log.w(TAG, "setIme: " + t); }
+    }
+
+    /** window.Android.openImePage(): 打开键盘自己的设置页（原 lazytype SettingsActivity）。 */
+    @JavascriptInterface
+    public void openImePage() {
+        Log.i(TAG, "js openImePage");
+        try {
+            EnoteApp.app.startActivity(new Intent(EnoteApp.app, io.github.atfa.lazytype.SettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable t) { Log.w(TAG, "openImePage: " + t); }
+    }
+
     /** window.Android.askBattery(): open the standard battery-optimisation settings. */
     @JavascriptInterface
     public void askBattery() {

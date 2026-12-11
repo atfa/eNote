@@ -1,77 +1,77 @@
 [
   {
     "directory": "/data/data/com.termux/files/home/eNote",
-    "file": "jni/polish/polish_jni.cpp.in",
+    "file": "/jni/polish/polish_jni.cpp.in",
     "command": "clang++ -std=c++17 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I localllm/deps/include -I localllm/deps/include/llm -x c++ -c jni/polish/polish_jni.cpp.in"
   },
   {
     "directory": "/data/data/com.termux/files/home/eNote",
-    "file": "jni/sime_jni.cc",
+    "file": "/jni/sime_jni.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c jni/sime_jni.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/compact.cc",
+    "file": "/build/deps/sime/src/compact.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/compact.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/construct.cc",
+    "file": "/build/deps/sime/src/construct.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/construct.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/convert.cc",
+    "file": "/build/deps/sime/src/convert.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/convert.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/count.cc",
+    "file": "/build/deps/sime/src/count.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/count.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/cut.cc",
+    "file": "/build/deps/sime/src/cut.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/cut.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/dict.cc",
+    "file": "/build/deps/sime/src/dict.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/dict.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/gru_reranker.cc",
+    "file": "/build/deps/sime/src/gru_reranker.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/gru_reranker.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/score.cc",
+    "file": "/build/deps/sime/src/score.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/score.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/sime.cc",
+    "file": "/build/deps/sime/src/sime.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/sime.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/state.cc",
+    "file": "/build/deps/sime/src/state.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/state.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/trie.cc",
+    "file": "/build/deps/sime/src/trie.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/trie.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/user.cc",
+    "file": "/build/deps/sime/src/user.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/user.cc"
   },
   {
     "directory": ".",
-    "file": "build/deps/sime/src/ustr.cc",
+    "file": "/build/deps/sime/src/ustr.cc",
     "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c build/deps/sime/src/ustr.cc"
   }
 ]

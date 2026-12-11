@@ -4,5 +4,31 @@
     "out/**",
     "jniLibs/**",
     "assets/**"
-  ]
+  ],
+  "dispatch": {
+    "disabledRunners": ["cpp-check"]
+  },
+  "rules": {
+    "no-bit-fields": {
+      "ignorePaths": ["build/**"]
+    },
+    "clang:pp_file_not_found": {
+      "ignorePaths": ["build/**"]
+    },
+    "clang:typename_nested_not_found": {
+      "ignorePaths": ["build/**"]
+    },
+    "clang:undeclared_var_use": {
+      "ignorePaths": ["build/**"]
+    },
+    "clang:no_member": {
+      "ignorePaths": ["build/**"]
+    },
+    "clang:unknown_typename": {
+      "ignorePaths": ["build/**"]
+    },
+    "clang:fatal_too_many_errors": {
+      "ignorePaths": ["build/**"]
+    }
+  }
 }

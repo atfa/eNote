@@ -93,6 +93,7 @@ import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
+import { imeOn, imeSelected, imeSheet, toggleIme, openImePage } from './imesetflow.js'
 import { testLocal, importModelFolder } from './localllmflow.js'
 /* 设置页「本地 OCR」卡（ocrflow.js）：引擎开关与模型导入。它们必须同时进
    window.__enoteActions —— 模板里是裸名调用（blocks.js 的 @click="setOcrEngine(…)"），
@@ -272,6 +273,7 @@ var HOST = setHost({
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
+  imeOn: imeOn, imeSelected: imeSelected, imeSheet: imeSheet, toggleIme: toggleIme, openImePage: openImePage,
   sttDownload: sttDownload,
   sttRedownload: sttRedownload,
   sttCancel: sttCancel,
@@ -314,7 +316,7 @@ var HOST_KEYS = {
      运行与诊断三组，入口是我的页右上角的齿轮） */
   'sheet:settings': ['S', 'SHOTFLAGS', 'SFORM', 'aboutSheet', 'askBattery', 'askExact', 'askNotify',
     'batteryIgnoring', 'clearAllNotes', 'clearShots', 'exactGranted', 'exportJSON', 'folderSheet',
-    'formInput', 'importJSON', 'keepAliveOn', 'llmTest', 'notifyGranted', 'openNotifySettings',
+    'formInput', 'importJSON', 'imeSheet', 'keepAliveOn', 'llmTest', 'notifyGranted', 'openNotifySettings',
     'remindPending', 'rescanShots', 'saveSettings', 'scanShotsNow', 'setTheme', 'shotSheet',
     'showDebug', 'showLog', 'sttDownload', 'sttRedownload', 'sttCancel', 'testLLM', 'testNotify', 'testNotifyDelayed', 'toggleAI',
     'toggleKeepAlive'],
@@ -342,6 +344,8 @@ var HOST_KEYS = {
   /* sheet:addtodo  组件根 AddTodoSheetView，2 个 key */
   /* sheet:addtodo  组件根 AddTodoSheetView，4 个 key（步骤 21 加 FORMS / formSet） */
   'sheet:addtodo': ['addTodo', 'formSet', 'FORMS', 'sheetArg'],
+  /* sheet:ime      组件根 ImeSettingsSheetView，4 个 key（输入法子模块的总开关与键盘设置页入口） */
+  'sheet:ime': ['imeOn', 'imeSelected', 'toggleIme', 'openImePage'],
   /* sheet:log      组件根 LogSheetView，1 个 key */
   'sheet:log': ['logData'],
   /* sheet:debug    组件根 DebugSheetView，3 个 key */
