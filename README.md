@@ -11,7 +11,8 @@
 **输入法子模块**：原独立 app「懒得敲」（`io.github.atfa.lazytype`）整块并入为本 app 的子模块，
 包名原样保留。同一个 APK 里：拼音键盘（`LazyIme`，设置里选为默认输入法即可用）、内嵌的离线
 语音面板、键盘收起回切的无障碍服务、保活服务。语音引擎 / MNN 润色与笔记侧共用同一份原生库，
-APK 里只存一份。
+APK 里只存一份。笔记设置里「输入法」分组进二级页，三态引导：未开启→一键开启（自动设为
+默认）；已开启·非默认→「设为默认键盘」显式一步；默认态→打开键盘自己的设置页。
 
 ---
 
@@ -100,7 +101,8 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
 * 设置（齿轮打开）：AI 模型、主题（亮 / 暗 / 跟随系统）、剪贴板采集开关、常驻后台开关与
   电池优化引导、本机 OCR 引擎切换（vivo / PaddleOCR + 从 Download 导入模型目录）/
   语音引擎状态、截图捕获、备份 / 恢复 / 清空数据、
-  运行详情 / 日志 / AI 调用记录。
+  **输入法**（开关 / 设默认 / 键盘设置页三态引导，状态全现读系统 secure settings，
+  不另存）、运行详情 / 日志 / AI 调用记录。
   API Key 明文存在 `files/enote/settings.json`，接口返回时打码成「前 4 + … + 后 4」，
   回传打码值不会覆盖真 Key。
 
@@ -229,6 +231,7 @@ provider 为登录制（chatgpt / workbuddy）时要求请求来自 app 内的�
 GO_TEST=1 ./build.sh      # ① go test（go/ 目录）+ 整包构建
 ./test.sh --vd            # ② 端到端：分享文本/图片/语音 → 待办 → 解析 → 设置回环 …
 node tools/ui_test.js     # ③ UI 静态闸门：导出表契约 + 结构签名（无浏览器，纯静态断言）
+./tools/ime_test.sh       # ④ 输入法子模块的 27 个桌面 JVM 测试（跑在整包 out/classes 上）
 ```
 
 WebView 里的断言用 `jseval` hook（私有目录里要有 `.devmode` 才启用，防止任意 app 借它读笔记）：
@@ -313,3 +316,10 @@ docs/shots/             README 截图
   否则 Go 侧 `dlsym` 全 NULL。
 * 图标几何只写一份：`gen_icon.py` 里一组 Python 常量同时生成矢量 XML 和 `go/icon.png`，
   启动器图标和 app 内 logo 永远一致。
+* IME 窗口在 targetSdk < 35 上不会自动 edge-to-edge：窗口框架垫 58px 导航条 padding，
+  键盘自己又内衬 26dp，折叠态底部就多出一条死白带；vivo 还会在 IME 窗口下给导航条画
+  白底。`LazyIme.allowDisplayCutout()` 里 `setDecorFitsSystemWindows(false)` +
+  `setNavigationBarColor(0)` 一并解决（见 27f1aaf）。
+* app.js 宿主对象里用了 `imesetflow.js` 的函数却没 import：模块解析期 ReferenceError，
+  静态闸门全绿而真机整页白屏（f4d070e 教训）——闸门③查「导入的是否真被导出」，
+  查不了「用了的是否真被导入」。
