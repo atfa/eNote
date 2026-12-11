@@ -17,6 +17,9 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/apk"
 
 need aapt2 aapt2
 [ -f "$ANDROID_JAR" ] || die "missing $ANDROID_JAR - run scripts/setup-toolchain.sh"
+# 编译符号表可与 targetSdk 不同（见 app.env 注释）：manifest 属性/常量要新，运行时行为要旧。
+: "${COMPILE_JAR:=${ANDROID_HOME:-$HOME/android-sdk}/platforms/android-${COMPILE_API:-$PLATFORM_API}/android.jar}"
+[ -f "$COMPILE_JAR" ] || die "missing compile jar $COMPILE_JAR (COMPILE_API=${COMPILE_API:-$PLATFORM_API})"
 
 echo "==> aapt2 compile (resources)"
 LINK_RES=
@@ -28,14 +31,15 @@ fi
 echo "==> aapt2 link (binary manifest + R.java, API $PLATFORM_API, min $MIN_API)"
 # The manifest carries no <uses-sdk>: the api levels are passed here, so app.env is the
 # single source of truth and the two cannot drift apart.
-aapt2 link -o "$OUT/apk/base.apk" -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
+aapt2 link -o "$OUT/apk/base.apk" -I "$COMPILE_JAR" --manifest AndroidManifest.xml \
   --min-sdk-version "$MIN_API" --target-sdk-version "$PLATFORM_API" \
+  --extra-packages io.github.atfa.lazytype \
   --auto-add-overlay --java "$OUT/gen" $LINK_RES
 
 # libs/*.jar are vendored Java/Kotlin libraries compiled into the app (e.g. sherpa-onnx's
 # STT API + kotlin-stdlib). They go on javac's classpath AND straight into d8, because the
 # project has no Gradle to merge them.
-CP="$ANDROID_JAR"
+CP="$COMPILE_JAR"
 LIB_JARS=
 if [ -d libs ]; then
   for j in libs/*.jar; do
@@ -48,8 +52,10 @@ fi
 echo "==> javac"
 find src "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 [ -s "$OUT/sources.txt" ] || die "no .java files under src/"
-javac -nowarn -Xlint:-options -source 8 -target 8 \
-  -bootclasspath "$ANDROID_JAR" -classpath "$CP" \
+# --release 8 + 平台 jar 在 classpath（而非 bootclasspath）：android.jar 里没有
+# java.lang.invoke.LambdaMetafactory，当 bootclasspath 用时 lambda 编不过（lazytype 同此）。
+javac -nowarn -Xlint:-options --release 8 \
+  -classpath "$CP" \
   -d "$OUT/classes" "@$OUT/sources.txt"
 find "$OUT/classes" -name '*.class' -print -quit | grep -q . || die "javac produced no classes"
 
@@ -62,7 +68,7 @@ elif command -v d8 >/dev/null 2>&1; then
 else
   die "no dexer: $R8_JAR missing and d8 not installed"
 fi
-"${DEXER[@]}" --release --lib "$ANDROID_JAR" --min-api "$MIN_API" --output "$OUT/dex" \
+"${DEXER[@]}" --release --lib "$COMPILE_JAR" --min-api "$MIN_API" --output "$OUT/dex" \
   $(find "$OUT/classes" -name '*.class') $LIB_JARS
 
 # --- Go native layer (optional) -----------------------------------------------------

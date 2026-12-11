@@ -1,0 +1,17 @@
+<resources>
+    <string name="ime_app_name">懒得敲</string>
+    <string name="return_service">懒得敲 · 键盘收起后回切</string>
+    <string name="return_description">仅在从懒得敲横滑借用文字键盘后，通过窗口类型和状态判断键盘是否收起。不会读取输入框或窗口文字，不模拟点击，不联网。不开启也可手动切换。</string>
+    <string name="hold">按住说话</string>
+    <string name="release">松手写入测试文字</string>
+    <string name="borrow">松手切换文字键盘</string>
+    <string name="gesture_help">按住松手写测试文字，横滑借用文字键盘，轻点打开系统切换器</string>
+    <string name="picker_label">打开系统输入法切换器</string>
+    <string name="sample">【懒得敲测试】</string>
+    <string name="no_target">请在懒得敲设置里选择一个已启用的文字键盘。</string>
+    <string name="manual_return">本次请用系统输入法切换器手动切回。</string>
+    <string name="switch_failed">未能切换到所选键盘，可用系统切换器。</string>
+    <string name="floating_own_keyboard">当前输入法：懒得敲。点按打开系统输入法选择器。</string>
+    <string name="floating_other_keyboard">当前使用其他输入法。点按切回懒得敲。</string>
+    <string name="floating_switched">已切换到 LazyType</string>
+</resources>

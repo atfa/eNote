@@ -1,0 +1,23 @@
+Sime input-method engine
+=========================
+
+Upstream: https://github.com/Ismantic/Sime
+Pinned commit: 57aefac2636a25511ade9c5b18b2a01eb48637da
+License: Apache-2.0 (full text in LICENSE-Sime.txt)
+
+Third-party sources are not stored in this repository. tools/sime-deps.py downloads the
+archive for the pinned commit, verifies its SHA-256
+(f6079e834d3d7bc3eb2baf6fda2130ababac91de3ccb1520f5c4aeb169551a6e), and unpacks only
+include/, src/, LICENSE and the runtime data (save/sime.dict, save/sime.cnt) into
+build/deps/sime. build.sh compiles that engine into lib/arm64-v8a/liblazytype_sime.so and
+packs the two data files under assets/sime/.
+
+Modifications made by LazyType:
+
+  - app/src/main/jni/sime_jni.cc is our own JNI bridge, adapted from SimeApp's Android
+    bridge (also Apache-2.0). The T9 syllable helper and the next-word prediction call
+    are removed; the remaining entry points use the io.github.atfa.lazytype package.
+  - The engine is compiled with SIME_ENABLE_NCNN undefined, so the optional GRU reranker
+    is inert and the ncnn dependency is not shipped.
+  - No upstream source changes: the decoding algorithm and language model are used as
+    published.

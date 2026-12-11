@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Brand: ink jade. One accent (jade), one deep surface (ink), semantic hues for state.
+      Every screen — settings, floating panel, preview, dialogs — resolves its colour here.
+    -->
+    <color name="jade">#FF0F7A63</color>
+    <color name="jade_deep">#FF0A5C4B</color>
+    <color name="jade_bright">#FF1AA184</color>
+    <color name="jade_soft">#FFE6F4EF</color>
+    <color name="mint">#FF8FF0D0</color>
+    <color name="mint_bright">#FFC6FBE8</color>
+
+    <!-- Neutrals -->
+    <color name="ink">#FF0C1917</color>
+    <color name="muted">#FF5E6E69</color>
+    <color name="bg">#FFF2F6F3</color>
+    <color name="bg_top">#FFFAFCFB</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="surface_alt">#FFF4F8F6</color>
+    <color name="surface_sunken">#FFEAF1ED</color>
+    <color name="hairline">#1A0C1917</color>
+    <color name="hairline_soft">#0D0C1917</color>
+    <color name="stroke">#1A0C1917</color>
+    <color name="field">#FFF4F8F6</color>
+
+    <!-- Deep glass (floating panel, hero) -->
+    <color name="panel">#FF0A1517</color>
+    <color name="panel_2">#FF123029</color>
+    <color name="panel_stroke">#1FFFFFFF</color>
+
+    <!-- Semantic state -->
+    <color name="ok">#FF0B6B55</color>
+    <color name="ok_soft">#FFE4F4EE</color>
+    <color name="info">#FF2A5590</color>
+    <color name="info_soft">#FFEAF1FB</color>
+    <color name="warn">#FF8A5A0A</color>
+    <color name="warn_soft">#FFFBF1E0</color>
+    <color name="danger">#FFA63029</color>
+    <color name="danger_soft">#FFFBEDEA</color>
+
+    <!-- Accent aliases kept for older references -->
+    <color name="accent">#FF0F7A63</color>
+    <color name="accent_soft">#FFE6F4EF</color>
+</resources>

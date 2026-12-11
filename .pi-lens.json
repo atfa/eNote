@@ -1,0 +1,8 @@
+{
+  "ignore": [
+    "build/**",
+    "out/**",
+    "jniLibs/**",
+    "assets/**"
+  ]
+}

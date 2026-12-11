@@ -46,3 +46,4 @@ localllm/bench/libenote_llm.so
 localllm/bench/llm-run
 localllm/bench/polish-bench
 localllm/bench/shim-smoke
+build/

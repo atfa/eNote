@@ -1,0 +1,12 @@
+[
+  {
+    "directory": "/data/data/com.termux/files/home/eNote",
+    "file": "jni/polish/polish_jni.cpp.in",
+    "command": "clang++ -std=c++17 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I localllm/deps/include -I localllm/deps/include/llm -x c++ -c jni/polish/polish_jni.cpp.in"
+  },
+  {
+    "directory": "/data/data/com.termux/files/home/eNote",
+    "file": "jni/sime_jni.cc",
+    "command": "clang++ -std=c++20 -fPIC --target=aarch64-linux-android28 --sysroot=/data/data/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot -I build/deps/sime/include -I build/deps/sime/src -c jni/sime_jni.cc"
+  }
+]

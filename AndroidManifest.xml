@@ -8,8 +8,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.xduo.enote"
-    android:versionCode="9"
-    android:versionName="0.1">
+    android:versionCode="10"
+    android:versionName="0.2">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -39,19 +39,26 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- P16 语音：离线语音识别（本地引擎，不联网）。录音是运行时权限，首次点录音时请求。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 输入法子模块（原 lazytype）：震动反馈、specialUse 前台保活、Shizuku 代授 WRITE_SECURE_SETTINGS -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="*/*" />
         </intent>
+        <!-- 输入法子模块：找 Shizuku 授权进程 + 系统输入法切换器 -->
+        <package android:name="moe.shizuku.manager.permission" />
+        <intent><action android:name="android.view.InputMethod" /></intent>
     </queries>
 
     <application
         android:name=".EnoteApp"
         android:label="懒得记"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="true"
@@ -171,6 +178,50 @@
             android:stopWithTask="false" />
 
         <service android:name=".OpenAILoginService" android:exported="false" android:stopWithTask="true" />
+
+        <!-- ================= 输入法子模块（原 io.github.atfa.lazytype 独立 app，类包名原样保留） ================= -->
+
+        <!-- Shizuku：无 root 时代表用户授 WRITE_SECURE_SETTINGS（切默认键盘、切输入法） -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="dev.xduo.enote.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- 输入法设置页：不再是 LAUNCHER（入口让给 MainActivity），系统输入法设置里也能打开 -->
+        <activity
+            android:name="io.github.atfa.lazytype.SettingsActivity"
+            android:exported="true"
+            android:theme="@style/ImeTheme"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+
+        <!-- 拼音键盘本体：半格错位 QWERTY + 内嵌语音面板 -->
+        <service android:name="io.github.atfa.lazytype.LazyIme"
+            android:label="@string/ime_app_name"
+            android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD"
+            android:theme="@style/ImeTheme">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/input_method" />
+        </service>
+
+        <!-- 无障碍回召：从懒得敲横滑借走文字键盘后，判断键盘收起并切回 -->
+        <service android:name="io.github.atfa.lazytype.KeyboardReturnService"
+            android:label="@string/return_service"
+            android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/keyboard_return" />
+        </service>
+
+        <!-- 保活：用户开启后持续盯守键盘无障碍服务，被系统收回就按退避策略唤回 -->
+        <service android:name="io.github.atfa.lazytype.StrongKeeperService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled continuous monitoring and authorized recovery of the keyboard return accessibility service" />
+        </service>
+        <receiver android:name="io.github.atfa.lazytype.StrongKeeperService$BootReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
 
     </application>
 </manifest>

@@ -1,0 +1,229 @@
+// Thin JNI surface over the prebuilt MNN LLM engine (libllm.so from the official 3.6.2 Android release).
+// One Llm instance per process; the Java worker thread owns every call, so only cancel crosses threads.
+#include <jni.h>
+#include <android/log.h>
+
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <ostream>
+#include <streambuf>
+#include <string>
+
+#include <llm.hpp>
+
+#define LOG_TAG "LazytypePolish"
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
+
+namespace {
+
+using MNN::Transformer::ChatMessage;
+using MNN::Transformer::ChatMessages;
+using MNN::Transformer::Llm;
+using MNN::Transformer::LlmContext;
+using MNN::Transformer::LlmStatus;
+
+constexpr const char* EOP = "<eop>";
+
+/** Drops the end-of-prompt marker MNN appends to the stream. */
+void strip_eop(std::string& text) {
+    for (size_t at = text.find(EOP); at != std::string::npos; at = text.find(EOP, at)) text.erase(at, 5);
+}
+
+/** Index just past the last complete UTF-8 sequence, so a callback never receives half a character. */
+size_t complete_utf8(const std::string& text, size_t from) {
+    size_t at = from, end = from;
+    while (at < text.size()) {
+        unsigned char lead = (unsigned char) text[at];
+        size_t width = lead < 0x80 ? 1
+                : (lead >> 5) == 0x6 ? 2
+                : (lead >> 4) == 0xE ? 3
+                : (lead >> 3) == 0x1E ? 4 : 0;
+        if (width == 0) { end = at + 1; at += 1; continue; }
+        if (at + width > text.size()) break;
+        end = at + width; at += width;
+    }
+    return end;
+}
+
+/** MNN writes each generated piece here instead of stdout; the pieces go to the Java sink when present. */
+class TokenStream : public std::streambuf {
+public:
+    TokenStream(JNIEnv* env, jobject sink) : env(env), sink(sink) {
+        if (sink == nullptr) return;
+        jclass type = env->GetObjectClass(sink);
+        if (type == nullptr) return;
+        method = env->GetMethodID(type, "onToken", "(Ljava/lang/String;)V");
+        env->DeleteLocalRef(type);
+        if (method == nullptr) env->ExceptionClear();
+    }
+    const std::string& text() const { return buffer; }
+
+protected:
+    std::streamsize xsputn(const char* source, std::streamsize count) override {
+        append(source, (size_t) count);
+        return count;
+    }
+    int_type overflow(int_type value) override {
+        if (value != traits_type::eof()) { char one = (char) value; append(&one, 1); }
+        return value;
+    }
+
+private:
+    void append(const char* source, size_t count) {
+        buffer.append(source, count);
+        if (method == nullptr || sink == nullptr) return;
+        size_t end = complete_utf8(buffer, emitted);
+        if (end <= emitted) return;
+        std::string piece = buffer.substr(emitted, end - emitted);
+        emitted = end;
+        strip_eop(piece);
+        if (piece.empty()) return;
+        jstring text = env->NewStringUTF(piece.c_str());
+        if (text == nullptr) { env->ExceptionClear(); return; }
+        env->CallVoidMethod(sink, method, text);
+        env->DeleteLocalRef(text);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+
+    JNIEnv* env;
+    jobject sink;
+    jmethodID method = nullptr;
+    std::string buffer;
+    size_t emitted = 0;
+};
+
+struct Polish {
+    std::mutex mutex;
+    std::unique_ptr<Llm> llm;
+    std::atomic<bool> cancel{false};
+    std::string stats = "{}";
+};
+
+Polish* from(jlong handle) { return reinterpret_cast<Polish*>(handle); }
+
+std::string to_string(JNIEnv* env, jstring value) {
+    if (value == nullptr) return std::string();
+    const char* bytes = env->GetStringUTFChars(value, nullptr);
+    if (bytes == nullptr) return std::string();
+    std::string text(bytes);
+    env->ReleaseStringUTFChars(value, bytes);
+    return text;
+}
+
+jstring to_java(JNIEnv* env, const std::string& text) { return env->NewStringUTF(text.c_str()); }
+
+/** Perf numbers of the last call, read straight from the engine's own counters. */
+std::string snapshot(Polish* polish) {
+    const LlmContext* context = polish->llm == nullptr ? nullptr : polish->llm->getContext();
+    if (context == nullptr) return "{}";
+    char out[512];
+    snprintf(out, sizeof(out),
+             "{\"load_ms\":%.0f,\"prompt_tokens\":%d,\"gen_tokens\":%d,\"prefill_ms\":%.1f,\"decode_ms\":%.1f,"
+             "\"sample_ms\":%.1f,\"ttfa_ms\":%.1f,\"status\":%d}",
+             context->load_us / 1000.0, context->prompt_len, context->gen_seq_len, context->prefill_us / 1000.0,
+             context->decode_us / 1000.0, context->sample_us / 1000.0, context->ttfa_us / 1000.0,
+             (int) context->status);
+    return std::string(out);
+}
+
+void set_status(Polish* polish, LlmStatus status) {
+    LlmContext* context = const_cast<LlmContext*>(polish->llm->getContext());
+    if (context != nullptr) context->status = status;
+}
+
+} // namespace
+
+extern "C" {
+
+/** createLLM reads the model directory's config.json; loading weights stays a separate step. */
+JNIEXPORT jlong JNICALL Java_io_github_atfa_lazytype_PolishNative_nativeCreate(JNIEnv* env, jclass, jstring configPath) {
+    auto polish = std::make_unique<Polish>();
+    std::string path = to_string(env, configPath);
+    polish->llm.reset(Llm::createLLM(path));
+    if (polish->llm == nullptr) {
+        LOGW("createLLM failed for %s", path.c_str());
+        return 0;
+    }
+    return reinterpret_cast<jlong>(polish.release());
+}
+
+JNIEXPORT jboolean JNICALL Java_io_github_atfa_lazytype_PolishNative_nativeLoad(
+        JNIEnv* env, jclass, jlong handle, jstring extraConfig) {
+    Polish* polish = from(handle);
+    if (polish == nullptr) return JNI_FALSE;
+    std::lock_guard<std::mutex> guard(polish->mutex);
+    std::string extra = to_string(env, extraConfig);
+    if (!extra.empty() && !polish->llm->set_config(extra)) LOGW("set_config rejected: %s", extra.c_str());
+    if (!polish->llm->load()) return JNI_FALSE;
+    polish->stats = snapshot(polish);
+    return JNI_TRUE;
+}
+
+/** A one-token response builds the decode pipeline up front, so the first real segment is not the slowest. */
+JNIEXPORT jboolean JNICALL Java_io_github_atfa_lazytype_PolishNative_nativeWarmup(JNIEnv* env, jclass, jlong handle) {
+    Polish* polish = from(handle);
+    if (polish == nullptr) return JNI_FALSE;
+    std::lock_guard<std::mutex> guard(polish->mutex);
+    TokenStream stream(env, nullptr);
+    std::ostream out(&stream);
+    ChatMessages messages{{"user", "你好"}};
+    polish->llm->reset();
+    set_status(polish, LlmStatus::RUNNING);
+    polish->llm->response(messages, &out, EOP, 1);
+    polish->stats = snapshot(polish);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_atfa_lazytype_PolishNative_nativePolish(
+        JNIEnv* env, jclass, jlong handle, jstring systemPrompt, jstring previousSource,
+        jstring previousPolished, jstring input, jint maxTokens, jobject sink) {
+    Polish* polish = from(handle);
+    if (polish == nullptr) return nullptr;
+    std::lock_guard<std::mutex> guard(polish->mutex);
+    polish->cancel = false;
+    set_status(polish, LlmStatus::RUNNING);
+    TokenStream stream(env, sink);
+    std::ostream out(&stream);
+    ChatMessages messages;
+    std::string system = to_string(env, systemPrompt);
+    if (!system.empty()) messages.emplace_back("system", system);
+    // One previous pair gives the rewrite the sentence it follows; without it a fragment reads alone.
+    std::string before = to_string(env, previousSource), after = to_string(env, previousPolished);
+    if (!before.empty() && !after.empty()) {
+        messages.emplace_back("user", before);
+        messages.emplace_back("assistant", after);
+    }
+    messages.emplace_back("user", to_string(env, input));
+    long started = (long) (clock() / (CLOCKS_PER_SEC / 1000));
+    polish->llm->reset();
+    // After reset the prebuilt runtime can still report a finished round; without this the next prefill
+    // replays the whole history (measured 68 s instead of 0.5 s on the same input).
+    set_status(polish, LlmStatus::RUNNING);
+    polish->llm->response(messages, &out, EOP, (int) maxTokens);
+    std::string text = stream.text();
+    strip_eop(text);
+    polish->stats = snapshot(polish);
+    polish->stats.insert(1, "\"wall_ms\":" + std::to_string((int) ((long) (clock() / (CLOCKS_PER_SEC / 1000)) - started)) + ",");
+    return to_java(env, text);
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_atfa_lazytype_PolishNative_nativeStats(JNIEnv* env, jclass, jlong handle) {
+    Polish* polish = from(handle);
+    if (polish == nullptr) return to_java(env, "{}");
+    std::lock_guard<std::mutex> guard(polish->mutex);
+    return to_java(env, polish->stats);
+}
+
+JNIEXPORT void JNICALL Java_io_github_atfa_lazytype_PolishNative_nativeCancel(JNIEnv*, jclass, jlong handle) {
+    Polish* polish = from(handle);
+    if (polish == nullptr) return;
+    polish->cancel = true;
+    set_status(polish, LlmStatus::USER_CANCEL);
+}
+
+JNIEXPORT void JNICALL Java_io_github_atfa_lazytype_PolishNative_nativeDestroy(JNIEnv*, jclass, jlong handle) {
+    delete from(handle);
+}
+
+} // extern "C"
