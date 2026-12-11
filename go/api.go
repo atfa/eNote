@@ -259,6 +259,9 @@ type settingsPatch struct {
 	UseAI        *bool                `json:"useAI"`
 	Theme        *string              `json:"theme"`
 	UI           map[string]ViewPrefs `json:"ui"`
+	// OCR 引擎开关与导入的模型目录（设置页「本地 OCR」卡）。
+	OcrEngine   *string `json:"ocrEngine"`
+	OcrModelDir *string `json:"ocrModelDir"`
 }
 
 /* 步骤 60：handleSettings 原来 52 行，九行「patch 里有这项就盖上去」加四行「空值退回旧配置」
@@ -292,6 +295,12 @@ func handleSettings(w http.ResponseWriter, r *http.Request) {
 // applyTo 把 patch 里出现过的字段盖到 s 上（指针非空 = 界面这一项提交了）。
 // 没提交的字段保持 s 里的原值。
 func (p settingsPatch) applyTo(s *Settings) {
+	if p.OcrEngine != nil {
+		s.OcrEngine = *p.OcrEngine
+	}
+	if p.OcrModelDir != nil {
+		s.OcrModelDir = *p.OcrModelDir
+	}
 	if p.Provider != nil {
 		s.Provider = *p.Provider
 	}
@@ -414,14 +423,29 @@ func contentTypeOf(p string) string {
 	}
 }
 
+// importedModelDir 选定目录：Java 侧能直读用户选的那个目录时就用它（模型已经在
+// Download 里，再复制一份 167 MB 没意义）；拿不到路径就退回复制出来的 saf-import。
+// 只信绝对路径：设置里存过一个临时服务地址，那不是文件夹。
+func importedModelDir(published string) string {
+	fallback := filepath.Join(appDir, "enote", "llm", "saf-import")
+	if published == "" || !filepath.IsAbs(published) {
+		return fallback
+	}
+	return published
+}
+
 // handleLLMLocal is the 本机模型 card's API (localllm.go).
 //
 //	GET                     返回模型状态
-//	POST {action:"import"} 准备刚通过系统选择器导入的模型
+//	POST {action:"import"[,dir]} 准备刚通过系统选择器选中的模型目录
 //	POST {action:"test"}   运行一次离线问答
+//
+// dir 是 Java 侧公布的路径：用户已经下载好的目录（在 Download 里）直接用，
+// 否则是复制进私有目录的 saf-import。缺dir 退回 saf-import（旧客户端 / 恢复现场）。
 func handleLLMLocal(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Action string `json:"action"`
+		Dir    string `json:"dir"`
 	}
 	if err := readBody(r, &body); err != nil {
 		jsonOut(w, map[string]any{"ok": false, "error": err.Error()})
@@ -431,7 +455,7 @@ func handleLLMLocal(w http.ResponseWriter, r *http.Request) {
 	switch body.Action {
 	case "", "status":
 	case "import":
-		dir := filepath.Join(appDir, "enote", "llm", "saf-import")
+		dir := importedModelDir(strings.TrimSpace(body.Dir))
 		if _, err := prepareLocalModel(dir); err != nil {
 			out["ok"] = false
 			out["error"] = err.Error()
@@ -447,6 +471,7 @@ func handleLLMLocal(w http.ResponseWriter, r *http.Request) {
 		// 两次导入使用同一目录，确保下次测试重新加载新权重。
 		localUnload()
 		out["settings"] = maskedSettings()
+		out["dir"] = dir
 	case "test":
 		text, _, err := localGenerate("你是一个助手，请用一句简短的话回答。", "你好，请用一句话介绍自己。")
 		if err != nil {

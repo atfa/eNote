@@ -1,0 +1,14 @@
+# yamllint 只管仓库里的源码/配置；.cache/ 是下载产物（第三方模型包、
+# 依赖 aar 解出来的东西），它们的 yaml 缩进风格不是我们的，不该被 lint。
+extends: default
+
+ignore: |
+  .cache/
+  out/
+  localllm/deps/
+  localllm/out/
+
+rules:
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever

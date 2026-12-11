@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -18,6 +19,25 @@ func writeModelDir(t *testing.T, dir string) {
 		"llm.mnn.weight":  "weights",
 		"tokenizer.txt":   "tokens",
 		"llm_config.json": `{"is_visual":true,"has_deepstack":true,"vision_start":7,"image_mean":[1],"keep":"me"}`,
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+}
+
+// writeNewExportDir 造 Download/qwen-pocket 那份新导出的形状：没有 llm.mnn.json，
+// 分词器只给二进制的 tokenizer.mtok，llm_config.json 一个视觉键都没有。
+func writeNewExportDir(t *testing.T, dir string) {
+	t.Helper()
+	files := map[string]string{
+		"config.json": `{"llm_model":"llm.mnn","llm_weight":"llm.mnn.weight",` +
+			`"tokenizer_file":"tokenizer.mtok"}`,
+		"llm.mnn":         "graph",
+		"llm.mnn.weight":  "weights",
+		"tokenizer.mtok":  "binary-tokens",
+		"llm_config.json": `{"model_type":"qwen3","hidden_size":896,"layer_nums":28}`,
 	}
 	for name, body := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
@@ -84,6 +104,93 @@ func TestLooksLikeModel(t *testing.T) {
 	}
 	if err := looksLikeModel(dir); err == nil {
 		t.Fatal("缺 tokenizer 应该报错")
+	}
+}
+
+// 新导出（Download/qwen-pocket）三处和 0.8B 那份对不上：不带 llm.mnn.json、分词器只给
+// tokenizer.mtok、llm_config.json 里一个视觉键都没有。它必须能导入——过去固定文件清单
+// 和 is_visual 复核把它静默拒掉，被拒的一直是门禁而不是模型。
+func TestLooksLikeNewExport(t *testing.T) {
+	dir := t.TempDir()
+	writeNewExportDir(t, dir)
+	if err := looksLikeModel(dir); err != nil {
+		t.Fatalf("新导出被拒: %v", err)
+	}
+	// 真正必需的那几个缺一个都要报错。
+	for _, name := range modelRequired {
+		path := filepath.Join(dir, name)
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		err = looksLikeModel(dir)
+		if err == nil {
+			t.Fatalf("缺 %s 应该报错", name)
+		}
+		if !strings.Contains(err.Error(), name) {
+			t.Fatalf("报错要说出缺哪个文件，得到 %q", err)
+		}
+		_ = os.WriteFile(path, body, 0o600)
+	}
+}
+
+// 新导出的准备流程：只有 tokenizer.mtok 也要建运行副本，且无视觉键的配置改写后
+// 必须仍然是纯文本（旧写法用 optBoolean("is_visual", true) 复核会把它退回多模态）。
+func TestPrepareLocalModelNewExport(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "qwen-pocket")
+	if err := os.MkdirAll(src, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeNewExportDir(t, src)
+	before, err := os.ReadFile(filepath.Join(src, "llm_config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	oldAppDir := appDir
+	appDir = t.TempDir()
+	defer func() { appDir = oldAppDir }()
+
+	work, err := prepareLocalModel(src)
+	if err != nil {
+		t.Fatalf("prepareLocalModel: %v", err)
+	}
+	if filepath.Base(work) != "qwen-pocket-txt" {
+		t.Fatalf("运行副本目录名不对: %s", work)
+	}
+	if st, err := os.Lstat(filepath.Join(work, "llm.mnn.weight")); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("llm.mnn.weight 应该是符号链接（err=%v）", err)
+	}
+	if st, err := os.Lstat(filepath.Join(work, "tokenizer.mtok")); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("tokenizer.mtok 应该是符号链接（err=%v）", err)
+	}
+	// config.json 指名 tokenizer.mtok，运行副本里必须照旧找得到（它只复制配置、链接分词器）。
+	if st, err := os.Stat(filepath.Join(work, "tokenizer.mtok")); err != nil || st.Size() == 0 {
+		t.Fatalf("运行副本里分词器不可用: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(work, "llm_config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := cfg["is_visual"].(bool); ok && v {
+		t.Fatalf("新导出必须是纯文本: %+v", cfg)
+	}
+	if cfg["model_type"] != "qwen3" || cfg["layer_nums"] != 28.0 {
+		t.Fatalf("改写动了不相干的键: %+v", cfg)
+	}
+	original, err := os.ReadFile(filepath.Join(src, "llm_config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(original) != string(before) {
+		t.Fatal("下载目录里的原件被改了：导入必须只读")
 	}
 }
 
@@ -190,5 +297,53 @@ func TestProviderLocalSurvivesNormalize(t *testing.T) {
 	}
 	if n := config.get().LocalThreads; n != 4 {
 		t.Fatalf("越界线程数应退回 4，得到 %d", n)
+	}
+}
+
+// 三个真实导出都要过 Go 这一侧的门禁：0.8B（tokenizer.txt + llm.mnn.json）、
+// 2B（tokenizer.mtok + llm.mnn.json）、qwen-pocket（tokenizer.mtok、无 llm.mnn.json）。
+// 手机上一个目录都不动，只读；不在本机上就跳过。
+func TestRealDownloadFoldersPassGate(t *testing.T) {
+	for _, name := range []string{"lazytype-polish", "lazytype-polish-2b", "qwen-pocket"} {
+		dir := filepath.Join("/sdcard/Download", name)
+		if st, err := os.Stat(filepath.Join(dir, "llm_config.json")); err != nil || st.IsDir() {
+			t.Logf("skip %s（本机没有这份导出）", name)
+			continue
+		}
+		if err := looksLikeModel(dir); err != nil {
+			t.Errorf("%s 被拒: %v", name, err)
+		}
+	}
+}
+
+// 导入目录的取舍：Java 公布的路径是绝对路径就直接用（模型已在 Download 里，
+// 再复制一份 167 MB 没意义）；没有公布或公布的是别的东西（旧调试版存过临时服务地址）
+// 就退回复制出来的 saf-import。
+func TestImportedModelDir(t *testing.T) {
+	oldAppDir := appDir
+	appDir = t.TempDir()
+	defer func() { appDir = oldAppDir }()
+	fallback := filepath.Join(appDir, "enote", "llm", "saf-import")
+
+	cases := []struct{ in, want string }{
+		{"/storage/emulated/0/Download/qwen-pocket", "/storage/emulated/0/Download/qwen-pocket"},
+		{"", fallback},
+		{"http://127.0.0.1:8765", fallback},
+		{"relative/dir", fallback},
+	}
+	for _, c := range cases {
+		if got := importedModelDir(c.in); got != c.want {
+			t.Fatalf("importedModelDir(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// 直读模式下模型名就是那个目录的 basename（qwen-pocket）；复制模式仍显示「已导入」。
+func TestLocalModelNameOfInPlaceDir(t *testing.T) {
+	if got := localModelName("/storage/emulated/0/Download/qwen-pocket"); got != "qwen-pocket" {
+		t.Fatalf("直读模式的模型名应为目录名，得到 %q", got)
+	}
+	if got := localModelName(filepath.Join(appDir, "enote", "llm", "saf-import")); got != "已导入" {
+		t.Fatalf("复制模式的模型名应为「已导入」，得到 %q", got)
 	}
 }

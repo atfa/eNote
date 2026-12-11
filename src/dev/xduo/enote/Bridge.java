@@ -583,6 +583,28 @@ public class Bridge {
         LocalModelImport.pick(current.get());
     }
 
+    /** window.Android.pickOcrModelFolder(): 挑一个 PP-OCR 模型目录（Download 里那种）。 */
+    @JavascriptInterface
+    public void pickOcrModelFolder() {
+        PaddleImport.pick(current.get());
+    }
+
+    /** window.Android.ocrModelImportState(): PP-OCR 模型导入进度（JSON 字符串）。 */
+    @JavascriptInterface
+    public String ocrModelImportState() {
+        return PaddleImport.stateJson();
+    }
+
+    /**
+     * window.Android.setOcrEngine(name): 设置页切了 OCR 引擎。Java 这边只是把
+     * settings.json 的 mtime 缓存作废——真正的值是 Go 写进去的，Java 只读不写。
+     */
+    @JavascriptInterface
+    public void setOcrEngine(String name) {
+        OcrRouter.invalidate(EnoteApp.app);
+        Log.i(TAG, "js setOcrEngine " + name);
+    }
+
     @JavascriptInterface
     public void backupAccess() {
         MainActivity a = current.get();
@@ -602,7 +624,7 @@ public class Bridge {
                     Log.w(TAG, "reocr: no image for " + id);
                     return;
                 }
-                OcrHelper.Out out = OcrHelper.get(EnoteApp.app).recognizeFile(path);
+                OcrRouter.Out out = OcrRouter.recognizeFile(EnoteApp.app, path);
                 enqueueImage(id, path, nameOf(path), out.text, out.ms, out.error, "share-image");
             }
         }).start();

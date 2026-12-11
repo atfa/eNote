@@ -608,7 +608,6 @@ public final class Shots {
      */
     private static OcrBatch ocrShots(Context c, JSONArray shots) {
         OcrBatch b = new OcrBatch();
-        OcrHelper ocr = OcrHelper.get(c);
         for (int i = 0; i < shots.length(); i++) {
             JSONObject sh = shots.optJSONObject(i);
             if (sh == null) continue;
@@ -619,7 +618,8 @@ public final class Shots {
                 o.put("path", path);
                 o.put("name", sh.optString("name"));
                 o.put("mime", sh.optString("mime"));
-                OcrHelper.Out out = ocr.recognizeFile(path);
+                // 每张都过一遍 router：一批里用户可能刚在设置页换了引擎。
+                OcrRouter.Out out = OcrRouter.recognizeFile(c, path);
                 o.put("ocr", out == null || out.text == null ? "" : out.text);
                 o.put("ocrMs", out == null ? 0L : out.ms);
                 o.put("err", out == null || out.error == null ? "" : out.error);

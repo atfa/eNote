@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     static final int REQ_DRAFT_IMAGE = 14;
     static final int REQ_DRAFT_FILE = 15;
     static final int REQ_MODEL_TREE = 16;
+    static final int REQ_OCR_MODEL_TREE = 17;   // 设置页导入 PP-OCR 模型目录
     private static final String NOTE_ATTACHMENT_TARGET = "noteAttachmentTarget";
     private String noteAttachmentTarget;
     private String draftMediaRequest;
@@ -509,6 +510,11 @@ public class MainActivity extends Activity {
             else LocalModelImport.start(this, res == RESULT_OK && data != null ? data.getData() : null);
             return;
         }
+        if (req == REQ_OCR_MODEL_TREE) {
+            if (res == RESULT_CANCELED) PaddleImport.cancel();
+            else PaddleImport.start(this, res == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
         if (req == REQ_NOTE_ATTACHMENTS) {
             String target = noteAttachmentTarget;
             noteAttachmentTarget = null;
@@ -576,8 +582,8 @@ public class MainActivity extends Activity {
                         JSONObject media = new JSONObject().put("path", copy.getAbsolutePath())
                                 .put("name", name).put("mime", mime);
                         if (imageOnly || mime.startsWith("image/")) {
-                            OcrHelper.Out result = OcrHelper.get(MainActivity.this)
-                                    .recognizeFile(copy.getAbsolutePath());
+                            OcrRouter.Out result = OcrRouter.recognizeFile(
+                                    MainActivity.this, copy.getAbsolutePath());
                             if (result.text != null) media.put("ocr", clipDraftOCR(result.text));
                             if (result.error != null) media.put("ocrError", result.error);
                         }
@@ -709,8 +715,7 @@ public class MainActivity extends Activity {
             note("enqueue manual-image (deferred) -> " + r0);
             id = noteIdOf(r0);
             if (id.length() > 0) runJs("refresh()");   // 占位卡即刻上屏，不等 2s 轮询
-            OcrHelper.Out o = OcrHelper.get(MainActivity.this)
-                    .recognizeFile(f.getAbsolutePath());
+            OcrRouter.Out o = OcrRouter.recognizeFile(MainActivity.this, f.getAbsolutePath());
             String r = Bridge.enqueueImage(id, f.getAbsolutePath(), name,
                     o.text, o.ms, o.error, "manual-image");
             note("reingest manual-image -> " + r);
@@ -1177,6 +1182,15 @@ public class MainActivity extends Activity {
         } else if ("revoice".equals(hook)) {
             // 验收用：arg = 笔记 id，重新识别这条语音笔记（结果异步回填，脚本轮询 /api/state）
             return hookRevoice(arg);
+        } else if ("ocrfile".equals(hook)) {
+            // 验收用：arg = 图片路径，走 OcrRouter（也就是设置页选的那个引擎），结果进日志。
+            return hookOcrFile(arg);
+        } else if ("ocrroute".equals(hook)) {
+            // 验收用：当前生效的 OCR 引擎（settings.json → OcrRouter），切引擎后不用重进 app 就能查。
+            return hookOcrRoute();
+        } else if ("ocrbench".equals(hook)) {
+            // 验收用：vivo 与 PaddleOCR 跑同一批图，逐图输出指标（结果走 logcat，本机 rish 读不到 testlog）
+            return hookOcrBench(arg);
         }
         return Bridge.nativeSelfTest(arg == null ? "{\"mode\":\"all\"}" : arg);
     }
@@ -1300,6 +1314,134 @@ public class MainActivity extends Activity {
     }
 
     /** 验收用：重新识别一条语音笔记（arg = id）。立即返回，识别在后台线程里跑完回填。 */
+    /**
+     * 验收用：OCR 选型基准。同一批图片依次喂给 vivo 引擎和 PaddleOCR 的各个 variant，
+     * 每张图输出一行 JSON（字符数 / 行数 / 耗时 / 文本），供脚本比对识别质量和速度。
+     *
+     * arg = {"imgs":["/abs/path.jpg",…],"variants":["tiny","small"],"reps":2,"threads":4}
+     * reps>1 时第一轮算冷启动丢掉，只统计后面的热轮次。
+     */
+    private String hookOcrBench(final String arg) {
+        final JSONArray imgs;
+        final List<String> variants;
+        final int reps;
+        final int threads;
+        try {
+            JSONObject o = new JSONObject(arg == null ? "{}" : arg);
+            imgs = o.optJSONArray("imgs") == null ? new JSONArray() : o.getJSONArray("imgs");
+            variants = new ArrayList<String>();
+            JSONArray v = o.optJSONArray("variants");
+            if (v == null) {
+                for (String s : PaddleOcr.VARIANTS) variants.add(s);
+            } else {
+                for (int i = 0; i < v.length(); i++) variants.add(v.getString(i));
+            }
+            reps = o.optInt("reps", 2);
+            threads = o.optInt("threads", 4);
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e + "\"}";
+        }
+        if (imgs.length() == 0) return "{\"ok\":false,\"error\":\"need imgs\"}";
+        // logcat 会被冲掉（这台机器的 buffer 只剩千行，跑完 32 张图早翻篇了），所以
+        // 结果同时落到 app 的 external files，Termux 直接就能读。
+        // 放公共 Download 而不是 getExternalFilesDir：后者在 /sdcard/Android/data 下面，
+        // Termux 隔着 FUSE 读不到（Permission denied），而 rish 也读不了 app 私有目录。
+        final File benchOut = new File(
+            android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS), "ocrbench.txt");
+        new Thread(new Runnable() {
+            final java.io.PrintWriter log = openBenchLog(benchOut);
+
+            public void run() {
+                for (String variant : variants) {
+                    PaddleOcr p = PaddleOcr.get(MainActivity.this, variant);
+                    p.setThreads(threads);
+                    for (int i = 0; i < imgs.length(); i++) {
+                        String path;
+                        try {
+                            path = imgs.getString(i);
+                        } catch (Exception e) {
+                            continue;
+                        }
+                        long c0 = SystemClock.elapsedRealtime();
+                        OcrHelper.Out vivo = OcrHelper.get(MainActivity.this).recognizeFile(path);
+                        long vms = SystemClock.elapsedRealtime() - c0;
+                        for (int r = 0; r < Math.max(1, reps); r++) {
+                            long c1 = SystemClock.elapsedRealtime();
+                            PaddleOcr.Out po = p.recognizeFile(path);
+                            long pms = SystemClock.elapsedRealtime() - c1;
+                            benchLog(log, "ocrbench " + variant + " img=" + new File(path).getName()
+                                + " rep=" + r + " vchars=" + len(vivo.text) + " vlines=" + vivo.lines
+                                + " vms=" + vms + (vivo.error.isEmpty() ? "" : " verr=" + vivo.error)
+                                + " pchars=" + len(po.text) + " plines=" + po.lines
+                                + " pms=" + pms + " pdet=" + po.detMs + " prec=" + po.recMs
+                                + " pcold=" + po.coldMs + (po.error.isEmpty() ? "" : " perr=" + po.error)
+                                + " text=" + oneLine(po.text));
+                        }
+                        benchLog(log, "ocrbench " + variant + " img=" + new File(path).getName()
+                            + " vtext=" + oneLine(vivo.text));
+                    }
+                }
+                benchLog(log, "ocrbench done imgs=" + imgs.length() + " variants=" + variants
+                    + " info=" + PaddleOcr.get(MainActivity.this, variants.get(0)).getInfo());
+                log.flush();
+                log.close();
+            }
+        }, "hook-ocrbench").start();
+        return "{\"ok\":true,\"imgs\":" + imgs.length() + ",\"variants\":" + variants.size() + "}";
+    }
+
+    /** 验收用：一张图过一遍当前生效的引擎，输出文字长度/耗时/引擎名与文本。 */
+    private String hookOcrFile(final String path) {
+        if (path == null || path.isEmpty()) return "{\"ok\":false,\"error\":\"need path\"}";
+        new Thread(new Runnable() {
+            public void run() {
+                OcrRouter.Out o = OcrRouter.recognizeFile(MainActivity.this, path);
+                note("ocrfile engine=" + o.engine + " chars=" + len(o.text) + " lines=" + o.lines
+                    + " ms=" + o.ms + (o.error.isEmpty() ? "" : " err=" + o.error)
+                    + " text=" + oneLine(o.text));
+            }
+        }, "hook-ocrfile").start();
+        return "{\"ok\":true,\"path\":\"" + path + "\"}";
+    }
+
+    /** 验收用：报当前 OCR 引擎与模型目录，以及该引擎自报的信息。 */
+    private String hookOcrRoute() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("engine", OcrRouter.engineName(MainActivity.this));
+            o.put("paddleInfo", PaddleOcr.get(MainActivity.this, PaddleOcr.defaultVariant()).getInfo());
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"error\":\"" + t + "\"}";
+        }
+    }
+
+    /** Bench 日志：写文件 + 顺带进 logcat（file 才是可靠的那份）。 */
+    static java.io.PrintWriter openBenchLog(final File f) {
+        java.io.PrintWriter w = null;
+        try {
+            w = new java.io.PrintWriter(new java.io.OutputStreamWriter(
+                new FileOutputStream(f, false), "UTF-8"), true);
+        } catch (Exception e) {
+            Log.w("enote", "ocrbench: " + f + " " + e);
+        }
+        return w;
+    }
+
+    static void benchLog(java.io.PrintWriter w, String msg) {
+        if (w != null) w.println(msg);
+        Log.i("enote", msg);
+    }
+
+    static int len(String s) { return s == null ? 0 : s.length(); }
+
+    /** 一行输出用：换行压成 ⏎，避免一条笔记的文本把日志冲散。 */
+    static String oneLine(String s) {
+        if (s == null) return "";
+        return s.replaceAll("[\\r\\n]+", " ⏎ ").trim();
+    }
+
     private String hookRevoice(final String id) {
         if (id == null || id.isEmpty()) return "{\"ok\":false,\"error\":\"need id\"}";
         new Thread(new Runnable() {

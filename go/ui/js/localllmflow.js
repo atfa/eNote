@@ -64,7 +64,9 @@ export async function importModelFolder(){
     const st = await waitImport();
     if (st.state === 'cancelled') return;
     if (st.state !== 'done') throw new Error(st.error || '导入失败');
-    const r = await requestLocal({action:'import'});
+    // st.dir 是 Java 侧公布的路径：模型已在 Download 里时它就是用户选的那个目录，
+    // 否则是复制进应用私有目录的 saf-import。后端只信绝对路径，缺了就自己退回 saf-import。
+    const r = await requestLocal(st.dir ? {action: 'import', dir: st.dir} : {action: 'import'});
     S.settings = r.settings;
   } catch(e){ local.error = e.message }
   finally { local.busy = false; local.importState = null }

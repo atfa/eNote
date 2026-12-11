@@ -7,7 +7,7 @@ const { test } = require('node:test');
 
 const js = path.join(__dirname, '../go/ui/js');
 
-async function fixture() {
+async function fixture(publishedDir) {
   let state = {state: 'idle'};
   const calls = [], timers = [];
   const dir = '/private/saf-import';
@@ -16,7 +16,9 @@ async function fixture() {
   const context = vm.createContext({
     window: {Android: {
       pickModelFolder(){ state = {state: 'picking'}; },
-      modelImportState(){ return JSON.stringify(state); }
+      modelImportState(){
+        return JSON.stringify(publishedDir ? Object.assign({dir: publishedDir}, state) : state);
+      }
     }},
     setTimeout(fn){ timers.push(fn); }
   });
@@ -77,4 +79,17 @@ test('cancelling the native picker unlocks the card without saving or reporting 
   assert.equal(f.calls.length, 0);
   assert.equal(f.card.local.error, '');
   assert.equal(f.card.local.busy, false);
+});
+
+// 模型已经在 Download 里时，Java 直接公布那个路径（inPlace），import 必须带着它回去：
+// 否则后端会把 167 MB 的权重再复制一份进应用私有目录。
+test('an in-place model folder is passed to the backend instead of being copied again', async () => {
+  const f = await fixture('/storage/emulated/0/Download/qwen-pocket');
+  const pending = f.card.importModelFolder();
+  await f.step({state: 'done', inPlace: true});
+  await pending;
+  assert.deepEqual(f.calls.map(([url, body]) => [url, JSON.stringify(body)]),
+    [['/api/llm/local',
+      '{"action":"import","dir":"/storage/emulated/0/Download/qwen-pocket"}']]);
+  assert.equal(f.card.local.error, '');
 });

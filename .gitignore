@@ -23,6 +23,16 @@ go/ui/build.json
 .test/chk.mjs
 
 .cache/enote-llama/
+# 百度 PaddleOCR SDK 的 Kotlin 源码（tools/paddle/build-sdk.sh 每次重新拉并打补丁，
+# 补丁在脚本里，不在这里）。
+.cache/
+tools/.cache/
+tools/.cache/
+
+# OCR 选型时从 HuggingFace / BOS 拉下来的第三方模型包（PP-OCRv6 候选模型的
+# inference.onnx / inference.yml）：是下载产物不是源码，且它们的 yaml 会触发
+# yamllint 的缩进告警。要复现时重下即可。
+.cache/hf/
 
 # 本机大模型（localllm/）：MNN 3.6.2 的头文件和预编译库按需取到 deps/（mnn-deps.py），
 # shim 编译产物在 out/。两者都是构建产物 —— 只有 enote_llm.cpp 和脚本进仓库。

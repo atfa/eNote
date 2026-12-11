@@ -4,9 +4,12 @@
 # 它做四件事：取 MNN 3.6.2 依赖 → 编 llm-run（Termux 里的 clang++，不是 NDK）→ 从
 # Download 里准备一个改了 is_visual 的运行副本（权重用符号链接，不复制）→ 跑提示词。
 #
-#   sh localllm/bench.sh                     两个模型各跑三条样例
+#   sh localllm/bench.sh                     每个已就住的模型各跑三条样例
 #   sh localllm/bench.sh 2b                  只跑 2B
+#   sh localllm/bench.sh pocket              只跑 Download/qwen-pocket
 #   M=4 sh localllm/bench.sh 0.8b            换线程数
+#
+# 模型目录不在就跳过：一台手机不会同时存着三份导出。
 #
 # 注意：这是开发/度量工具，不进 APK；app 里走的是 localllm/enote_llm.cpp + go/localllm.go。
 set -eu
@@ -27,6 +30,7 @@ clang++ -x c++ -std=c++17 -O2 -I "$D/include" -I "$D/include/llm" \
 python3 sync-prompts.py
 
 run() {  # run <模型目录> <名字>
+  [ -d "$1" ] || { echo "########## $2  跳过：$1 不在本机上"; return 0; }
   python3 prep_model.py "$1" "work/$2-txt" >/dev/null
   for u in prompts/user1.txt prompts/user2.txt prompts/user3.txt; do
     echo "########## $2  $u"
@@ -35,8 +39,10 @@ run() {  # run <模型目录> <名字>
 }
 
 case ${1:-both} in
-  0.8b) run /sdcard/Download/lazytype-polish qwen05b ;;
-  2b)   run /sdcard/Download/lazytype-polish-2b qwen2b ;;
-  *)    run /sdcard/Download/lazytype-polish-2b qwen2b
-        run /sdcard/Download/lazytype-polish qwen05b ;;
+  pocket) run /sdcard/Download/qwen-pocket qwen-pocket ;;
+  0.8b)   run /sdcard/Download/lazytype-polish qwen05b ;;
+  2b)     run /sdcard/Download/lazytype-polish-2b qwen2b ;;
+  *)      run /sdcard/Download/lazytype-polish-2b qwen2b
+          run /sdcard/Download/lazytype-polish qwen05b
+          run /sdcard/Download/qwen-pocket qwen-pocket ;;
 esac

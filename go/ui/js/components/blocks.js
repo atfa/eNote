@@ -16,6 +16,7 @@ import { Vue } from '../vue.js'
 const { computed, inject, onMounted } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
 import { local, loadLocal, testLocal, importModelFolder } from '../localllmflow.js'
+import { ocr, setOcrEngine, importOcrModel, engine as ocrEngine, modelDir as ocrModelDir } from '../ocrflow.js'
 
 /* 我的页顶部整块：logo + 一句话 + 右上角齿轮（.hero 这个壳也在组件里，消费方只写一个标签）。
    统计数字全部交给下面的统计卡（这一页叫「我的」，首页只讲「我是谁 / 我的数据」），
@@ -77,12 +78,41 @@ export const StatsRunCard = {
 export const SettingsOcrCard = {
   name: 'SettingsOcrCard',
   components: { KvRow, OcrReady },
-  props: ['i'],
-  setup(){ const H = inject('H'); return { H, } },
+  setup(){
+    const H = inject('H');
+    /* 引擎与模型目录都是 S.settings 的投影：Go 的 normalize 会把不认识的值收回 vivo，
+       所以这里只读不兜底，显示的和存的是同一个来源。 */
+    const eng = computed(() => ocrEngine());
+    const dir = computed(() => ocrModelDir());
+    const dirName = computed(() => {
+      const d = dir.value; if (!d) return '';
+      const i = d.lastIndexOf('/'); return i >= 0 ? d.slice(i + 1) : d;
+    });
+    const busyText = computed(() => {
+      const s = ocr.importState;
+      if (s?.state === 'picking') return '请在系统文件选择器里选中模型目录，再点「使用此目录」。';
+      if (s?.state === 'copying') return '正在复制模型…';
+      return '';
+    });
+    return { H, ocr, eng, dir, dirName, busyText, setOcrEngine, importOcrModel };
+  },
   template: `
-<kv-row k="引擎状态"><ocr-ready :ready="i.ocrReady"/></kv-row><kv-row k="引擎信息">{{ H.S.ocrInfo || 'vivo 离线 OCR' }}</kv-row><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">图片只在本机识别成文字，只有识别出的文字（和原文）会发给模型。单条笔记可在笔记卡片上「↻ 重新识别图片」。</div>`
+<kv-row k="引擎状态"><ocr-ready :ready="H.S.ocrReady"/></kv-row>
+<kv-row k="引擎信息">{{ H.S.ocrInfo || 'vivo 离线 OCR' }}</kv-row>
+<div class="seg" aria-label="OCR 引擎" style="margin-top:var(--s2)">
+  <button :class="eng==='vivo'?'on':''" :disabled="ocr.busy" @click="setOcrEngine('vivo')">vivo 内置</button>
+  <button :class="eng==='paddle'?'on':''" :disabled="ocr.busy" @click="setOcrEngine('paddle')">PaddleOCR</button>
+</div>
+<div class="fhint" v-if="eng==='paddle'">PP-OCRv6：认字更多、略慢。默认用安装包内置的 tiny 模型；要换目录就在下面导入。</div>
+<div class="fhint" v-else>系统自带那套（含手写 / 竖排模型），速度快。笔记卡片上的「↻ 重新识别图片」用的也是它或 PaddleOCR，取决于上面的选择。</div>
+<div class="acts">
+  <button class="btn pri" type="button" @click="importOcrModel()" :disabled="ocr.busy">导入 PP-OCR 模型…</button>
+</div>
+<div class="fhint" v-if="dir">当前模型目录：{{ dirName }}</div>
+<div class="body" role="status" v-if="ocr.busy">{{ busyText || '正在处理…' }}</div>
+<div class="body" role="status" v-if="ocr.error">{{ ocr.error }}</div>
+<div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">图片只在本机识别成文字，只有识别出的文字（和原文）会发给模型。</div>`
 };
-
 /* 设置页「离线语音」卡（P18）：与 OCR 卡同构，只是讲的是录音那条链路。
    「记一笔」里点 🎤 就地录（多段识别 → 一次发送），系统分享的音频走同一条入队路径；
    两者都把 16k WAV 留在附件里，所以卡片上能给「↻ 重新识别语音」。 */

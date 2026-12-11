@@ -175,7 +175,7 @@ public class ShareActivity extends Activity {
                         .put("name", displayName(uri))
                         .put("mime", mime);
                 if (mime.startsWith("image/")) {
-                    OcrHelper.Out o = OcrHelper.get(this).recognizeFile(copy.getAbsolutePath());
+                    OcrRouter.Out o = OcrRouter.recognizeFile(this, copy.getAbsolutePath());
                     if (o.text != null && !o.text.isEmpty()) {
                         media.put("ocr", o.text.length() > 12000 ? o.text.substring(0, 12000) : o.text);
                     }
@@ -273,7 +273,7 @@ public class ShareActivity extends Activity {
         try {
             File f = copyToInbox(uri);
             ui("正在识别图片（本机 OCR）…");
-            OcrHelper.Out o = OcrHelper.get(this).recognizeFile(f.getAbsolutePath());
+            OcrRouter.Out o = OcrRouter.recognizeFile(this, f.getAbsolutePath());
             ui(o.error.isEmpty() ? "识别完成，AI 解析中…" : o.error);
             Bridge.enqueueImage(null, f.getAbsolutePath(), f.getName(),
                     o.text, o.ms, o.error, "share-image");

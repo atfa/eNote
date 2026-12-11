@@ -7,9 +7,24 @@
 
 按时间倒序：
 
+* **本地 OCR 多了第二个引擎（实验性）**：设置页「本地 OCR」可在 vivo 离线引擎与
+  **PaddleOCR**（PP-OCRv6 ONNX，百度 PaddleOCR Android SDK）之间切换；选 PaddleOCR 时
+  可从 `Download/` 里导入模型目录（`det/inference.onnx` + `rec/inference.onnx` + `rec/inference.yml`，
+  平铺三个文件也认），已在 `Download/` 里且形态正确时直接用那个目录、不再多复制一份。
+  内置 tiny 与 small 两套模型；APK 体积 **+1.1 MB**（opencv 6.30 MB + 两套模型 5.44 MB，
+  同时摘掉 vivo 那套 10.6 MB），且**复用 APK 里已有的 onnxruntime**（patch 掉 `libonnxruntime4j_jni.so`
+  的版本符号绑定，省掉第二份 6 MB 核心库）。32 张截图实测：vivo 中位 0.38 s / 8609 字，
+  PaddleOCR tiny 0.56 s / **10473 字（1.22×）**，small 1.44 s / 10211 字（1.19×）。
 * **本机模型（实验性）**：AI 解析可换成手机 CPU 上跑的 MNN 模型（`localllm/`，MNN 3.6.2 +
   自研 C shim，dlopen 加载、空闲自动卸载、低内存拒载）；设置页导入 `Download/` 里的模型文件夹，
-  断网可用，质量为草稿级。
+  断网可用，质量为草稿级。**从本地目录导入不再多在一份权重**：模型已经在 `Download/` 里时
+  直接用那个目录（167 MB 不再变成两份），拿不到可读路径才退回复制到应用私有目录，两边
+  同一套校验。**导入不再只认一种导出形状**：`Download/qwen-pocket`（Qwen3 0.6B
+  级、4-bit、权重 171 MB）不带 `llm.mnn.json`、分词器只给二进制的 `tokenizer.mtok`，
+  旧门禁会静默拒掉它；现在两边都只认引擎真正读的四件套加分词器二选一，并新增一道
+  「权重 < 100 MB 当没下完」的截断门槛。实测：加载 0.35–0.52 s、解码 76–98 tok/s、
+  峰值 305 MB（同机 2B 是 1.9–2.3 s / 30–33 tok/s / 1.27–1.68 GB）——低内存手机上
+  第一次有一档真能用的本机模型。
 * **WorkBuddy 登录（实验性）**：国内个人账号浏览器授权后直接调用 `hy3` 套餐模型。
 * **语音识别换成 SenseVoice-Small（int8 ONNX）**：移除 vivo 私有 ASR 引擎与 84 MB 打包模型，
   改为首启按需下载（约 239 MB），设置页有下载进度条 / 停止 / 重试；APK 从 ~98 MB 降到 ~25 MB。

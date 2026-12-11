@@ -348,8 +348,17 @@ func localModelName(dir string) string {
 	return filepath.Base(dir)
 }
 
+// modelRequired 与 modelOptional 是「引擎真正要读的文件」：config.json 指名模型与权重，
+// llm_config.json 是结构，llm.mnn.weight 是数字。其余导出附属文件一律可选——0.8B 导出
+// 带 llm.mnn.json 和 tokenizer.txt，新导出（Download/qwen-pocket）不带 llm.mnn.json、
+// 分词器只给二进制的 tokenizer.mtok。固定清单会静默拒掉一批完全可用的下载，所以
+// 分词器二选一、其余缺了也照跑。Java 侧 LocalModelImport 的清单与此保持一致。
+var modelRequired = []string{"config.json", "llm.mnn", "llm.mnn.weight", "llm_config.json"}
+var modelTokenizers = []string{"tokenizer.txt", "tokenizer.mtok"}
+var modelOptional = []string{"llm.mnn.json", "export_args.json"}
+
 func looksLikeModel(dir string) error {
-	for _, name := range []string{"config.json", "llm.mnn", "llm.mnn.weight", "llm_config.json"} {
+	for _, name := range modelRequired {
 		st, err := os.Stat(filepath.Join(dir, name))
 		if err != nil {
 			return fmt.Errorf("模型目录缺少 %s", name)
@@ -358,7 +367,7 @@ func looksLikeModel(dir string) error {
 			return fmt.Errorf("%s 不是文件", name)
 		}
 	}
-	for _, name := range []string{"tokenizer.txt", "tokenizer.mtok"} {
+	for _, name := range modelTokenizers {
 		if st, err := os.Stat(filepath.Join(dir, name)); err == nil && !st.IsDir() {
 			return nil
 		}
@@ -387,8 +396,7 @@ func linkModelDir(src string) (string, error) {
 		return "", err
 	}
 	var copied int
-	for _, name := range []string{"config.json", "llm.mnn", "llm.mnn.json", "llm.mnn.weight",
-		"tokenizer.txt", "tokenizer.mtok", "llm_config.json"} {
+	for _, name := range append(append(append([]string{}, modelRequired...), modelTokenizers...), modelOptional...) {
 		srcPath := filepath.Join(src, name)
 		st, err := os.Stat(srcPath)
 		if err != nil || st.IsDir() {

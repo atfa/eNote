@@ -1,0 +1,46 @@
+
+# --- 1b. local patches -------------------------------------------------------
+# 上游只从 assets 读模型（context.assets.open），于是模型必须打进 APK。我们要让设置页
+# 从 Download 导入模型目录，所以这三个路径参数也要认绝对路径：以 / 开头就当文件读，
+# 其余照旧按 asset 处理。两处读取点各打一次，重复执行无害（看 marker）。
+python3 - "$SRC" <<'PYPATCH' || exit 1
+import sys, pathlib
+root = pathlib.Path(sys.argv[1])
+
+def sub(rel, old, new, marker):
+    f = root / rel
+    t = f.read_text(encoding='utf-8')
+    if marker in t:
+        print('    patch already applied:', rel)
+        return
+    if old not in t:
+        sys.exit('ERROR: %s: patch anchor not found' % rel)
+    f.write_text(t.replace(old, new, 1), encoding='utf-8')
+    print('    patched', rel)
+
+sub('com/paddle/ocr/engine/ORTSessionManager.kt',
+    '''    private fun readModelAsset(assetPath: String): ByteArray {
+        return try {
+            context.assets.open(assetPath).use { it.readBytes() }''',
+    '''    private fun readModelAsset(assetPath: String): ByteArray {
+        return try {
+            // eNote: 绝对路径 = 设置页导入的模型目录，不是 asset。
+            if (assetPath.startsWith("/") && java.io.File(assetPath).isFile) {
+                java.io.File(assetPath).inputStream().use { it.readBytes() }
+            } else {
+                context.assets.open(assetPath).use { it.readBytes() }
+            }''',
+    'eNote:')
+
+sub('com/paddle/ocr/model/ModelConfig.kt',
+    '''            val content = try {
+                context.assets.open(assetPath).bufferedReader().use { it.readText() }''',
+    '''            val content = try {
+                // eNote: 同上，inference.yml 也可能来自导入目录。
+                if (assetPath.startsWith("/") && java.io.File(assetPath).isFile) {
+                    java.io.File(assetPath).bufferedReader().use { it.readText() }
+                } else {
+                    context.assets.open(assetPath).bufferedReader().use { it.readText() }
+                }''',
+    'eNote:')
+PYPATCH

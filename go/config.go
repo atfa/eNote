@@ -25,6 +25,10 @@ type Settings struct {
 	// 本机模型（见 localllm.go）。
 	LocalModelDir string `json:"localModelDir"` // 已导入的模型目录；为空时提示选择。
 	LocalThreads  int    `json:"localThreads"`  // CPU 线程数
+	// 离线 OCR 引擎（设置页可切）："vivo" = 系统自带那套，"paddle" = PaddleOCR。
+	// OcrModelDir 非空时 PaddleOCR 读这个目录里的模型，空则用 APK 内置的 assets/paddle/*。
+	OcrEngine   string `json:"ocrEngine"`
+	OcrModelDir string `json:"ocrModelDir"`
 }
 
 // ViewPrefs is one page's remembered query state (notes / todos / files).
@@ -89,6 +93,9 @@ func (s *Settings) normalize() {
 	s.BaseURL = trimSlash(strings.TrimSpace(s.BaseURL))
 	if s.Theme != "dark" && s.Theme != "auto" {
 		s.Theme = "light"
+	}
+	if s.OcrEngine != "paddle" {
+		s.OcrEngine = "vivo"
 	}
 	if s.UI == nil {
 		s.UI = map[string]ViewPrefs{}

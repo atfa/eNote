@@ -56,7 +56,7 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
 | 分享内容 | 发生什么 |
 | --- | --- |
 | 纯文本 / 链接 | 立刻落库为「排队中」，后台交给大模型解析 |
-| 单张 / 多张图片 | 先**在本机** OCR（vivo 离线引擎），只有识别出的文字会发给大模型，图片本身从不上传 |
+| 单张 / 多张图片 | 先**在本机** OCR（vivo 离线引擎或 PaddleOCR，设置页可切换），只有识别出的文字会发给大模型，图片本身从不上传 |
 | 语音 / 音频 | 先**在本机**离线识别（SenseVoice-Small int8，sherpa-onnx），文字进库，音频原样留作附件 |
 
 图片走 `SEND` / `SEND_MULTIPLE` / `VIEW` 三种 intent，所以相册、微信、浏览器都能分享进来。
@@ -93,7 +93,8 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
 * 我的页：只讲「我的」——本地数据统计（笔记 / 待办 / 附件 / 占用 / AI 调用 / 常见标签）、
   近 7 天活动柱状图、笔记状态、常见标签；设置入口是页首右上角那颗齿轮。
 * 设置（齿轮打开）：AI 模型、主题（亮 / 暗 / 跟随系统）、剪贴板采集开关、常驻后台开关与
-  电池优化引导、本机 OCR / 语音引擎状态、截图捕获、备份 / 恢复 / 清空数据、
+  电池优化引导、本机 OCR 引擎切换（vivo / PaddleOCR + 从 Download 导入模型目录）/
+  语音引擎状态、截图捕获、备份 / 恢复 / 清空数据、
   运行详情 / 日志 / AI 调用记录。
   API Key 明文存在 `files/enote/settings.json`，接口返回时打码成「前 4 + … + 后 4」，
   回传打码值不会覆盖真 Key。
@@ -106,19 +107,22 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
   走的是 WorkBuddy 桌面端协议，并非官方第三方 Open API，可用性不保证。
 - **API Key**：OpenAI 兼容服务的 Base URL、Key、模型名。模型不可用时笔记按原文保存，可重新解析。
 - **本机模型（实验性）**：不联网、不需要 API Key。用 MNN 3.6.2 在手机 CPU 上跑导入的
-  MNN 导出模型（如 Qwen3.5-2B 4-bit）。设置页「选择模型文件夹」导入，权重 0.5–1.1 GB；
-  空闲 5 分钟自动卸载，可用内存不足时拒载。质量是「草稿」级，细节见 `localllm/README.md`。
+  MNN 导出模型（`Download/lazytype-polish-2b` / `lazytype-polish` / `qwen-pocket`）。
+  设置页「选择模型文件夹」导入，权重 0.17–1.1 GB；空闲 5 分钟自动卸载，可用内存不足时拒载。
+  质量是「草稿」级，细节见 `localllm/README.md`。
 
 ## 3. 架构
 
 ```
 Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote.so)
-  EnoteApp     启动 Go、初始化 OCR      ┌──  main.go      JNI 入口 + 生命周期
-  OcrHelper    vivo 离线 OCR            │   app.go        全局状态
-  SttHelper    离线语音识别             │   voice.go      语音文本后处理
-  ShareActivity 接收分享 intent         │   store.go      notes.json 读写
-  MainActivity WebView 容器             ├──  pipeline.go  队列 + worker + 解析
-  Bridge       JNI + WebView 桥         │   llm.go        OpenAI 兼容客户端 + 调用记录
+  EnoteApp     启动 Go、预热 OCR        ┌──  main.go      JNI 入口 + 生命周期
+  OcrRouter    选 OCR 引擎（见下）      │   app.go        全局状态
+  OcrHelper    vivo 离线 OCR            ├──  pipeline.go  队列 + worker + 解析
+  PaddleOcr    PaddleOCR（PP-OCRv6）    │   voice.go      语音文本后处理
+  SttHelper    离线语音识别             │   store.go      notes.json 读写
+  ShareActivity 接收分享 intent         │
+  MainActivity WebView 容器             ├──  llm.go        OpenAI 兼容客户端 + 调用记录
+  Bridge       JNI + WebView 桥         │
   Reminders    本地提醒                 │   openai_auth.go / localllm.go  登录态 / 本机模型
                 ↑ window.Android        │   config.go     settings.json + 日志
                 └───────────────────────┴──  web.go       127.0.0.1 HTTP + go/ui/ 静态服务
@@ -128,6 +132,10 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
   `no-store`（升级后不许新页面配旧脚本），Content-Type 写死在 `go/web.go` 的 `contentType()` 里——
   Android 上没有 `/etc/mime.types`，靠系统探测会回落 `text/plain`，WebView 直接不执行脚本。
   UI ↔ Go 只走 HTTP，JNI 面积极小。
+* **本地 OCR 有两个引擎，设置页可切**：`OcrRouter` 读 `settings.json` 的 `ocrEngine`
+  （`vivo` / `paddle`）与 `ocrModelDir`，所有调用点只问它；paddle 分支用百度 PaddleOCR Android SDK
+  （PP-OCRv6 ONNX + OpenCV，复用 APK 里的 onnxruntime，不额外带一份核心库）。内置 tiny / small
+  两套模型，也可从 `Download/` 导入模型目录（`det/` + `rec/` 形态，或平铺三个文件）。
 * **OCR / 语音都在 Java 侧、入库前完成**：`ShareActivity` / 图片选择器 / `重新识别*` 都先在本机
   跑识别，把文本连同媒体路径交给 Go 的 `enqueue`。Go 的 worker 从不回调 Java，所以不会有跨语言死锁。
 * **语音**：`SttHelper` 边录边写 16 kHz WAV，PCM 喂 sherpa-onnx（SenseVoice-Small int8），
@@ -235,8 +243,8 @@ Vue 支持 dev 构建调试：私有目录放 `enote/.vuedev` 自动带 `?vue=de
 * 分享 URL 按纯文本处理，不抓网页正文。
 * 只打包 arm64-v8a。
 * SenseVoice 模型许可证是 FunASR Model License v1.1（研究/学习用途），商用分发前必须问清。
-* 本机模型：权重 0.5–1.1 GB，可用内存 < 900 MB 拒载，空闲 5 分钟自动卸载；
-  小模型（0.8B 级）会编数字，2B 级也只能当草稿用。
+* 本机模型：权重 0.17–1.1 GB，可用内存 < 900 MB 拒载，空闲 5 分钟自动卸载；
+  小模型（0.6B/0.8B 级）会编数字，2B 级也只能当草稿用。
 
 ## 7. 文件结构
 
