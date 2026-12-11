@@ -1318,7 +1318,7 @@ public class MainActivity extends Activity {
      * 验收用：OCR 选型基准。同一批图片依次喂给 vivo 引擎和 PaddleOCR 的各个 variant，
      * 每张图输出一行 JSON（字符数 / 行数 / 耗时 / 文本），供脚本比对识别质量和速度。
      *
-     * arg = {"imgs":["/abs/path.jpg",…],"variants":["tiny","small"],"reps":2,"threads":4}
+     * arg = {"imgs":["/abs/path.jpg",…],"variants":["small"],"reps":2,"threads":4}
      * reps>1 时第一轮算冷启动丢掉，只统计后面的热轮次。
      */
     private String hookOcrBench(final String arg) {
@@ -1410,7 +1410,7 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("engine", OcrRouter.engineName(MainActivity.this));
-            // 导入目录优先：用户切到 small 目录后，这条要报的是那套模型，不是内置 tiny。
+            // 导入目录优先：用户从设置页指了别的目录，这条就要报那套模型，不是内置的。
             String dir = OcrRouter.modelDir(MainActivity.this);
             java.io.File d = dir == null || dir.isEmpty() ? null : new java.io.File(dir);
             PaddleOcr p = d != null && d.isDirectory()

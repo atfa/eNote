@@ -23,16 +23,22 @@ import java.util.concurrent.Future;
  * text + timings out) but backed by ppocr-sdk (ONNX Runtime + OpenCV) instead of vivo's
  * native engine.
  *
- * Why this exists next to OcrHelper and not inside it: the model choice (vivo vs
- * PP-OCRv6 tiny vs small) is still open, so both engines stay buildable side by side and the
- * headless bench hook ({@code --es hook paddleocr}) can run the same image through both.
+ * Why this exists next to OcrHelper and not inside it: vivo stays the fast option and the
+ * headless bench hook ({@code --es hook ocrbench}) runs the same image through both.
  *
- * Models live in assets under assets/paddle/&lt;variant&gt;/{det,rec}/; the SDK reads them
- * through AssetManager, which is why the paths are asset paths and not files.
+ * 模型放在 assets/paddle/&lt;variant&gt;/{det,rec}/ 下，SDK 用 AssetManager 读，所以这里递下去
+ * 的是 asset 路径而不是文件路径（导入的目录才走绝对路径，见 {@link #model}）。
+ *
+ * 换模型不需要改代码：SDK 只吃 det/rec 两个 onnx 加一个 yml，通道数 / 字典 / 输入尺寸
+ * 全在模型自己的文件里。这里的 variant 只是「APK 自带哪一套」的打包标签。
  */
 public class PaddleOcr {
-    /** Which model set to load. The asset dirs are fixed by {@link #assetDir}. */
-    public static final String[] VARIANTS = {"tiny", "small"};
+    /**
+     * APK 自带的模型集（assets/paddle/&lt;variant&gt;/ 必须同名存在）。只剩 small：32 张截图
+     * 实测 tiny 认字更多一点，但用户拿真实截图比下来是 small 更准；tiny 那 5.45 MB 换不回
+     * 一个不会用的开关，就删了。别的 PP-OCRv6 导出不必进这里——设置页导入目录即可。
+     */
+    public static final String[] VARIANTS = {"small"};
 
     public static class Out {
         public String text = "";
@@ -48,7 +54,7 @@ public class PaddleOcr {
 
     /**
      * 一个模型集一份引擎：每份持有两个 ORT session，不能共享。key 要么是 asset
-     * variant（"tiny"），要么是 "dir:" + 导入目录的绝对路径。
+     * variant（内置的 "small"），要么是 "dir:" + 导入目录的绝对路径。
      */
     private static final HashMap<String, PaddleOcr> ENGINES = new HashMap<String, PaddleOcr>();
 
@@ -110,7 +116,7 @@ public class PaddleOcr {
     }
 
     /**
-     * 这套模型叫什么（日志与设置页都用它）：内置模型显示 variant（tiny / small），
+     * 这套模型叫什么（日志与设置页都用它）：内置模型显示 variant（small），
      * 导入目录显示目录名。forDir 本来就把目录名当 variant 传进来，所以这里不要再
      * 拼一次「@目录名」——那会长成 "small@small"。
      */

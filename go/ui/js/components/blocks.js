@@ -103,7 +103,7 @@ export const SettingsOcrCard = {
   <button :class="eng==='vivo'?'on':''" :disabled="ocr.busy" @click="setOcrEngine('vivo')">vivo 内置</button>
   <button :class="eng==='paddle'?'on':''" :disabled="ocr.busy" @click="setOcrEngine('paddle')">PaddleOCR</button>
 </div>
-<div class="fhint" v-if="eng==='paddle'">PP-OCRv6：认字更多、略慢。默认用安装包内置的 tiny 模型；要换目录就在下面导入。</div>
+<div class="fhint" v-if="eng==='paddle'">PP-OCRv6 small：认字比 vivo 多、略慢。默认用安装包内置的模型；要用别的模型目录就在下面导入。</div>
 <div class="fhint" v-else>系统自带那套（含手写 / 竖排模型），速度快。笔记卡片上的「↻ 重新识别图片」用的也是它或 PaddleOCR，取决于上面的选择。</div>
 <div class="acts">
   <button class="btn pri" type="button" @click="importOcrModel()" :disabled="ocr.busy">导入 PP-OCR 模型…</button>

@@ -157,6 +157,10 @@ fi
 if [ -d "jniLibs/$ABI" ] && [ -n "$(ls -A jniLibs/$ABI 2>/dev/null)" ]; then
   mkdir -p "$OUT/apk/lib/$ABI"
   cp "jniLibs/$ABI"/*.so "$OUT/apk/lib/$ABI/"
+  # 16 KB 页兼容：预编译的第三方 .so 里有 NDK r22 时代的（quickbird opencv 4.5.3 就是），
+  # PT_LOAD 的 p_align 还是 0x1000，系统每次启动都弹「不符合 16 KB 对齐要求」。
+  # 重排段偏移把这件事一次性做掉，幂等——已经合规的库原样不动。
+  python3 tools/elf_pad_16k.py "$OUT"/apk/lib/$ABI/*.so || warn "elf_pad_16k failed; the 16 KB dialog may come back"
   (cd "$OUT/apk" && zip -q -X -r "$OLDPWD/$OUT/apk/unaligned.apk" "lib/$ABI")
 fi
 if [ -d assets ] && [ -n "$(ls -A assets 2>/dev/null)" ]; then

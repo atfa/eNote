@@ -11,10 +11,16 @@
   **PaddleOCR**（PP-OCRv6 ONNX，百度 PaddleOCR Android SDK）之间切换；选 PaddleOCR 时
   可从 `Download/` 里导入模型目录（`det/inference.onnx` + `rec/inference.onnx` + `rec/inference.yml`，
   平铺三个文件也认），已在 `Download/` 里且形态正确时直接用那个目录、不再多复制一份。
-  内置 tiny 与 small 两套模型；APK 体积 **+1.1 MB**（opencv 6.30 MB + 两套模型 5.44 MB，
-  同时摘掉 vivo 那套 10.6 MB），且**复用 APK 里已有的 onnxruntime**（patch 掉 `libonnxruntime4j_jni.so`
-  的版本符号绑定，省掉第二份 6 MB 核心库）。32 张截图实测：vivo 中位 0.38 s / 8609 字，
-  PaddleOCR tiny 0.56 s / **10473 字（1.22×）**，small 1.44 s / 10211 字（1.19×）。
+  内置 **PP-OCRv6_small** 一套（用户拿真实截图比下来 small 比 tiny 准，tiny 那 5.45 MB
+  就不留在包里了；换别的 PP-OCRv6 导出走导入，不用改代码——SDK 只吃那两个 onnx 加一个 yml，
+  通道数/字典/输入尺寸都在模型文件里）。APK 体积 **+17 MB**（opencv 6.30 MB + small 模型
+  24.9 MB 压缩后 ≈ 31 MB，同时摘掉 vivo 那套 10.6 MB），且**复用 APK 里已有的 onnxruntime**
+  （patch 掉 `libonnxruntime4j_jni.so` 的版本符号绑定，省掉第二份 6 MB 核心库）。
+  32 张截图实测：vivo 中位 0.38 s / 8609 字，tiny 0.56 s / 10473 字，small 1.44 s / 10211 字。
+* **16 KB 页兼容收口**：系统每次启动弹「此应用不符合 16 KB 对齐要求」是因为 APK 里 17 个
+  `.so` 中只有 quickbird 的 `libopencv_java4.so`（NDK r22 时代）PT_LOAD 还是 0x1000 对齐。
+  `tools/elf_pad_16k.py` 把该段的文件偏移重排到 16 KB 同余位置（vaddr 全不动，代价是几 KB 填充），
+  `build.sh` 每次构建对所有预编译 `.so` 跑一遍，幂等。现在 17/17 合规。
 * **本机模型（实验性）**：AI 解析可换成手机 CPU 上跑的 MNN 模型（`localllm/`，MNN 3.6.2 +
   自研 C shim，dlopen 加载、空闲自动卸载、低内存拒载）；设置页导入 `Download/` 里的模型文件夹，
   断网可用，质量为草稿级。**从本地目录导入不再多在一份权重**：模型已经在 `Download/` 里时

@@ -134,8 +134,11 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
   UI ↔ Go 只走 HTTP，JNI 面积极小。
 * **本地 OCR 有两个引擎，设置页可切**：`OcrRouter` 读 `settings.json` 的 `ocrEngine`
   （`vivo` / `paddle`）与 `ocrModelDir`，所有调用点只问它；paddle 分支用百度 PaddleOCR Android SDK
-  （PP-OCRv6 ONNX + OpenCV，复用 APK 里的 onnxruntime，不额外带一份核心库）。内置 tiny / small
-  两套模型，也可从 `Download/` 导入模型目录（`det/` + `rec/` 形态，或平铺三个文件）。
+  （PP-OCRv6 ONNX + OpenCV，复用 APK 里的 onnxruntime，不额外带一份核心库）。内置 small 一套，
+  也可从 `Download/` 导入模型目录（`det/` + `rec/` 形态，或平铺三个文件）——换模型不需要改代码，
+  通道数 / 字典 / 输入尺寸都在模型自己的文件里。
+* **原生库的 16 KB 页兼容在构建时保证**：`tools/elf_pad_16k.py` 检查每个预编译 `.so` 的 PT_LOAD
+  （`p_align ≥ 16384` 且 `vaddr-offset` 对 16384 取零），不合规的重排段偏移，`build.sh` 自动跑。
 * **OCR / 语音都在 Java 侧、入库前完成**：`ShareActivity` / 图片选择器 / `重新识别*` 都先在本机
   跑识别，把文本连同媒体路径交给 Go 的 `enqueue`。Go 的 worker 从不回调 Java，所以不会有跨语言死锁。
 * **语音**：`SttHelper` 边录边写 16 kHz WAV，PCM 喂 sherpa-onnx（SenseVoice-Small int8），
