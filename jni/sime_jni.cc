@@ -6,7 +6,7 @@
 // process-wide vector and read back through typed accessors, so no String[]
 // marshalling happens per keystroke.
 
-// pi-lens-ignore: clang:pp_hash_error
+// pi-lens-ignore: clang:pp_hash_error, clang:pp_file_not_found
 #include "sime.h"
 
 #include <jni.h>

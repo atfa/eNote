@@ -5,8 +5,13 @@
 「标题 / 正文 / 标签 / 带截止时间的待办 / 关键信息」。
 全部构建、签名、安装、测试都在这台手机的 Termux 里完成，没有 PC、没有 Gradle、没有 Android Studio。
 
-包名 `dev.xduo.enote`，显示名 `懒得记`，minSdk 26，targetSdk 33，只打包 arm64-v8a，
-APK ≈ 30 MB（内含本机 OCR / 语音识别 / 本机模型三套推理运行时）。
+包名 `dev.xduo.enote`，显示名 `懒得记`，minSdk 26，targetSdk 33（编译符号表用 API 36，见 app.env 的
+`COMPILE_API`），只打包 arm64-v8a，APK ≈ 88 MB（内含本机 OCR / 语音识别 / 本机模型三套推理运行时）。
+
+**输入法子模块**：原独立 app「懒得敲」（`io.github.atfa.lazytype`）整块并入为本 app 的子模块，
+包名原样保留。同一个 APK 里：拼音键盘（`LazyIme`，设置里选为默认输入法即可用）、内嵌的离线
+语音面板、键盘收起回切的无障碍服务、保活服务。语音引擎 / MNN 润色与笔记侧共用同一份原生库，
+APK 里只存一份。
 
 ---
 
@@ -252,22 +257,26 @@ Vue 支持 dev 构建调试：私有目录放 `enote/.vuedev` 自动带 `?vue=de
 ## 7. 文件结构
 
 ```
-app.env                 配置（包名 / Activity / Go 模块 / so 名）
-AndroidManifest.xml     分享 intent-filter、singleTop、明文流量
+app.env                 配置（包名 / Activity / Go 模块 / so 名 / 编译期 API）
+AndroidManifest.xml     分享 intent-filter、singleTop、明文流量 + 输入法子模块组件
 build.sh                Go → .so → javac → d8 → aapt2 → zipalign → apksigner（会顺带编 localllm shim）
 install.sh              root 静默装；无 root / Shizuku 时拉起系统安装器
 test.sh                 端到端验收测试
 vd.sh / screen.sh / probe.sh / log.sh   后台屏、截图、存活检查、日志
 lib/                    构建脚本共用的工具函数（来自 dev-apk-on-android skill）
-libs/                   编进 APK 的 jar（sherpa-onnx + kotlin-stdlib）
+libs/                   编进 APK 的 jar（sherpa-onnx + kotlin-stdlib + Shizuku 客户端）
 gen_icon.py             图标几何单一来源（矢量 XML + PNG 一起出）
 src/dev/xduo/enote/     Java 壳（17 个类）
+src/io/github/atfa/lazytype/  输入法子模块（原 lazytype 独立 app，包名原样保留）
 src/com/vivo/aiocr/general/   vivo OCR SDK 封装
+jni/                    输入法两个 JNI 壳（sime 拼音 / polish 润色）；tools/ime-native.sh 编进 jniLibs
 go/                     Go 业务层 + ui/（内嵌 UI）+ icon.png（go:embed）
 localllm/               本机模型：C shim、MNN 依赖获取与构建脚本（见 localllm/README.md）
-res/                    启动器图标（由 gen_icon.py 生成）
+res/                    资源（启动器图标由 gen_icon.py 生成；lazytype_* 是输入法子模块的）
 assets/mdl_ocr/         OCR 模型（9 MB）
-jniLibs/arm64-v8a/      三套推理运行时 .so（≈ 43 MB）
+assets/sime/ assets/pinyin/   输入法词典（SHA 固定）与音节表
+jniLibs/arm64-v8a/      推理运行时 .so（OCR / sherpa / MNN / sime / polish）
+ime-tests/              输入法的 27 个桌面 JVM 测试；tools/ime_test.sh 在整包 classes 上跑
 tools/                  ui_test.js 静态闸门、截图脚本等
 docs/shots/             README 截图
 .agents/skills/         构建这套 APK 的技能（dev-apk-on-android）
