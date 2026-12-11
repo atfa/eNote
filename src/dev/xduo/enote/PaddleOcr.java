@@ -90,6 +90,9 @@ public class PaddleOcr {
         this.ctx = ctx;
         this.variant = variant;
         this.modelDir = modelDir;
+        // 未加载时也要说得出这是哪套模型：验收 hook 就是在这儿读的，
+        // 只报「未初始化」的话切到 small 目录也看不出差别。
+        this.info = "ppocr-" + variant + "，未加载";
     }
 
     /** modelDir 为空时返回 asset 相对路径，否则返回目录里的绝对路径。 */
@@ -106,9 +109,13 @@ public class PaddleOcr {
         return info;
     }
 
-    /** 引擎叫什么（日志用）：内置模型显示 variant，导入目录显示目录名。 */
+    /**
+     * 这套模型叫什么（日志与设置页都用它）：内置模型显示 variant（tiny / small），
+     * 导入目录显示目录名。forDir 本来就把目录名当 variant 传进来，所以这里不要再
+     * 拼一次「@目录名」——那会长成 "small@small"。
+     */
     public String variantName() {
-        return modelDir == null ? variant : variant + "@" + modelDir.getName();
+        return variant;
     }
 
     /** 只把模型加载起来（不识别），开机预热用。 */
@@ -149,8 +156,7 @@ public class PaddleOcr {
                 model("rec/inference.yml"));
         coldMs = System.currentTimeMillis() - t0;
         engine = e;
-        info = "ppocr-" + (modelDir == null ? variant : variant + "@" + modelDir.getName())
-                + ", threads=" + threads;
+        info = "ppocr-" + variantName() + ", threads=" + threads;
         try {
             // 引擎信息要回到设置页那张卡（Go 的 ocrInfo），跟 vivo 引擎同一条上报路。
             Bridge.nativeSetOcr(true, info);

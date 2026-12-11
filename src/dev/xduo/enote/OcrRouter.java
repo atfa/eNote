@@ -37,7 +37,8 @@ final class OcrRouter {
     }
 
     /** 导入的模型目录（空 = 用 APK 内置 assets/paddle/&lt;variant&gt;）。 */
-    private static synchronized String modelDir(Context c) {
+    /** 设置页里的模型目录（对包外可见：日志/自检 hook 要用同一个来源）。 */
+    public static synchronized String modelDir(Context c) {
         return settings(c).optString("ocrModelDir", "");
     }
 

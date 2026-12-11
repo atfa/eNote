@@ -1410,7 +1410,13 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("engine", OcrRouter.engineName(MainActivity.this));
-            o.put("paddleInfo", PaddleOcr.get(MainActivity.this, PaddleOcr.defaultVariant()).getInfo());
+            // 导入目录优先：用户切到 small 目录后，这条要报的是那套模型，不是内置 tiny。
+            String dir = OcrRouter.modelDir(MainActivity.this);
+            java.io.File d = dir == null || dir.isEmpty() ? null : new java.io.File(dir);
+            PaddleOcr p = d != null && d.isDirectory()
+                    ? PaddleOcr.forDir(MainActivity.this, d)
+                    : PaddleOcr.get(MainActivity.this, PaddleOcr.defaultVariant());
+            o.put("paddleInfo", p.getInfo());
             return o.toString();
         } catch (Throwable t) {
             return "{\"error\":\"" + t + "\"}";
