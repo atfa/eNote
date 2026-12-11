@@ -77,7 +77,7 @@ final class SimeEngine {
                     System.loadLibrary("lazytype_sime");
                     libLoaded = true;
                 } catch (Throwable e) {
-                    Log.i(TAG, "sime-library-missing");
+                    Log.i(TAG, "sime-library-missing " + e);
                     return false;
                 }
             }
