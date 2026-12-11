@@ -66,14 +66,58 @@ final class PolishModel {
         return lack;
     }
 
-    static File dir(Context context) { return new File(context.getFilesDir(), "polish"); }
+    /**
+     * The folder the engine reads from. Last explicit import wins (private copy); otherwise the
+     * keyboard shares the note side's local LLM folder — on this device the two products
+     * shipped the same Qwen3.5 export (llm.mnn / llm.mnn.weight are byte-identical), so one
+     * copy of the weights serves both. Falls back to the (possibly empty) private dir so the
+     * import page can still report what is missing.
+     */
+    static File dir(Context context) {
+        File priv = new File(context.getFilesDir(), "polish");
+        if (complete(priv)) return priv;
+        File shared = noteModelDir(context);
+        return shared != null ? shared : priv;
+    }
 
-    static boolean installed(Context context) {
-        File dir = dir(context);
-        if (!new File(dir, MARK).isFile()) return false;
+    /** files/enote/settings.json → localModelDir, when it holds everything the engine needs. */
+    private static File noteModelDir(Context c) {
+        try {
+            File cfg = new File(c.getFilesDir(), "enote/settings.json");
+            if (!cfg.isFile()) return null;
+            byte[] raw = new byte[(int) cfg.length()];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(cfg)) {
+                int got = 0;
+                while (got < raw.length) {
+                    int n = in.read(raw, got, raw.length - got);
+                    if (n < 0) break;
+                    got += n;
+                }
+            }
+            String p = new JSONObject(new String(raw, "UTF-8")).optString("localModelDir");
+            if (p.isEmpty()) return null;
+            File d = new File(p);
+            return complete(d) ? d : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Everything the engine needs is present and the weights are not a half-finished download. */
+    private static boolean complete(File dir) {
         for (String name : REQUIRED) if (!new File(dir, name).isFile()) return false;
         if (tokenizer(dir) == null) return false;
         return new File(dir, "llm.mnn.weight").length() >= WEIGHT_MIN;
+    }
+
+    /** True when the engine reads the shared note-side folder instead of the private import. */
+    static boolean usingShared(Context context) {
+        File priv = new File(context.getFilesDir(), "polish");
+        return !complete(priv) && noteModelDir(context) != null;
+    }
+
+    static boolean installed(Context context) {
+        return complete(dir(context));
     }
 
     private static File tokenizer(File dir) {
@@ -93,7 +137,8 @@ final class PolishModel {
 
     /** Appends the config keys the polish engine relies on; kept here so the model stays a plain HF download. */
     static void remove(Context context) {
-        File dir = dir(context);
+        // Shared mode: the private copy is only a leftover duplicate — delete just that.
+        File dir = usingShared(context) ? new File(context.getFilesDir(), "polish") : dir(context);
         clear(dir);
         dir.delete();
     }
@@ -155,8 +200,13 @@ final class PolishModel {
                     json.remove(key);
                 }
             }
-            try (OutputStream out = new FileOutputStream(config)) {
-                out.write(json.toString().getBytes("UTF-8"));
+            String patched = json.toString();
+            // Idempotent: only write when the file would actually change, so the shared
+            // note-side folder keeps its mtime across keyboard launches.
+            if (!patched.equals(text)) {
+                try (OutputStream out = new FileOutputStream(config)) {
+                    out.write(patched.getBytes("UTF-8"));
+                }
             }
             // Read it back: a config with no is_visual key at all (the smaller exports) must count as text-only,
             // otherwise the import rejects the very export that needs no vision stripping.

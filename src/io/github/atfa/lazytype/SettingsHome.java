@@ -177,7 +177,8 @@ final class SettingsHome extends SettingsPage {
                 installed ? R.color.ok : R.color.warn);
         polishLevel.setSummary(host, SettingsActivity.polishStrengthLabel(host), 0);
         if (PolishModel.installed(host)) {
-            polishModel.setSummary(host, "已导入 · " + PolishModel.bytes(host) / (1024 * 1024) + " MB", R.color.ok);
+            polishModel.setSummary(host, "已导入 · " + PolishModel.bytes(host) / (1024 * 1024) + " MB"
+                    + (PolishModel.usingShared(host) ? " · 与笔记共用" : ""), R.color.ok);
         } else {
             polishModel.setSummary(host, "未导入 · 点此下载或导入", R.color.warn);
         }

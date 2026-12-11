@@ -138,6 +138,10 @@ final class PolishEngine {
     private void open(File dir) {
         long started = System.currentTimeMillis();
         String report;
+        // Shared note-side folders keep their export's vision-tower config verbatim; the engine
+        // would ask for a visual.mnn the text-only export never ships. Patching is idempotent
+        // and only writes when the file actually changes (private imports arrive pre-patched).
+        PolishModel.patchModelConfig(dir);
         if (!PolishNative.load()) {
             report = "{\"error\":\"native-load-failed\"}";
         } else {
