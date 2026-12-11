@@ -157,6 +157,20 @@ fi
 if [ -d "jniLibs/$ABI" ] && [ -n "$(ls -A jniLibs/$ABI 2>/dev/null)" ]; then
   mkdir -p "$OUT/apk/lib/$ABI"
   cp "jniLibs/$ABI"/*.so "$OUT/apk/lib/$ABI/"
+  # 两份 libc++：MNN 3.6.2 的预编译库要 sstream/filebuf/verbose_abort 一族实现（只有
+  # MNN 时代那份 libc++ 有），quickbird opencv 4.5.3 要 __sfp_handle_exceptions（只有较新的
+  # 那份有）。平台里 n1..n10 没有一份两边都齐，所以 MNN 全家指向 libcxx_shared.so，
+  # opencv 继续用 libc++_shared.so。shim 每次重编，改指要在拷贝之后做。
+  if [ ! -f "jniLibs/$ABI/libcxx_shared.so" ] && \
+     [ -f "localllm/deps/lib/$ABI/libc++_shared.ndk26.so.bak" ]; then
+    cp "localllm/deps/lib/$ABI/libc++_shared.ndk26.so.bak" "jniLibs/$ABI/libcxx_shared.so"
+    echo "==> libcxx_shared.so: 从 localllm/deps 补上（MNN 时代那份 libc++）"
+  fi
+  python3 tools/elf_libcxx_alias.py "$OUT"/native/libenote_llm.so \
+    jniLibs/$ABI/libllm.so jniLibs/$ABI/libMNN.so jniLibs/$ABI/libMNN_Express.so \
+    jniLibs/$ABI/libMNN_CL.so jniLibs/$ABI/libMNN_Vulkan.so \
+    jniLibs/$ABI/libMNNOpenCV.so jniLibs/$ABI/libMNNAudio.so \
+    jniLibs/$ABI/libcxx_shared.so 2>/dev/null || true
   # 16 KB 页兼容：预编译的第三方 .so 里有 NDK r22 时代的（quickbird opencv 4.5.3 就是），
   # PT_LOAD 的 p_align 还是 0x1000，系统每次启动都弹「不符合 16 KB 对齐要求」。
   # 重排段偏移把这件事一次性做掉，幂等——已经合规的库原样不动。

@@ -17,6 +17,16 @@
   24.9 MB 压缩后 ≈ 31 MB，同时摘掉 vivo 那套 10.6 MB），且**复用 APK 里已有的 onnxruntime**
   （patch 掉 `libonnxruntime4j_jni.so` 的版本符号绑定，省掉第二份 6 MB 核心库）。
   32 张截图实测：vivo 中位 0.38 s / 8609 字，tiny 0.56 s / 10473 字，small 1.44 s / 10211 字。
+* **修回本机模型引擎（MNN）**：它在接 PaddleOCR 的那次改动里坏了，而且坏得隐蔽——
+  `dlopen` 报 `cannot locate symbol _ZTTV…basic_ostringstream`，设置页只显示"引擎不可用"。
+  根因是**一份 libc++ 喂不了两家人**：MNN 3.6.2 预编译库要 sstream / filebuf /
+  `__libcpp_verbose_abort` 一族实现，quickbird opencv 4.5.3 要 `__sfp_handle_exceptions`，
+  而手机平台上 10 份 libc++（`libc++_shared_n1..n10`）没有一份两边都齐。为 opencv 换成新版
+  libc++ 之后 MNN 就断供了。现在两份都带：MNN 全家指向 `libcxx_shared.so`（MNN 时代那份），
+  opencv 用 `libc++_shared.so`（新版），`tools/elf_libcxx_alias.py` 做等长 soname 替换（幂等、
+  不动布局、文件大小不变）。shim 另外去掉了 `<sstream>` 依赖（改手写 JSON + 自定义 streambuf），
+  自身从 34,840 → 31,848 字节。实测：`available: true`，生成正常
+  （"你好！我是一个专注于本地化、轻量级的AI助手…"）。APK +0.7 MB。
 * **16 KB 页兼容收口**：系统每次启动弹「此应用不符合 16 KB 对齐要求」是因为 APK 里 17 个
   `.so` 中只有 quickbird 的 `libopencv_java4.so`（NDK r22 时代）PT_LOAD 还是 0x1000 对齐。
   `tools/elf_pad_16k.py` 把该段的文件偏移重排到 16 KB 同余位置（vaddr 全不动，代价是几 KB 填充），

@@ -25,7 +25,7 @@
 #include <chrono>
 #include <memory>
 #include <mutex>
-#include <sstream>
+#include <streambuf>
 #include <string>
 
 #include <llm.hpp>
@@ -33,6 +33,32 @@
 namespace {
 
 using MNN::Transformer::ChatMessages;
+
+/**
+ * 把 ostream 写进来的内容收进一个 string，替掉 std::stringstream。
+ *
+ * 为什么不用 stringstream：APK 里只有一份 libc++_shared.so，而它的两个消费者要的东西不一样——
+ * quickbird 的 opencv 4.5.3 要 `__sfp_handle_exceptions`，MNN 时代的库要 sstream 那一族的
+ * VTT/VTV 表（basic_stringstream / basic_ostringstream / basic_stringbuf::str）。
+ * 手机上 10 份平台 libc++（libc++_shared_n1..n10）里没有任何一份同时有这两样：
+ * sfp 在 n3/n5，VTT 在 n2/n4/n6/n8。原来 APK 里带的是 MNN 时代那份（有 VTT、没 sfp），
+ * 为了 opencv 换成 n5 之后，shim 就在 dlopen 时报 "cannot locate symbol _ZTTV...ostringstream"。
+ * 与其再塞第二份 libc++（两份各自的静态状态更容易出事），不如让这 34 KB 的 shim 自己不用它们。
+ */
+class SinkBuf : public std::streambuf {
+public:
+  std::string text;
+
+protected:
+  std::streamsize xsputn(const char* s, std::streamsize n) override {
+    text.append(s, (size_t) n);
+    return n;
+  }
+  int_type overflow(int_type c) override {
+    if (c != traits_type::eof()) text.push_back((char) c);
+    return c;
+  }
+};
 using MNN::Transformer::Llm;
 using MNN::Transformer::LlmContext;
 using MNN::Transformer::LlmStatus;
@@ -123,12 +149,15 @@ ENOTE_API int32_t enote_llm_load(const char* config, int32_t threads, int32_t ma
         return fail(err, cap, "createLLM 未知异常");
     }
     if (g_llm == nullptr) return fail(err, cap, "createLLM 失败（配置读不出来或模型文件缺失）");
-    std::ostringstream extra;
-    extra << "{\"async\":false,\"thread_num\":" << threads
-          << ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.05"
-          << ",\"max_new_tokens\":" << maxTokens
-          << ",\"jinja\":{\"context\":{\"enable_thinking\":false}}}";
-    g_llm->set_config(extra.str());
+    // 手写而不是 ostringstream：见上面 SinkBuf 的注释（少依赖 sstream 一族符号）。
+    char cfg[512];
+    snprintf(cfg, sizeof cfg,
+             "{\"async\":false,\"thread_num\":%d"
+             ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.05"
+             ",\"max_new_tokens\":%d"
+             ",\"jinja\":{\"context\":{\"enable_thinking\":false}}}",
+             threads, maxTokens);
+    g_llm->set_config(cfg);
     bool ok = false;
     try {
         ok = g_llm->load();
@@ -171,7 +200,8 @@ ENOTE_API int32_t enote_llm_generate(const char* system, const char* user, int32
     const_cast<LlmContext*>(context)->status = LlmStatus::RUNNING;
     g_generating.store(1);
     long long t0 = now_ms();
-    std::stringstream stream;
+    SinkBuf sink;
+    std::ostream stream(&sink);
     try {
         g_llm->response(messages, &stream, "<eop>", maxTokens);
     } catch (const std::exception& e) {
@@ -189,7 +219,7 @@ ENOTE_API int32_t enote_llm_generate(const char* system, const char* user, int32
         const_cast<LlmContext*>(context)->status = LlmStatus::RUNNING;
         return fail(err, cap, "已取消");
     }
-    std::string text = stream.str();
+    std::string text = sink.text;
     strip_end_token(text);
     int32_t n = (int32_t) text.size();
     if (n > outCap - 1) n = outCap - 1;
