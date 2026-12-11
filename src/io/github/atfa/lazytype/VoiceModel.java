@@ -32,7 +32,13 @@ final class VoiceModel {
 
     interface Progress { void update(String text); }
 
-    static File dir(Context c) { return new File(c.getFilesDir(), "sensevoice-v1"); }
+    /**
+     * The one shared model folder for the whole APK: the note side (dev.xduo.enote.SttEngine)
+     * resolves the same directory with the same pinned SHA-256 / sizes, so a download or import
+     * here serves both the keyboard's microphone and the note voice memos — one engine,
+     * one copy of the 229 MB weights. (It used to be sensevoice-v1, a second copy.)
+     */
+    static File dir(Context c) { return new File(c.getFilesDir(), "stt-sensevoice"); }
 
     static boolean installed(Context c) {
         File d = dir(c);

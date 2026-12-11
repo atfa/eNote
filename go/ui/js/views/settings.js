@@ -132,7 +132,7 @@ export const SettingsSheetView = {
 </div>
 <div class="pgroup">外观</div>
 <div class="card"><div class="seg" style="margin-top:var(--s0)"><button v-for="t in themes" :key="t.m" :class="t.cls" @click="H.setTheme(t.m)"><ico :n="t.icon"/>{{ t.label }}</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">默认亮色；选「跟随系统」时随手机夜间模式切换，状态栏与导航栏同步变色</div></div>
-<div class="pgroup">AI 模型</div>
+<div class="pgroup">模型与引擎</div>
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)"><div><b>启用 AI 解析</b><div class="fhint">关闭后只保存原文</div></div>
   <van-switch :class="aiSwCls" :model-value="s.useAI" @update:model-value="H.toggleAI"/></div>
@@ -195,6 +195,7 @@ export const SettingsSheetView = {
   <div v-if="oa.error" class="body" role="status">{{ oa.error }}</div>
   <div id="llmOut"><div class="body" v-if="llmBusy"><span class="spin"></span> 连接中…</div><div class="body" v-else-if="llmLine" style="margin-top:var(--s2)">{{ llmLine }}<br>{{ llmBody }}</div></div>
 </div>
+<div class="card"><settings-stt-card :i="i"/></div>
 <div class="pgroup">采集</div><div class="card"><kv-row k="剪贴板暂存" v="前台自动 + 顶栏按钮手动" vstyle="color:var(--acc2)"/><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">打开 app 时自动暂存剪贴板里的文字；在别的 app 复制后切回「懒得记」即可看到，顶栏剪贴板按钮也可以随时手动收一条。Android 10+ 只允许有焦点的窗口读剪贴板，刚点通知进来时系统会拒读，app 会等拿到焦点重试。点「解析」才发到大模型，之前内容不会离开本机。</div></div>
 <div class="pgroup">截图捕获</div>
 <div class="card mine-actions">
@@ -208,7 +209,6 @@ export const SettingsSheetView = {
   <stats-li icon="keyboard" title="键盘设置" sub="开启 / 关闭懒得记键盘 · 键位、词典与离线润色在键盘自己的设置页" @go="H.imeSheet()"/>
 </div>
 <div class="pgroup">本地 OCR</div><div class="card"><settings-ocr-card :i="i"/></div>
-<div class="pgroup">离线语音</div><div class="card"><settings-stt-card :i="i"/></div>
 <div class="pgroup">备份与数据</div>
 <div class="card mine-actions">
   <stats-li icon="download" title="导出 JSON" sub="备份笔记、待办与附件信息" @go="H.exportJSON()"/>
