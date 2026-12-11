@@ -48,7 +48,7 @@ window.addEventListener('unhandledrejection', function(e){
   var r = e.reason;
   console.log('JS-REJECT ' + (r && r.stack ? String(r.stack).split('\n').slice(0,6).join(' | ') : String(r)));
 });
-import { Vue, nextTick, setHost, setHostKeys, mountView, mountSheet, unmountSheet, unmountAllSheets, sheetPaint, vuePaint, apps, sheetApps } from './vue.js'
+import { setHost, setHostKeys, sheetPaint, apps, sheetApps } from './vue.js'
 /* 外壳（步骤 15）：顶栏 / 底栏+fab / 弹层宿主 / 对话框 / toast 的组件与它们读的 reactive 状态表。
    shell.js 只依赖 vue.js，不反向读 app.js 的状态（事件走下面的 setHost），所以没有循环导入。 */
 import { shell, mountShell } from './shell.js'
@@ -57,18 +57,17 @@ import { MISSED, loadMissed, missedSheet, missedDone, missedGoTodos, missedDismi
          from './missedflow.js'
 import { LLMTEST, testLLM, LOGDATA, DEBUGDATA, showLog, showDebug, refreshDebug } from './logflow.js'
 import { setTab, moveInd, tabPick, brandGo, fabAct, fabHold } from './tabflow.js'
-import { expand, toggle, todoEnterCls, clearEnter, enterCls, clearSeen, delTodo,
-         reparse, delNote, deleteNoteNow, openNoteDetail, reocr, revoice, toggleAI,
-         ANIMLOCK } from './noteflow.js'
+import { expand, toggle, enterCls, clearSeen, delTodo,
+         reparse, delNote, deleteNoteNow, openNoteDetail, reocr, revoice, toggleAI } from './noteflow.js'
 import { todoRowCls, notesFiltered, groupTodos, rank, hit } from './listflow.js'
-import { now, fmtTime, relTime } from './timeflow.js'
-import { toast, api, apiTimeout, errText, REQ_TIMEOUT_MS, setApiFail, apiFail } from './netflow.js'
-import { $, clip, esc, ic } from './domutil.js'
+import { now, fmtTime } from './timeflow.js'
+import { toast, api, setApiFail, apiFail } from './netflow.js'
+import { clip, esc, ic } from './domutil.js'
 import { watchKeyboard } from './keyboard.js'
 import { lockSelection } from './noselect.js'
-import { panes, paneBuilt, paneDirty, tabScroll, paneFor, invalidatePanes,
+import { paneBuilt, paneDirty, tabScroll,
          showPane, VUE_VIEWS, VUE_SHEETS } from './panes.js'
-import { render, afterPaint, markReady, syncExpand, strip, paintStatus,
+import { render, markReady, strip, paintStatus,
          setReadyResolve, hasFirstPainted } from './renderflow.js'
 import { refresh } from './pollflow.js'
 import { S, syncBox, TAB, QB, OPENB, REMIND, STERR, SRERR, SHEETARGB, reassign } from './statebox.js'
@@ -78,17 +77,17 @@ import './selfcheck.js'
    轮询降级为 30s 心跳（见下方 setInterval）+ onAppResume 兜底。 */
 import './bus.js'
 import { SR, SRK, searchNow, searchInput, searchClear } from './searchflow.js'
-import { FORMS, formSet, addSheet, addNote, addTodoSheet, addTodo, DRAFTMEDIA,
+import { FORMS, formSet, addNote, addTodoSheet, addTodo, DRAFTMEDIA,
          draftHasContent, pickDraftImage, pickDraftFile, removeDraftFile } from './addflow.js'
 import { dialog, closeDlg, askDel, uiDialog, uiBackKey } from './dlgflow.js'
-import { pageSheetVue, sheetVue, closeSheet, sheetLeft, closeSubSheet, subSheetLeft } from './sheetflow.js'
-import { openNote, openTodo, openTodoFocus, jump, dueMs, toCalendar, toAlarm }
+import { pageSheetVue, closeSheet, sheetLeft, closeSubSheet, subSheetLeft } from './sheetflow.js'
+import { openNote, openTodo, jump, dueMs, toCalendar, toAlarm }
          from './openflow.js'
-import { prefs, P, prefQS, flattenPrefs, savePrefs, CUR, themeOf, applyTheme, setTheme }
+import { prefs, P, savePrefs, setTheme }
          from './prefsflow.js'
-import { cdText, cdCls, syncReminders, exactGranted, askExact, notifyGranted, askNotify, testNotify, testNotifyDelayed, openNotifySettings,
+import { cdText, cdCls, exactGranted, askExact, notifyGranted, askNotify, testNotify, testNotifyDelayed, openNotifySettings,
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
-import { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
+import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
@@ -110,13 +109,13 @@ import { STT, voiceDown, voiceClick, voiceStop, voiceUndo,
          voicePlay, voiceDelSeg, voiceOrganize,
          voiceOrganizedEdit, voiceUseOriginal } from './voiceflow.js'
 import { CLIP, openClip, importClip, clipItemCls, clipPrevText, clipThumbText, clipMetaText,
-         clipSheet, loadClips, clipPick, clipSelAll, clipDel, clipDelSel,
+         clipSheet, clipPick, clipSelAll, clipDel, clipDelSel,
          clipParse } from './clipflow.js'
 import { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, shotFlags, shotGo, shotSetup, askShotPerm,
          shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, doImportShots, shotOverlay, shotOvlSub,
          folderSheet, folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter,
          folderSave, shotIntroOnce, scanShotsNow, rescanShots,
-         loadShots, shotIgnoreSel, clearShots } from './shotflow.js'
+         shotIgnoreSel, clearShots } from './shotflow.js'
 /* 响应式盒子层（syncBox / TAB / QB / OPENB / REMIND / STERR / SRERR / SHEETARGB）与 S、
    reassign 一起搬进 js/statebox.js（P14 S6 步骤 53）：盒子先于本文件求值，
    「盒子必须早于第一次读它」那条硬要求由 ESM 的 import 顺序保证。 */
