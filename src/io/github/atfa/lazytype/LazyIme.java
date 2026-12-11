@@ -622,6 +622,20 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
                 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         window.setAttributes(params);
+        // Edge-to-edge for the IME window even when the app's targetSdk predates enforcement
+        // (eNote targets 33): without this the window manager pads the input area by the
+        // navigation-bar inset AND LetterKeyboard pads again for it, and the keyboard grows a
+        // dead band above the gesture pill. Fitting inside the bars is this window's own job —
+        // the 26dp bottom padding in LetterKeyboard already keeps keys clear of the pill.
+        if (Build.VERSION.SDK_INT >= 30) {
+            try { window.setDecorFitsSystemWindows(false); } catch (Throwable ignored) {}
+        }
+        // Same window, same problem as the cutout: with targetSdk 33 the framework draws an
+        // opaque navigation-bar background (white-ish on vivo) under our keyboard, while the
+        // panel below it is dark. Edge-to-edge makes the nav area transparent and the IME's
+        // own windowBackground (jade gradient via the keyboard view) shows through.
+        window.setStatusBarColor(0x00000000);
+        window.setNavigationBarColor(0x00000000);
     }
 
     /**
