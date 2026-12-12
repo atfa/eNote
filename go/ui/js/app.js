@@ -89,15 +89,15 @@ import { cdText, cdCls, exactGranted, askExact, notifyGranted, askNotify, testNo
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
+         aiSheet, bgSheet, featSheet, featNoteSheet,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
 import { imeOn, imeSelected, imeSheet, toggleIme, imeSetDefault, openImePage } from './imesetflow.js'
 import { testLocal, importModelFolder } from './localllmflow.js'
-/* 设置页「本地 OCR」卡（ocrflow.js）：引擎开关与模型导入。它们必须同时进
-   window.__enoteActions —— 模板里是裸名调用（blocks.js 的 @click="setOcrEngine(…)"），
-   闸门⑮/① 按导出表解析，不在表里就是「点了没反应」。 */
-import { setOcrEngine, importOcrModel } from './ocrflow.js'
+/* 设置页「本地 OCR」卡（ocrflow.js）：模型导入。它必须进 window.__enoteActions ——
+   blocks.js 里的导入按钮是裸名调用，闸门⑮/① 按导出表解析。 */
+import { importOcrModel } from './ocrflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -272,6 +272,7 @@ var HOST = setHost({
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
+  aiSheet: aiSheet, bgSheet: bgSheet, featSheet: featSheet, featNoteSheet: featNoteSheet,
   imeOn: imeOn, imeSelected: imeSelected, imeSheet: imeSheet, toggleIme: toggleIme, openImePage: openImePage,
   imeSetDefault: imeSetDefault,
   sttDownload: sttDownload,
@@ -312,14 +313,21 @@ var HOST_KEYS = {
   'sheet:clip': ['clipDel', 'clipDelSel', 'clipError', 'clipItemCls', 'clipList', 'clipLoading',
     'clipMetaText', 'clipParse', 'clipPick', 'clipPrevText', 'clipSel',
     'clipSelAll', 'clipThumbText'],
-  /* sheet:settings 组件根 SettingsSheetView，31 个 key（P19 接管截图捕获 / 备份与数据 /
-     运行与诊断三组，入口是我的页右上角的齿轮） */
-  'sheet:settings': ['S', 'SHOTFLAGS', 'SFORM', 'aboutSheet', 'askBattery', 'askExact', 'askNotify',
-    'batteryIgnoring', 'clearAllNotes', 'clearShots', 'exactGranted', 'exportJSON', 'folderSheet',
-    'formInput', 'importJSON', 'imeSheet', 'keepAliveOn', 'llmTest', 'notifyGranted', 'openNotifySettings',
-    'remindPending', 'rescanShots', 'saveSettings', 'scanShotsNow', 'setTheme', 'shotSheet',
-    'showDebug', 'showLog', 'sttDownload', 'sttRedownload', 'sttCancel', 'testLLM', 'testNotify', 'testNotifyDelayed', 'toggleAI',
-    'toggleKeepAlive'],
+  /* sheet:settings 组件根 SettingsSheetView（四模块入口列表，2026-12-12 重排），6 个 key */
+  'sheet:settings': ['aboutSheet', 'aiSheet', 'bgSheet', 'batteryIgnoring', 'featSheet', 'keepAliveOn'],
+  /* sheet:ai 组件根 AiSettingsView（引擎与模型域：大语言模型 / 语音 / OCR），
+     含 blocks 闭包里 SettingsSttCard 的 sttDownload / sttRedownload / sttCancel */
+  'sheet:ai': ['S', 'SFORM', 'formInput', 'llmTest', 'saveSettings',
+    'sttCancel', 'sttDownload', 'sttRedownload', 'testLLM', 'toggleAI'],
+  /* sheet:bg 组件根 BgSettingsView（后台运行域），5 个 key */
+  'sheet:bg': ['askBattery', 'askNotify', 'batteryIgnoring', 'keepAliveOn', 'toggleKeepAlive'],
+  /* sheet:feat 组件根 FeatSheetView（功能域：笔记 / 输入法两个子模块入口），2 个 key */
+  'sheet:feat': ['featNoteSheet', 'imeSheet', 'imeOn', 'imeSelected'],
+  /* sheet:featnote 组件根 NoteFeatSheetView（笔记子模块：外观 / 提醒 / 采集 / 截图 / 备份 / 用法） */
+  'sheet:featnote': ['SHOTFLAGS', 'S', 'askExact', 'askNotify', 'clearAllNotes', 'clearShots',
+    'exportJSON', 'exactGranted', 'folderSheet', 'importJSON', 'notifyGranted',
+    'remindPending', 'rescanShots', 'scanShotsNow', 'setTheme', 'shotSheet',
+    'openNotifySettings', 'testNotify', 'testNotifyDelayed'],
   /* sheet:sort     组件根 SortSheetView，5 个 key */
   'sheet:sort': ['P', 'closeSheet', 'resetPrefs', 'setPref', 'tab'],
   /* sheet:missed   组件根 MissedSheetView，10 个 key */
@@ -339,8 +347,8 @@ var HOST_KEYS = {
   'sheet:noteDetail': ['SR', 'addTodoSheet', 'cdCls', 'cdText', 'delAttach', 'delNote',
     'editNoteDescription', 'fmtTime', 'now', 'pickNoteAttachments', 'previewAttachment', 'reocr',
     'reparse', 'revoice', 'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
-  /* sheet:about  组件根 AboutSheetView，版本号直接读 Android 桥 / build.json */
-  'sheet:about': [],
+  /* sheet:about  组件根 AboutSheetView（版本与运行诊断），版本号读 Android 桥 / build.json */
+  'sheet:about': ['S', 'showDebug', 'showLog'],
   /* sheet:addtodo  组件根 AddTodoSheetView，2 个 key */
   /* sheet:addtodo  组件根 AddTodoSheetView，4 个 key（步骤 21 加 FORMS / formSet） */
   'sheet:addtodo': ['addTodo', 'formSet', 'FORMS', 'sheetArg'],
@@ -448,7 +456,7 @@ window.__enoteActions = {
      pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
   openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
   workBuddyLogin, workBuddyLogout,
-  testLocal, importModelFolder, setOcrEngine, importOcrModel,
+  testLocal, importModelFolder, importOcrModel,
   clearShots,
   setPref, setTheme, shotIgnoreSel, shotOverlay, shotOvlSub, shotPick, shotSelAll, shotSetup,
   shotGo, shotSheet, testLLM, toAlarm, toCalendar,

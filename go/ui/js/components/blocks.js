@@ -16,7 +16,7 @@ import { Vue } from '../vue.js'
 const { computed, inject, onMounted } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
 import { local, loadLocal, testLocal, importModelFolder } from '../localllmflow.js'
-import { ocr, setOcrEngine, importOcrModel, engine as ocrEngine, modelDir as ocrModelDir } from '../ocrflow.js'
+import { ocr, importOcrModel, modelDir as ocrModelDir } from '../ocrflow.js'
 
 /* 我的页顶部整块：logo + 一句话 + 右上角齿轮（.hero 这个壳也在组件里，消费方只写一个标签）。
    统计数字全部交给下面的统计卡（这一页叫「我的」，首页只讲「我是谁 / 我的数据」），
@@ -74,15 +74,12 @@ export const StatsRunCard = {
 </div>`
 };
 
-/* 设置页「本地 OCR」卡：引擎状态 + 引擎信息 + 一段说明。 */
+/* 设置页「本地 OCR」卡：引擎状态 + 引擎信息 + 一段说明（只剩 PaddleOCR 一个引擎，vivo 内置已删）。 */
 export const SettingsOcrCard = {
   name: 'SettingsOcrCard',
   components: { KvRow, OcrReady },
   setup(){
     const H = inject('H');
-    /* 引擎与模型目录都是 S.settings 的投影：Go 的 normalize 会把不认识的值收回 vivo，
-       所以这里只读不兜底，显示的和存的是同一个来源。 */
-    const eng = computed(() => ocrEngine());
     const dir = computed(() => ocrModelDir());
     const dirName = computed(() => {
       const d = dir.value; if (!d) return '';
@@ -94,17 +91,12 @@ export const SettingsOcrCard = {
       if (s?.state === 'copying') return '正在复制模型…';
       return '';
     });
-    return { H, ocr, eng, dir, dirName, busyText, setOcrEngine, importOcrModel };
+    return { H, ocr, dir, dirName, busyText, importOcrModel };
   },
   template: `
 <kv-row k="引擎状态"><ocr-ready :ready="H.S.ocrReady"/></kv-row>
-<kv-row k="引擎信息">{{ H.S.ocrInfo || 'vivo 离线 OCR' }}</kv-row>
-<div class="seg" aria-label="OCR 引擎" style="margin-top:var(--s2)">
-  <button :class="eng==='vivo'?'on':''" :disabled="ocr.busy" @click="setOcrEngine('vivo')">vivo 内置</button>
-  <button :class="eng==='paddle'?'on':''" :disabled="ocr.busy" @click="setOcrEngine('paddle')">PaddleOCR</button>
-</div>
-<div class="fhint" v-if="eng==='paddle'">PP-OCRv6 small：认字比 vivo 多、略慢。默认用安装包内置的模型；要用别的模型目录就在下面导入。</div>
-<div class="fhint" v-else>系统自带那套（含手写 / 竖排模型），速度快。笔记卡片上的「↻ 重新识别图片」用的也是它或 PaddleOCR，取决于上面的选择。</div>
+<kv-row k="引擎信息">{{ H.S.ocrInfo || 'PaddleOCR' }}</kv-row>
+<div class="fhint">PP-OCRv6 small：默认用安装包内置的模型；要用别的模型目录就在下面导入。</div>
 <div class="acts">
   <button class="btn pri" type="button" @click="importOcrModel()" :disabled="ocr.busy">导入 PP-OCR 模型…</button>
 </div>
@@ -139,7 +131,7 @@ export const SettingsSttCard = {
   props: ['i'],
   setup(props){ const H = inject('H'); return { H, dl: computed(() => sttDl(props.i && props.i.sttProgress)) } },
   template: `
-<kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : (dl.text || '语音引擎启动中…') }}</span></kv-row><div v-if="dl.state==='downloading'||dl.state==='verifying'" class="stt-dl"><div class="stt-dl-track"><i class="stt-dl-fill" :style="{width: dl.pct+'%'}"/></div><div class="stt-dl-meta"><span>{{ dl.pctText }}</span><span v-if="dl.sizeText">{{ dl.sizeText }}</span><span v-if="dl.speedText">{{ dl.speedText }}</span><span class="stt-dl-file">{{ dl.file }}</span><button v-if="dl.state==='downloading'" class="stt-dl-btn" type="button" @click="H.sttCancel()">停止</button></div></div><div v-else-if="dl.state==='failed'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">{{ dl.error }}</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">重试</button></div><div v-else-if="dl.state==='idle'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">模型未下载（239 MB，仅首次）</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">下载</button></div><kv-row k="引擎信息">{{ i.sttInfo || H.S.sttInfo || 'sensevoice-small-int8 / sherpa-onnx' }}</kv-row><div v-if="dl.state==='ready'" style="display:flex;justify-content:flex-end;margin-top:var(--s2)"><button class="stt-dl-btn" type="button" @click="H.sttRedownload()">删除并重下</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。这份模型与键盘里的麦克风是同一个引擎同一份权重（导入一次两边都生效）。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
+<kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : (dl.text || '语音引擎启动中…') }}</span></kv-row><div v-if="dl.state==='downloading'||dl.state==='verifying'" class="stt-dl"><div class="stt-dl-track"><i class="stt-dl-fill" :style="{width: dl.pct+'%'}"/></div><div class="stt-dl-meta"><span>{{ dl.pctText }}</span><span v-if="dl.sizeText">{{ dl.sizeText }}</span><span v-if="dl.speedText">{{ dl.speedText }}</span><span class="stt-dl-file">{{ dl.file }}</span><button v-if="dl.state==='downloading'" class="stt-dl-btn" type="button" @click="H.sttCancel()">停止</button></div></div><div v-else-if="dl.state==='failed'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">{{ dl.error }}</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">重试</button></div><div v-else-if="dl.state==='idle'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">模型未下载（239 MB，仅首次）</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">下载</button></div><kv-row k="引擎信息">{{ i.sttInfo || H.S.sttInfo || 'sensevoice-small-int8 / sherpa-onnx' }}</kv-row><div v-if="dl.state==='ready'" style="display:flex;justify-content:flex-end;margin-top:var(--s2)"><button class="stt-dl-btn" type="button" @click="H.sttRedownload()">重新下载</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。这份模型与键盘里的麦克风是同一个引擎同一份权重（导入一次两边都生效）。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
 };
 
 /* 设置页本机模型：用户只需要选择模型文件夹并试运行。 */

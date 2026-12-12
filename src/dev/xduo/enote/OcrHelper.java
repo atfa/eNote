@@ -8,156 +8,20 @@ import android.media.ExifInterface;
 import android.util.Log;
 
 import java.io.File;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 /**
- * Owns the vivo offline OCR engine (libocr_general.so + .vaimlite models unpacked from
- * assets). One serial executor: the engine is not reentrant, and sharing must never run
- * two recognitions at once.
- *
- * This is the only place that touches images: the LLM only ever sees the text produced here.
+ * OCR 的公共工具层。vivo 那套内置引擎（OcrEngine ＋ libocr_general ＋ libvcap_*）在 2026-12-12
+ * 删除：PaddleOCR 认字更多、模型可导入，两套引擎的切换收益不抵 4 MB 库和一份 engine 分发的成本。
+ * 剩下的都是与引擎无关的共享件——图片解码（降采样＋EXIF 转正）与收件箱目录。
  */
-public class OcrHelper {
+final class OcrHelper {
     static final int MAX_DIM = 2400;
 
-    public static class Out {
-        public String text = "";
-        public long ms;
-        public int lines;
-        public String error = "";
-    }
-
-    private static OcrHelper one;
-    private final Context ctx;
-    private OcrEngine engine;
-    volatile boolean ready;
-    volatile String info = "未初始化";
-    private final ExecutorService ex = Executors.newSingleThreadExecutor();
-
-    static synchronized OcrHelper get(Context c) {
-        if (one == null) one = new OcrHelper(c.getApplicationContext());
-        return one;
-    }
-
-    private OcrHelper(Context c) {
-        ctx = c;
-    }
-
-    private final OcrEngine.Log_ logcb = new OcrEngine.Log_() {
-        @Override
-        public void log(String s) {
-            Log.i(TAG_, s);
-        }
-    };
     static final String TAG_ = "enote-ocr";
 
-    void initAsync() {
-        ex.submit(new Runnable() {
-            public void run() {
-                ensure();
-            }
-        });
-    }
+    private OcrHelper() {}
 
-    /** Must run on the OCR executor. */
-    private synchronized boolean ensure() {
-        if (ready && engine != null && engine.isInited()) return true;
-        try {
-            if (!prepareEngine()) return false;
-            info = "cpu, v" + engine.getVersion();
-            ready = true;
-            Bridge.nativeSetOcr(true, info);
-            Log.i(TAG_, "OCR ready: " + info);
-            return true;
-        } catch (Throwable t) {
-            boolean r = fail("初始化异常: " + t);
-            Log.e(TAG_, "ocr init failed", t);
-            return r;
-        }
-    }
-
-    /** 第一次先解包模型；引擎先试 cpu，不行再试 opencl。抛出来由 ensure 的 catch 接手。 */
-    private boolean prepareEngine() throws Exception {
-        if (engine == null) {
-            info = "解包模型…";
-            OcrEngine.unpackModels(ctx, logcb);
-            engine = new OcrEngine(ctx);
-        }
-        info = "初始化引擎…";
-        if (engine.init("cpu", 3, 1, 1, logcb)) return true;
-        Log.w(TAG_, "cpu init failed (" + engine.getLastError() + "), trying opencl");
-        if (engine.init("opencl", 3, 1, 1, logcb)) return true;
-        return fail("初始化失败: " + engine.getLastError());
-    }
-
-    /** 引擎没起来：info 写原因，同步给页面，固定返回 false。 */
-    private boolean fail(String why) {
-        info = why;
-        ready = false;
-        try {
-            Bridge.nativeSetOcr(false, info);
-        } catch (Throwable ignored) {
-        }
-        return false;
-    }
-
-    /** Blocking OCR of a file; only call from a worker thread. */
-    public Out recognizeFile(final String path) {
-        try {
-            Future<Out> f = ex.submit(new Callable<Out>() {
-                public Out call() {
-                    return doFile(path);
-                }
-            });
-            return f.get();
-        } catch (Throwable t) {
-            Out o = new Out();
-            o.error = "识别异常: " + t;
-            Log.e(TAG_, "recognizeFile", t);
-            return o;
-        }
-    }
-
-    private Out doFile(String path) {
-        Out o = new Out();
-        if (!ensure()) {
-            o.error = "OCR 引擎未就绪：" + info;
-            return o;
-        }
-        Bitmap bmp = decode(path);
-        if (bmp == null) {
-            o.error = "无法读取图片（格式不支持？）";
-            return o;
-        }
-        try {
-            readText(o, path, bmp);
-        } catch (Throwable t) {
-            o.error = "识别失败: " + t;
-            Log.e(TAG_, "recognize", t);
-        } finally {
-            bmp.recycle();
-        }
-        return o;
-    }
-
-    /** 跑一次识别，把字数 / 行数 / 全文写进出参；没识别到字也写 error。 */
-    private void readText(Out o, String path, Bitmap bmp) {
-        OcrEngine.Result r = engine.recognizeFull(bmp);
-        o.ms = r.ms;
-        o.lines = r.lines.size();
-        o.text = r.fullText();
-        if (o.text.trim().isEmpty()) {
-            o.error = "图片里没有识别到文字"
-                    + (engine.getLastError().isEmpty() ? "" : " (" + engine.getLastError() + ")");
-        }
-        Log.i(TAG_, "ocr " + path + " -> " + o.text.length() + " chars, " + o.lines
-                + " lines, " + o.ms + " ms");
-    }
-
-    /** Decode with downscaling (the engine is quadratic-ish in pixels) + EXIF rotation. */
+    /** Decode with downscaling (recognition cost grows quadratically in pixels) + EXIF rotation. */
     static Bitmap decode(String path) {
         try {
             BitmapFactory.Options bo = new BitmapFactory.Options();

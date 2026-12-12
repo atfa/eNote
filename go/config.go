@@ -25,7 +25,7 @@ type Settings struct {
 	// 本机模型（见 localllm.go）。
 	LocalModelDir string `json:"localModelDir"` // 已导入的模型目录；为空时提示选择。
 	LocalThreads  int    `json:"localThreads"`  // CPU 线程数
-	// 离线 OCR 引擎（设置页可切）："vivo" = 系统自带那套，"paddle" = PaddleOCR。
+	// 离线 OCR 引擎：只剩 PaddleOCR（vivo 内置引擎已删）；键留给老配置文件兼容。
 	// OcrModelDir 非空时 PaddleOCR 读这个目录里的模型，空则用 APK 内置的 assets/paddle/*。
 	OcrEngine   string `json:"ocrEngine"`
 	OcrModelDir string `json:"ocrModelDir"`
@@ -95,7 +95,7 @@ func (s *Settings) normalize() {
 		s.Theme = "light"
 	}
 	if s.OcrEngine != "paddle" {
-		s.OcrEngine = "vivo"
+		s.OcrEngine = "paddle"
 	}
 	if s.UI == nil {
 		s.UI = map[string]ViewPrefs{}

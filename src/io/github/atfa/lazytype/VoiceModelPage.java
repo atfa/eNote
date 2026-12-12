@@ -25,8 +25,8 @@ final class VoiceModelPage extends SettingsPage {
                 "从本地导入", false, () -> host.pickFolder(this, true));
         SettingsUi.row(card, host, "使用说明", "引擎、模型文件与手势的完整说明")
                 .view.setOnClickListener(v -> host.showNotes("离线语音使用说明",
-                        "引擎 sherpa-onnx 2.0.3（Apache-2.0），arm64；SenseVoice-Small int8 由用户自行下载，权重商业许可不明确，请自行确认使用权。约 239 MB；录音和识别不联网、不保存音频。这份模型与笔记的「离线语音」是同一份（共用 filesDir/stt-sensevoice，导入一次两边都生效）。单次最长 3 分钟，到上限先写入已识别的文字，可继续点按接着说；预览为离线模型周期性重算，可能延迟或变化。",
-                        "在浏览器打开复制到的两条链接，下载 model.int8.onnx 与 tokens.txt（约 239 MB），放在同一文件夹，再点「从本地导入」。导入会在本机校验 SHA-256，原文件不会被移动。",
+                        "引擎 sherpa-onnx 2.0.3（Apache-2.0），arm64；SenseVoice-Small int8 由用户自行下载，权重商业许可不明确，请自行确认使用权。约 239 MB；录音和识别不联网、不保存音频。这份模型与笔记的「离线语音」是同一份（导入或下载一次两边都生效）。单次最长 3 分钟，到上限先写入已识别的文字，可继续点按接着说；预览为离线模型周期性重算，可能延迟或变化。",
+                        "在浏览器打开复制到的两条链接，下载 model.int8.onnx 与 tokens.txt（约 239 MB），放在同一文件夹，再点「从本地导入」。导入只告诉 app 模型在哪个目录，不复制第二份权重；会在本机校验 SHA-256。app 内下载的模型落在 Download/使用/SenseVoice-Small。",
                         "关闭轻点手势时轻点麦克风输入一个空格。打开后第一次轻点开始录音、松手继续说，第二次轻点写入识别文字；第二次按下后上滑过取消点仍然整段作废，不会写入。左右滑借用文字键盘两种模式都生效，长按说话也随时可用。"));
     }
 
@@ -36,9 +36,9 @@ final class VoiceModelPage extends SettingsPage {
         status.setSummary(host, installed ? "已安装" : "未安装", installed ? R.color.ok : R.color.warn);
     }
 
-    /** Import copies the picked folder; the Download copy stays where it was as a backup. */
+    /** Import points the engine at the picked folder; the files stay where the user put them. */
     void importTree(Uri tree) {
-        status.setSummary(host, "正在导入语音模型…", R.color.info);
+        status.setSummary(host, "正在校验语音模型…", R.color.info);
         new Thread(() -> {
             boolean ok = VoiceModel.importTree(host, tree,
                     text -> host.runOnUiThread(() -> status.setSummary(host, text, R.color.info)));

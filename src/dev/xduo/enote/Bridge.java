@@ -595,16 +595,6 @@ public class Bridge {
         return PaddleImport.stateJson();
     }
 
-    /**
-     * window.Android.setOcrEngine(name): 设置页切了 OCR 引擎。Java 这边只是把
-     * settings.json 的 mtime 缓存作废——真正的值是 Go 写进去的，Java 只读不写。
-     */
-    @JavascriptInterface
-    public void setOcrEngine(String name) {
-        OcrRouter.invalidate(EnoteApp.app);
-        Log.i(TAG, "js setOcrEngine " + name);
-    }
-
     @JavascriptInterface
     public void backupAccess() {
         MainActivity a = current.get();

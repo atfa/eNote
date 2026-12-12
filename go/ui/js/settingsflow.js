@@ -6,6 +6,7 @@
 // `q` 是只读绑定，resetPrefs 要清它，走 app.js 的 setQ()（同 SRK 装盒那条教训）。
 import { Vue, sheetPaint } from './vue.js'
 import { shell } from './shell.js'
+import { subSheetVue } from './sheetflow.js'
 import { S, tab, prefs, P, savePrefs, searchNow, setQ, closeSheet, askDel, refresh, ST, statsNow, pageSheetVue, render, hbKick } from './app.js'
 import { $ } from './domutil.js'
 import { api, toast } from './netflow.js'
@@ -72,6 +73,13 @@ function sortSheet(){
 function aboutSheet(){
   return pageSheetVue('about', '关于', 'about');
 }
+/* 四模块重排（2026-12-12）：设置首页只是入口列表，四个模块各开一个第二层弹层
+   （subSheetVue 不动主层，关掉即回首页）；功能页下的笔记子模块同样走 subSheetVue，
+   第三层顶替第二层，关闭后回设置首页。 */
+function aiSheet(){ return subSheetVue('ai') }
+function bgSheet(){ return subSheetVue('bg') }
+function featSheet(){ return subSheetVue('feat') }
+function featNoteSheet(){ return subSheetVue('featnote') }
 function setPref(k, v){ P()[k] = v; closeSheet(); searchNow(); savePrefs(); }
 function resetPrefs(){
   prefs[tab] = tab==='todos' ? {sort:'due',done:'open',pri:'all'}
@@ -118,4 +126,5 @@ function sttCancel(){
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
+  aiSheet, bgSheet, featSheet, featNoteSheet,
   sttDownload, sttRedownload, sttCancel }

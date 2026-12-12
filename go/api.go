@@ -259,7 +259,7 @@ type settingsPatch struct {
 	UseAI        *bool                `json:"useAI"`
 	Theme        *string              `json:"theme"`
 	UI           map[string]ViewPrefs `json:"ui"`
-	// OCR 引擎开关与导入的模型目录（设置页「本地 OCR」卡）。
+	// OCR 模型目录（设置页「本地 OCR」卡）。ocrEngine 键保留只为兼容老配置，不再影响行为。
 	OcrEngine   *string `json:"ocrEngine"`
 	OcrModelDir *string `json:"ocrModelDir"`
 }

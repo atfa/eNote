@@ -2,6 +2,8 @@ package io.github.atfa.lazytype;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.Environment;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -17,7 +19,7 @@ import java.util.Map;
  * Explicit user download or local import only. Both paths verify the pinned SHA-256 and publish
  * the two files together with a directory rename, so a half-written model is never visible.
  */
-final class VoiceModel {
+public final class VoiceModel {
     private static final String REPO = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17";
     private static final String REVISION = "2365baeacb507f821a0c8120fcee3d484dba7a07";
     static final String BASE = REPO + "/resolve/" + REVISION + "/";
@@ -29,18 +31,79 @@ final class VoiceModel {
     /** Identifies the layout the engine was built against, for recovering from a stale failure. */
     static final String MODEL_SIZES_KEY = SIZES[0] + "," + SIZES[1];
     private static final String[] HASHES = {"c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51", "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"};
+    private static final String TAG = "voice-model";
 
     interface Progress { void update(String text); }
 
     /**
      * The one shared model folder for the whole APK: the note side (dev.xduo.enote.SttEngine)
-     * resolves the same directory with the same pinned SHA-256 / sizes, so a download or import
-     * here serves both the keyboard's microphone and the note voice memos — one engine,
-     * one copy of the 229 MB weights. (It used to be sensevoice-v1, a second copy.)
+     * and the keyboard resolve this same directory, so a download or import serves both the
+     * keyboard's microphone and the note voice memos — one engine, one copy of the 229 MB weights.
+     *
+     * 解析顺序（2026-12-12 改指路式）：
+     *   1. Download/使用/SenseVoice-Small —— 公共规范位置，导入/下载/手动摆放都落这里，
+     *      文件管理器可见，与端侧大模型的 Download/使用 约定一致；
+     *   2. files/stt-sensevoice —— 历史私有副本，完整则一次性迁入公共目录（迁失败时继续用它）。
+     * 两个都不在时返回公共目录（下载直接落在那里，不经过私有目录）。
      */
-    static File dir(Context c) { return new File(c.getFilesDir(), "stt-sensevoice"); }
+    public static synchronized File dir(Context c) {
+        Context app = c.getApplicationContext();
+        File pref = prefDir(app);
+        if (pref != null && complete(pref)) return pref;
+        File pub = new File(new File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "使用"), "SenseVoice-Small");
+        if (complete(pub)) return pub;
+        File legacy = new File(app.getFilesDir(), "stt-sensevoice");
+        if (!complete(legacy)) return pub;
+        try {
+            moveInto(pub, legacy);
+            if (complete(pub)) {
+                Log.i(TAG, "SenseVoice 已从私有目录迁入 " + pub);
+                return pub;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "SenseVoice 迁移失败，继续用私有副本: " + t);
+        }
+        return legacy;
+    }
 
-    static boolean installed(Context c) {
+    private static final String PREF_KEY = "voice_model_dir";
+
+    private static File prefDir(Context c) {
+        String p = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PREF_KEY, "");
+        return p.isEmpty() ? null : new File(p);
+    }
+
+    private static void savePref(Context c, File dir) {
+        c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(PREF_KEY, dir.getAbsolutePath()).apply();
+    }
+
+    private static boolean complete(File d) {
+        return new File(d, MODEL).length() == SIZES[0] && new File(d, TOKENS).length() == SIZES[1];
+    }
+
+    /** 整目录搬迁：逐文件先试 rename，跨挂载点时退化为流拷贝；成功后删旧目录。 */
+    private static void moveInto(File target, File src) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("mkdirs " + parent);
+        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("mkdirs " + target);
+        for (String name : FILES) {
+            File from = new File(src, name), to = new File(target, name);
+            if (!from.renameTo(to)) {
+                try (InputStream in = new FileInputStream(from); FileOutputStream out = new FileOutputStream(to)) {
+                    byte[] buf = new byte[1 << 20];
+                    int n;
+                    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                    out.getFD().sync();
+                }
+                if (from.length() == to.length() && !from.delete()) Log.w(TAG, "旧副本删不掉: " + from);
+            }
+        }
+        File leftovers = new File(src, "model.int8.onnx");
+        if (!leftovers.exists() && src.listFiles() != null && src.listFiles().length == 0) src.delete();
+    }
+
+    public static boolean installed(Context c) {
         File d = dir(c);
         return new File(d, MODEL).length() == SIZES[0] && new File(d, TOKENS).length() == SIZES[1];
     }
@@ -53,8 +116,11 @@ final class VoiceModel {
         downloading = true;
         Context app = context.getApplicationContext();
         new Thread(() -> {
-            File tmp = new File(app.getFilesDir(), "sensevoice-download");
+            /* 暂存目录放在目标旁边：同目录 rename 原子，跨挂载点也不会半路断流。 */
+            File target0 = dir(app);
+            File tmp = new File(target0.getParentFile(), target0.getName() + "-down");
             try {
+                deleteTree(tmp);
                 if (!tmp.isDirectory() && !tmp.mkdirs()) throw new IOException("无法创建下载目录");
                 for (int i = 0; i < FILES.length; i++) downloadFile(tmp, i, progress);
                 File target = dir(app);
@@ -78,12 +144,12 @@ final class VoiceModel {
         return "懒得敲 · 语音识别模型（SenseVoice-Small int8，约 239 MB）\n"
                 + BASE + MODEL + "\n"
                 + BASE + TOKENS + "\n"
-                + "在浏览器下载两个文件、放在同一文件夹，回到设置页点「从本地导入语音模型」。";
+                + "在浏览器下载两个文件、放在同一文件夹，回到设置页点「从本地导入语音模型」；导入只告诉 app 模型在哪，不复制第二份。";
     }
 
     /**
-     * Copies the two files from the picked folder, verifies the pinned hashes, then swaps the model in.
-     * Runs on a background thread; the class lock is only taken to flip the busy flag.
+     * 指路式导入（2026-12-12）：把选择器选中的目录换成真实路径，校验两个文件的尺寸与
+     * 固定 SHA 后存路径，不复制。选择器给不出主存储路径时返回 false。
      */
     static boolean importTree(Context context, Uri tree, Progress progress) {
         synchronized (VoiceModel.class) {
@@ -91,45 +157,14 @@ final class VoiceModel {
             importing = true;
         }
         try {
-            DocumentFolder folder = DocumentFolder.of(context, tree);
-            Map<String, Uri> files;
-            try {
-                files = folder.files();
-            } catch (IOException | RuntimeException e) {
-                return false;
-            }
-            Uri model = files.get(MODEL), tokens = files.get(TOKENS);
-            if (model == null || tokens == null) return false;
-            File tmp = new File(context.getFilesDir(), "sensevoice-import");
-            deleteTree(tmp);
-            if (!tmp.mkdirs()) return false;
-            if (!folder.copy(model, new File(tmp, MODEL), (name, copied) -> {
-                if (progress != null) progress.update("正在复制 " + name + "（" + (copied / (1024 * 1024)) + " MB）");
-            })) {
-                deleteTree(tmp);
-                return false;
-            }
-            if (!folder.copy(tokens, new File(tmp, TOKENS), (name, copied) -> {
-                if (progress != null) progress.update("正在复制 " + name + "（" + (copied / (1024 * 1024)) + " MB）");
-            })) {
-                deleteTree(tmp);
-                return false;
-            }
+            File picked = DocumentFolder.of(context, tree).path();
+            if (picked == null || !picked.isDirectory()) return false;
             for (int i = 0; i < FILES.length; i++) {
+                File file = new File(picked, FILES[i]);
                 if (progress != null) progress.update("正在校验 " + FILES[i]);
-                File file = new File(tmp, FILES[i]);
-                if (file.length() != SIZES[i] || !HASHES[i].equals(hash(file))) {
-                    deleteTree(tmp);
-                    return false;
-                }
+                if (file.length() != SIZES[i] || !HASHES[i].equals(hash(file))) return false;
             }
-            File target = dir(context);
-            if (target.exists()) {
-                deleteTree(target);
-                if (!target.delete()) { deleteTree(tmp); return false; }
-            }
-            if (!tmp.renameTo(target)) { deleteTree(tmp); return false; }
-            if (progress != null) progress.update("语音模型已导入并通过校验");
+            savePref(context, picked);
             return true;
         } finally {
             synchronized (VoiceModel.class) { importing = false; }

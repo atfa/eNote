@@ -11,7 +11,7 @@
 **输入法子模块**：原独立 app「懒得敲」（`io.github.atfa.lazytype`）整块并入为本 app 的子模块，
 包名原样保留。同一个 APK 里：拼音键盘（`LazyIme`，设置里选为默认输入法即可用）、内嵌的离线
 语音面板、键盘收起回切的无障碍服务、保活服务。语音引擎 / MNN 润色与笔记侧共用同一份原生库，
-APK 里只存一份。笔记设置里「输入法」分组进二级页，三态引导：未开启→一键开启（自动设为
+APK 里只存一份。设置 → 功能 → 输入法进二级页，三态引导：未开启→一键开启（自动设为
 默认）；已开启·非默认→「设为默认键盘」显式一步；默认态→打开键盘自己的设置页。
 
 ---
@@ -62,7 +62,7 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
 | 分享内容 | 发生什么 |
 | --- | --- |
 | 纯文本 / 链接 | 立刻落库为「排队中」，后台交给大模型解析 |
-| 单张 / 多张图片 | 先**在本机** OCR（vivo 离线引擎或 PaddleOCR，设置页可切换），只有识别出的文字会发给大模型，图片本身从不上传 |
+| 单张 / 多张图片 | 先**在本机** OCR（PaddleOCR，内置 PP-OCRv6 small 可从 Download 导入替换），只有识别出的文字会发给大模型，图片本身从不上传 |
 | 语音 / 音频 | 先**在本机**离线识别（SenseVoice-Small int8，sherpa-onnx），文字进库，音频原样留作附件 |
 
 图片走 `SEND` / `SEND_MULTIPLE` / `VIEW` 三种 intent，所以相册、微信、浏览器都能分享进来。
@@ -98,15 +98,22 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
   可转成笔记；支持多选与从系统文件管理器分享进来。
 * 我的页：只讲「我的」——本地数据统计（笔记 / 待办 / 附件 / 占用 / AI 调用 / 常见标签）、
   近 7 天活动柱状图、笔记状态、常见标签；设置入口是页首右上角那颗齿轮。
-* 设置（齿轮打开）：AI 模型、主题（亮 / 暗 / 跟随系统）、剪贴板采集开关、常驻后台开关与
-  电池优化引导、本机 OCR 引擎切换（vivo / PaddleOCR + 从 Download 导入模型目录）/
-  语音引擎状态、截图捕获、备份 / 恢复 / 清空数据、
-  **输入法**（开关 / 设默认 / 键盘设置页三态引导，状态全现读系统 secure settings，
-  不另存）、运行详情 / 日志 / AI 调用记录。
+* 设置（齿轮打开，四模块入口）：
+  * **引擎与模型**：大语言模型（ChatGPT / WorkBuddy / API Key / 本机模型）、本机模型导入
+    （指路式，只存路径不复制）、语音模型（下载 / 导入）、文字识别（PaddleOCR ＋ 导入模型目录）。
+  * **后台运行**：常驻后台开关与电池优化白名单引导。
+  * **功能**：笔记与输入法两个子模块各自的设置——笔记侧含主题（亮 / 暗 / 跟随系统）、提醒、
+    剪贴板采集、截图捕获、备份 / 恢复 / 清空数据与用法说明；输入法侧是键盘开关 / 设默认 /
+    键盘设置页三态引导（状态全现读系统 secure settings，不另存）。新模块在注册表里加一行即可。
+  * **关于**：版本信息与运行诊断（运行详情 / 日志 / AI 调用记录；诊断留「来源」维度，
+    键盘诊断接入后多一行来源，结构不变）。
   API Key 明文存在 `files/enote/settings.json`，接口返回时打码成「前 4 + … + 后 4」，
   回传打码值不会覆盖真 Key。
 
-**「设置 → AI 模型」四种连接方式**：
+**模型文件都在 Download 里，导入是指路式的**：模型目录存路径直读，不复制第二份权重；
+约定两个子目录——`Download/使用/`（在用的模型）与 `Download/清理/`（测过不用的）。
+
+**「引擎与模型 → 大语言模型」四种连接方式**：
 
 - **ChatGPT 套餐**：打开系统浏览器登录并授权使用套餐用量，回到 eNote 后从账号可用模型中选一个。
   模型请求发送给 OpenAI，计入套餐用量。可在同一页面断开。
@@ -114,17 +121,17 @@ Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链�
   走的是 WorkBuddy 桌面端协议，并非官方第三方 Open API，可用性不保证。
 - **API Key**：OpenAI 兼容服务的 Base URL、Key、模型名。模型不可用时笔记按原文保存，可重新解析。
 - **本机模型（实验性）**：不联网、不需要 API Key。用 MNN 3.6.2 在手机 CPU 上跑导入的
-  MNN 导出模型（`Download/lazytype-polish-2b` / `lazytype-polish` / `qwen-pocket`）。
-  设置页「选择模型文件夹」导入，权重 0.17–1.1 GB；空闲 5 分钟自动卸载，可用内存不足时拒载。
-  质量是「草稿」级，细节见 `localllm/README.md`。
+  MNN 导出模型（当前在 `Download/使用/Qwen3.5-2B-MNN`，笔记解析与键盘离线润色共用同一份）。
+  设置页「选择模型文件夹」导入（只存路径），权重 0.17–1.4 GB；空闲 5 分钟自动卸载，
+  可用内存不足时拒载。质量细节见 `localllm/README.md`。
 
 ## 3. 架构
 
 ```
 Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote.so)
   EnoteApp     启动 Go、预热 OCR        ┌──  main.go      JNI 入口 + 生命周期
-  OcrRouter    选 OCR 引擎（见下）      │   app.go        全局状态
-  OcrHelper    vivo 离线 OCR            ├──  pipeline.go  队列 + worker + 解析
+  OcrRouter    OCR 入口（PaddleOCR）    │   app.go        全局状态
+  OcrHelper    图片解码 / 收件箱工具    ├──  pipeline.go  队列 + worker + 解析
   PaddleOcr    PaddleOCR（PP-OCRv6）    │   voice.go      语音文本后处理
   SttHelper    离线语音识别             │   store.go      notes.json 读写
   ShareActivity 接收分享 intent         │
@@ -139,11 +146,12 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
   `no-store`（升级后不许新页面配旧脚本），Content-Type 写死在 `go/web.go` 的 `contentType()` 里——
   Android 上没有 `/etc/mime.types`，靠系统探测会回落 `text/plain`，WebView 直接不执行脚本。
   UI ↔ Go 只走 HTTP，JNI 面积极小。
-* **本地 OCR 有两个引擎，设置页可切**：`OcrRouter` 读 `settings.json` 的 `ocrEngine`
-  （`vivo` / `paddle`）与 `ocrModelDir`，所有调用点只问它；paddle 分支用百度 PaddleOCR Android SDK
+* **本地 OCR 只有一个引擎**：`OcrRouter` 是所有调用点的唯一入口，模型目录读
+  `settings.json` 的 `ocrModelDir`；引擎用百度 PaddleOCR Android SDK
   （PP-OCRv6 ONNX + OpenCV，复用 APK 里的 onnxruntime，不额外带一份核心库）。内置 small 一套，
   也可从 `Download/` 导入模型目录（`det/` + `rec/` 形态，或平铺三个文件）——换模型不需要改代码，
-  通道数 / 字典 / 输入尺寸都在模型自己的文件里。
+  通道数 / 字典 / 输入尺寸都在模型自己的文件里。vivo 内置引擎（`libocr_general.so` / `libvcap_*.so`
+  与 `com.vivo.aiocr`）于 2026-12-12 删除。
 * **原生库的 16 KB 页兼容在构建时保证**：`tools/elf_pad_16k.py` 检查每个预编译 `.so` 的 PT_LOAD
   （`p_align ≥ 16384` 且 `vaddr-offset` 对 16384 取零），不合规的重排段偏移，`build.sh` 自动跑。
 * **OCR / 语音都在 Java 侧、入库前完成**：`ShareActivity` / 图片选择器 / `重新识别*` 都先在本机
@@ -151,8 +159,8 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
 * **语音**：`SttHelper` 边录边写 16 kHz WAV，PCM 喂 sherpa-onnx（SenseVoice-Small int8），
   文字连同 WAV 路径交给 Go；分享进来的音频先过 `AudioDecode`（MediaExtractor + MediaCodec →
   单声道 → 重采样 16 kHz WAV）再识别，所以只留 16 kHz WAV 一份。模型**不打包进 APK**：
-  首次使用下载到 `filesDir/stt-sensevoice/`（约 239 MB，设置页有进度条与重试），
-  也可预置到 `Android/data/dev.xduo.enote/files/stt-sensevoice/` 直接搬入。
+  首次使用下载到 `Download/使用/SenseVoice-Small/`（约 239 MB，设置页有进度条与重试），
+  也可在任意目录预置后从设置页导入（指路式）；历史私有副本 `files/stt-sensevoice/` 首次启动自动迁入。
 * **本机模型**：`go/localllm.go` 用 `dlopen`（不是 cgo 硬链）加载 `libenote_llm.so`——
   引擎缺失时退化成「本机模型不可用」，而不是整个 libenote.so 起不来。原生 shim 与 MNN 依赖的
   构建见 `localllm/README.md`（`./build.sh` 会顺带编 shim）。
@@ -271,7 +279,7 @@ libs/                   编进 APK 的 jar（sherpa-onnx + kotlin-stdlib + Shizu
 gen_icon.py             图标几何单一来源（矢量 XML + PNG 一起出）
 src/dev/xduo/enote/     Java 壳（17 个类）
 src/io/github/atfa/lazytype/  输入法子模块（原 lazytype 独立 app，包名原样保留）
-src/com/vivo/aiocr/general/   vivo OCR SDK 封装
+src/com/vivo/aiocr/general/   （已删）vivo OCR SDK 封装，2026-12-12 随引擎一并移除
 jni/                    输入法两个 JNI 壳（sime 拼音 / polish 润色）；tools/ime-native.sh 编进 jniLibs
 go/                     Go 业务层 + ui/（内嵌 UI）+ icon.png（go:embed）
 localllm/               本机模型：C shim、MNN 依赖获取与构建脚本（见 localllm/README.md）

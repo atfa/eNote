@@ -1,4 +1,4 @@
-/* 设置页「本地 OCR」：引擎开关（vivo / PaddleOCR）与 PP-OCR 模型导入。
+/* 设置页「本地 OCR」：PaddleOCR 的模型导入（引擎只剩这一个，vivo 内置引擎已删）。
    契约同 localllmflow.js：本模块顶层只碰 vue.js 的 Vue 与自己新建的 reactive 盒子，
    app.js 的 S / netflow 的 api 只在函数体里读，避免循环依赖。 */
 import { Vue } from './vue.js'
@@ -11,25 +11,13 @@ export const ocr = Vue.reactive({
   importState: null
 });
 
-/* 引擎名归一化：Java 与 Go 都认 "paddle"，其它一律当 vivo（Go 的 normalize 也会兜）。 */
-function engine(){ return (S.settings && S.settings.ocrEngine) || 'vivo' }
 function modelDir(){ return (S.settings && S.settings.ocrModelDir) || '' }
 
 async function save(patch){
   const r = await api('/api/settings', patch);
   if (!r.ok) throw new Error(r.error || '保存失败');
   S.settings = r.settings;
-  // Java 那边按 mtime 缓存 settings.json，切引擎要显式告诉它作废，否则这一轮还用旧引擎。
-  if (window.Android?.setOcrEngine) window.Android.setOcrEngine(patch.ocrEngine || engine());
   return r;
-}
-
-export async function setOcrEngine(name){
-  if (ocr.busy || name === engine()) return;
-  ocr.busy = true; ocr.error = '';
-  try { await save({ ocrEngine: name }) }
-  catch(e){ ocr.error = e.message }
-  finally { ocr.busy = false }
 }
 
 /**
@@ -56,9 +44,9 @@ export async function importOcrModel(){
     }
     if (st.state === 'cancelled') return;
     if (st.state !== 'done') throw new Error(st.error || '导入失败');
-    await save({ ocrModelDir: st.dir, ocrEngine: 'paddle' });
+    await save({ ocrModelDir: st.dir });
   } catch(e){ ocr.error = e.message }
   finally { ocr.busy = false; ocr.importState = null }
 }
 
-export { engine, modelDir };
+export { modelDir };

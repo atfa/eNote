@@ -36,9 +36,9 @@ import java.util.concurrent.TimeUnit;
  * cheap enough to keep the live partial line alive without stealing the mic thread.
  *
  * The model is not shipped inside the apk. It is taken from
- *   1. filesDir/stt-sensevoice/            (already there)
- *   2. getExternalFilesDir()/stt-sensevoice/  (sideloaded / dev drop, moved in)
- *   3. downloaded once from MODEL_BASE       (hf-mirror works from CN networks)
+ *   1. Download/使用/SenseVoice-Small/   (public canonical; VoiceModel.dir resolves and migrates)
+ *   2. files/stt-sensevoice/             (legacy private copy — migrated into place on first use)
+ *   3. downloaded once from MODEL_BASE   (hf-mirror works from CN networks), into the public dir
  *
  * Not thread-safe by contract (SttHelper serialises sessions); the only concurrency inside is
  * the single decode executor, so a partial decode and the final decode never overlap.
@@ -132,8 +132,7 @@ public class SttEngine {
 
     /** 模型是否已在本地（不下载、不加载）。设置页和录音入口用它判断该不该提示去下载。 */
     static boolean hasModel(Context ctx) {
-        return complete(new File(ctx.getFilesDir(), "stt-sensevoice"))
-                || complete(new File(ctx.getExternalFilesDir(null), "stt-sensevoice"));
+        return io.github.atfa.lazytype.VoiceModel.installed(ctx);
     }
 
     private static boolean complete(File dir) {
@@ -225,17 +224,17 @@ public class SttEngine {
 
     /**
      * Resolve the model directory, downloading the 239 MB weight file on first use.
-     * Files land in filesDir/stt-sensevoice/; the download goes to .part and is renamed only
-     * after size + sha256 match, so an interrupted pull never looks like a usable model.
+     * 目录由 VoiceModel.dir 解析（公共目录优先，旧私有副本先迁入）；下载写 .part 并在
+     * 尺寸＋sha256 对上后才改名，半路中断永远不像一个可用模型。
      */
     private File ensureModel(Context ctx) throws IOException {
-        File dir = new File(ctx.getFilesDir(), "stt-sensevoice");
+        File dir = io.github.atfa.lazytype.VoiceModel.dir(ctx);
+        if (!dir.exists() && !dir.mkdirs()) throw new IOException("mkdirs " + dir);
         File model = new File(dir, "model.int8.onnx");
         File tokens = new File(dir, "tokens.txt");
         if (model.length() == MODEL_BYTES && tokens.length() == TOKENS_BYTES) return dir;
 
         File ext = new File(ctx.getExternalFilesDir(null), "stt-sensevoice");
-        if (!dir.exists() && !dir.mkdirs()) throw new IOException("mkdirs " + dir);
         copyIn(new File(ext, "model.int8.onnx"), model, MODEL_BYTES, MODEL_SHA256);
         copyIn(new File(ext, "tokens.txt"), tokens, TOKENS_BYTES, TOKENS_SHA256);
         if (model.length() == MODEL_BYTES && tokens.length() == TOKENS_BYTES) return dir;

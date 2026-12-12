@@ -1189,7 +1189,7 @@ public class MainActivity extends Activity {
             // 验收用：当前生效的 OCR 引擎（settings.json → OcrRouter），切引擎后不用重进 app 就能查。
             return hookOcrRoute();
         } else if ("ocrbench".equals(hook)) {
-            // 验收用：vivo 与 PaddleOCR 跑同一批图，逐图输出指标（结果走 logcat，本机 rish 读不到 testlog）
+            // 验收用：PaddleOCR 各个 variant 跑同一批图，逐图输出指标（结果走 logcat，本机 rish 读不到 testlog）
             return hookOcrBench(arg);
         }
         return Bridge.nativeSelfTest(arg == null ? "{\"mode\":\"all\"}" : arg);
@@ -1315,7 +1315,7 @@ public class MainActivity extends Activity {
 
     /** 验收用：重新识别一条语音笔记（arg = id）。立即返回，识别在后台线程里跑完回填。 */
     /**
-     * 验收用：OCR 选型基准。同一批图片依次喂给 vivo 引擎和 PaddleOCR 的各个 variant，
+     * 验收用：OCR 基准。同一批图片依次喂给 PaddleOCR 的各个 variant，
      * 每张图输出一行 JSON（字符数 / 行数 / 耗时 / 文本），供脚本比对识别质量和速度。
      *
      * arg = {"imgs":["/abs/path.jpg",…],"variants":["small"],"reps":2,"threads":4}
@@ -1363,23 +1363,16 @@ public class MainActivity extends Activity {
                         } catch (Exception e) {
                             continue;
                         }
-                        long c0 = SystemClock.elapsedRealtime();
-                        OcrHelper.Out vivo = OcrHelper.get(MainActivity.this).recognizeFile(path);
-                        long vms = SystemClock.elapsedRealtime() - c0;
                         for (int r = 0; r < Math.max(1, reps); r++) {
                             long c1 = SystemClock.elapsedRealtime();
                             PaddleOcr.Out po = p.recognizeFile(path);
                             long pms = SystemClock.elapsedRealtime() - c1;
                             benchLog(log, "ocrbench " + variant + " img=" + new File(path).getName()
-                                + " rep=" + r + " vchars=" + len(vivo.text) + " vlines=" + vivo.lines
-                                + " vms=" + vms + (vivo.error.isEmpty() ? "" : " verr=" + vivo.error)
-                                + " pchars=" + len(po.text) + " plines=" + po.lines
+                                + " rep=" + r + " pchars=" + len(po.text) + " plines=" + po.lines
                                 + " pms=" + pms + " pdet=" + po.detMs + " prec=" + po.recMs
                                 + " pcold=" + po.coldMs + (po.error.isEmpty() ? "" : " perr=" + po.error)
                                 + " text=" + oneLine(po.text));
                         }
-                        benchLog(log, "ocrbench " + variant + " img=" + new File(path).getName()
-                            + " vtext=" + oneLine(vivo.text));
                     }
                 }
                 benchLog(log, "ocrbench done imgs=" + imgs.length() + " variants=" + variants
@@ -1409,7 +1402,7 @@ public class MainActivity extends Activity {
     private String hookOcrRoute() {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
-            o.put("engine", OcrRouter.engineName(MainActivity.this));
+            o.put("engine", "paddle");
             // 导入目录优先：用户从设置页指了别的目录，这条就要报那套模型，不是内置的。
             String dir = OcrRouter.modelDir(MainActivity.this);
             java.io.File d = dir == null || dir.isEmpty() ? null : new java.io.File(dir);

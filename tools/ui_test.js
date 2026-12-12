@@ -1743,15 +1743,20 @@ if (SPLIT) {
   sig('设置是全屏面板（顶栏固定 + 分组）', panel);
   const settingsView = read('go/ui/js/views/settings.js');
   const mineView = read('go/ui/js/views/stats.js');
-  const secs = ['提醒', '后台', '外观', '模型与引擎', '采集', '截图捕获', '本地 OCR',
-                '备份与数据', '运行与诊断']
-    .every(t => settingsView.includes('<div class="pgroup">' + t + '</div>'));
-  /* 模型与引擎 = 原「AI 模型」+ 原「离线语音」两个分组合一（融合后的新配置项）：
-     大语言模型卡片紧跟语音引擎卡片，且 stt 卡必须在同一个 pgroup 块里，不能再散落两处。 */
-  const engineMerged = /模型与引擎<\/div>[\s\S]*?settings-stt-card[\s\S]*?<div class="pgroup">采集/.test(settingsView)
-    && !/<div class="pgroup">离线语音<\/div>/.test(settingsView);
-  sig('设置面板按功能分组（截图捕获 / 备份与数据 / 运行与诊断从我的页搬进来）', secs);
-  sig('大语言模型与离线语音合并为「模型与引擎」一个分组', engineMerged);
+  /* 四模块重排（2026-12-12）：设置首页是四个模块入口（引擎与模型 / 后台运行 / 功能 / 关于），
+     各域住在自己的视图里；入口行与四个子视图的存在一起验证。 */
+  const mods = ['引擎与模型', '后台运行', '功能', '关于']
+    .every(t => settingsView.includes('title="' + t + '"'))
+    && ['H.aiSheet()', 'H.bgSheet()', 'H.featSheet()', 'H.aboutSheet()']
+       .every(t => settingsView.includes(t));
+  sig('设置首页是四模块入口（引擎与模型 / 后台运行 / 功能 / 关于）', mods);
+  const aiView = read('go/ui/js/views/ai.js');
+  /* 引擎与模型域：大语言模型、语音模型、文字识别三张卡同页，OCR 不再住在设置长列表里。 */
+  const engineMerged = ['大语言模型', '语音模型', '文字识别']
+    .every(t => aiView.includes('<div class="pgroup">' + t + '</div>'))
+    && /settings-stt-card/.test(aiView) && /settings-ocr-card/.test(aiView)
+    && !/settings-ocr-card|settings-stt-card/.test(settingsView);
+  sig('引擎与模型三张卡同页（语音与 OCR 收进同一域，设置首页不再有卡片）', engineMerged);
   /* P19：这一页叫「我的」，统计就是它的主角 —— 六格 + 近 7 天 + 笔记状态 + 常见标签直接上屏，
      不再折叠在 details 折叠块里；设置入口是 hero 右上角的齿轮（我的页不再列设置行）。 */
   const mineStats = /<div class="statgrid">/.test(mineView) && /<stats-chart/.test(mineView)
