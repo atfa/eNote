@@ -150,10 +150,12 @@ ENOTE_API int32_t enote_llm_load(const char* config, int32_t threads, int32_t ma
     }
     if (g_llm == nullptr) return fail(err, cap, "createLLM 失败（配置读不出来或模型文件缺失）");
     // 手写而不是 ostringstream：见上面 SinkBuf 的注释（少依赖 sstream 一族符号）。
+    // penalty 1.05 → 1.15 是端侧实测的结论（localllm/sweep）：同一份提示词、21 次推理里
+    // JSON 合法 18→20、待办命中 14→24、凭空数字 6→2；temperature 0 会让 2B 直接吐乱码，不要试。
     char cfg[512];
     snprintf(cfg, sizeof cfg,
              "{\"async\":false,\"thread_num\":%d"
-             ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.05"
+             ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.15"
              ",\"max_new_tokens\":%d"
              ",\"jinja\":{\"context\":{\"enable_thinking\":false}}}",
              threads, maxTokens);

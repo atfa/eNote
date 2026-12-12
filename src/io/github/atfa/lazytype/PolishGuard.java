@@ -64,9 +64,10 @@ final class PolishGuard {
         if (level != PolishEngine.STRONG && MARKUP.matcher(value).find()) return false;
         int before = raw.codePointCount(0, raw.length()), after = value.codePointCount(0, value.length());
         if (level == PolishEngine.STRONG) {
-            // A restructure may wrap the transcript in headings and list markers: measured 3-4x on a short
-            // enumeration, so the ceiling is generous while the refusal and emptiness rules still apply.
-            if (after < before * 0.3 || after > before * 4 + 64 || after > 2000) return false;
+            // A restructure may wrap the transcript in headings and list markers, so the floor stays at 0.3.
+            // 2 倍 + 40 是实测定的：48 次重写里唯一超界的那条把一句「发票开公司名还是个人名」
+            // 展开成四条税务解释（4.8 倍，内容保留 47%、凭空新增 92%），其余全在 2 倍以内。
+            if (after < before * 0.3 || after > before * 2 + 40 || after > 2000) return false;
             return Math.abs(sentences(raw) - sentences(value)) <= 8;
         }
         if (level == PolishEngine.MEDIUM) {
@@ -74,7 +75,9 @@ final class PolishGuard {
             return Math.abs(sentences(raw) - sentences(value)) <= 2;
         }
         // Light: wording is frozen, only fillers and repeats may go and punctuation may arrive.
-        if (after < Math.max(2, before - Math.max(6, before / 4))) return false;
+        // 下界原来是「最多掉 1/4」，实测把 84 次改写里的 41 条拦掉了，而被拦的那些平均内容保留
+        // 78.6%，比放行的 71.1% 还高：删口头语本来就会短一截，放到一半才与「只删不改」对齐。
+        if (after < Math.max(2, before - Math.max(6, before / 2))) return false;
         if (after > before + Math.max(4, before / 10)) return false;
         return Math.abs(sentences(raw) - sentences(value)) <= 1;
     }

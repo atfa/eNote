@@ -530,15 +530,22 @@ func localStatusOf() localStatus {
 	return st
 }
 
-// localMaxTokens keeps a note parse short: full note JSON fits in ~400 tokens, and every extra
-// token costs ~30ms on the 2B export.
+// localMaxTokens 是笔记解析的输出上限。实测（localllm/sweep）里 512 会把缩进 JSON 截在半个对象上：
+// 126 次推理有 9 次撞顶，通知、合同、语音会议这些 350–470 token 的输入最易中；放到 640 后
+// 56 次推理零截断，单次只多花 2–3 s（2B 约 25 tok/s）。配置里的 maxTokens 是给云端留的
+// （默认 2048），本机一律收在 1024 以内——一份笔记 JSON 用不到那么多。
 func localMaxTokens(s Settings) int {
 	n := s.MaxTok
-	if n <= 0 || n > 1024 {
-		n = 512
+	if n <= 0 || n < localMinTokens {
+		n = 640
+	}
+	if n > 1024 {
+		n = 1024
 	}
 	return n
 }
+
+const localMinTokens = 640
 
 // ---------------------------------------------------------------------------
 // generation

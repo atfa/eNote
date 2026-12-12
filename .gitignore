@@ -46,4 +46,7 @@ localllm/bench/libenote_llm.so
 localllm/bench/llm-run
 localllm/bench/polish-bench
 localllm/bench/shim-smoke
+localllm/bench/llm-run-ndk
+localllm/bench/shim-smoke-ndk
+localllm/bench/cfg-switch-ndk
 build/

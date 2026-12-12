@@ -1,7 +1,10 @@
 // Headless runner for the on-device MNN LLM: same engine path the eNote app will use,
 // but from a Termux shell so prompt/quality/timing questions can be answered without an APK.
 //
-// usage: llm-run <modelDir> <systemFile|-> <userFile> [maxTokens] [threads]
+// usage: llm-run <modelDir> <systemFile|-> <userFile> [maxTokens] [threads] [extraConfigJSON]
+//
+// extraConfigJSON is spliced into set_config after the defaults, so one build can sweep
+// sampling parameters without recompiling: '{"temperature":0}' beats the file's 0.2.
 // prints a small JSON header line then the raw text, so a caller can pipe it into python.
 #include <cstdio>
 #include <cstdlib>
@@ -70,6 +73,7 @@ int main(int argc, char** argv) {
     std::string dir = argv[1];
     int maxTokens = argc > 4 ? atoi(argv[4]) : 512;
     int threads = argc > 5 ? atoi(argv[5]) : 4;
+    std::string extra = argc > 6 ? argv[6] : "";
 
     long long t0 = now_ms();
     std::unique_ptr<Llm> llm(Llm::createLLM(dir + "/config.json"));
@@ -77,11 +81,25 @@ int main(int argc, char** argv) {
     char cfg[512];
     snprintf(cfg, sizeof cfg,
              "{\"async\":false,\"thread_num\":%d"
-             ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.05"
+             ",\"temperature\":0.2,\"topP\":0.9,\"min_p\":0.05,\"penalty\":1.15"
              ",\"max_new_tokens\":%d"
              ",\"jinja\":{\"context\":{\"enable_thinking\":false}}}",
              threads, maxTokens);
-    llm->set_config(cfg);
+    std::string full(cfg);
+    if (!extra.empty()) {
+        // 合并方式：extra 是完整 JSON 时覆盖，否则按对象片段拼进去。
+        if (extra.front() == '{') {
+            full = extra;
+            if (full.find("max_new_tokens") == std::string::npos) {
+                full.insert(full.size() - 1, ",\"max_new_tokens\":" + std::to_string(maxTokens));
+            }
+            if (full.find("thread_num") == std::string::npos) {
+                full.insert(full.size() - 1, ",\"thread_num\":" + std::to_string(threads));
+            }
+        }
+    }
+    fprintf(stderr, "config: %s\n", full.c_str());
+    llm->set_config(full);
     bool loaded = llm->load();
     long long t1 = now_ms();
     if (!loaded) { fprintf(stderr, "load failed\n"); return 1; }

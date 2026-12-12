@@ -230,7 +230,8 @@ const systemPromptTemplate = `你是笔记与待办整理助手。用户把一�
 {"title":"不超过20字的标题","content":"整理后的笔记正文","facts":[{"q":"何时","a":"2026-11-19"}],"tags":["标签"],"todos":[{"text":"待办事项","due":"YYYY-MM-DDTHH:MM","priority":"high|normal|low"}]}
 
 规则：
-1. 现在是 {{NOW}}（本地时区，星期{{WEEK}}）。文中的相对时间（明天、下周三、晚上8点、半小时后）按此换算成绝对时间。
+1. 现在是 {{NOW}}（本地时区，星期{{WEEK}}）。换算相对时间先查锚点表，不要自己数天数：
+   {{ANCHOR}}
 2. due 精确到分钟；只说了日期就写 "YYYY-MM-DDT09:00"；没有时间就写 null。
 3. 只有明确的可执行事项才进 todos；纯信息、纯知识记录时 todos 为 []。
 4. 每个 todo 是一句独立可执行的中文短句，不要写成整段。
@@ -254,14 +255,36 @@ const systemPromptTemplate = `你是笔记与待办整理助手。用户把一�
 
 var weekNames = []string{"日", "一", "二", "三", "四", "五", "六"}
 
+// anchorLine 是规则 1 里的锚点表。实测把「明天/下周三/三个月后」直接换算成日期写在提示词里，
+// due 命中从 10/24 提到 18/24、facts 从 33/54 提到 36/54（同一份权重、同一组采样参数），
+// 所以这张表必须由运行时生成，不能写死某个日期。
+func anchorLine(now time.Time) string {
+	day := func(offset int) string { return now.AddDate(0, 0, offset).Format("2006-01-02") }
+	monday := now.AddDate(0, 0, -((int(now.Weekday()) + 6) % 7))
+	next := monday.AddDate(0, 0, 7)
+	week := func(offset int) string { return next.AddDate(0, 0, offset).Format("2006-01-02") }
+	// 「周五」按用户的意思取下一个周五：今天就是周五时仍算今天，已经过了就跳一周。
+	friday := monday.AddDate(0, 0, 4)
+	if friday.Before(now.Truncate(24 * time.Hour)) {
+		friday = friday.AddDate(0, 0, 7)
+	}
+	return "明天=" + day(1) + "；后天=" + day(2) +
+		"；下周一=" + week(0) + "；本周五=" + friday.Format("2006-01-02") +
+		"；下周三=" + week(2) + "；下周五=" + week(4) + "；下周末=" + week(5) + "。\n" +
+		"   「X天后 / X周后」= 今天加 X（三个月后≈" + now.AddDate(0, 3, 0).Format("2006-01-02") +
+		"）；晚上8点=当天T20:00，半小时后=当前时间+30分钟。\n" +
+		"   某个星期几已经过去时，取下一个同名星期几。"
+}
+
 func systemPrompt() string {
 	now := time.Now()
-	return strings.ReplaceAll(
-		strings.ReplaceAll(systemPromptTemplate, "{{NOW}}", now.Format("2006-01-02 15:04")),
-		"{{WEEK}}", weekNames[int(now.Weekday())])
+	text := strings.ReplaceAll(systemPromptTemplate, "{{NOW}}", now.Format("2006-01-02 15:04"))
+	text = strings.ReplaceAll(text, "{{WEEK}}", weekNames[int(now.Weekday())])
+	return strings.ReplaceAll(text, "{{ANCHOR}}", anchorLine(now))
 }
 
 var fenceRe = regexp.MustCompile("(?s)```(?:json)?\\s*(.*?)```")
+var strayQuoteRe = regexp.MustCompile(`([\]\}])` + "\"")
 
 // extractJSON pulls the first JSON object out of a model reply (models wrap it in prose
 // or code fences even when told not to).
@@ -297,12 +320,27 @@ func extractJSON(s string) string {
 }
 
 func parseNoteJSON(raw string) (*parsedNote, error) {
-	js := extractJSON(raw)
-	if js == "" {
+	// 实测 84 次端侧推理里 19 次解不出来，其中 11 次是同一个字符级瑕疵：数组/对象闭合括号
+	// 后面多一个引号（`]"` / `}"`），引号状态错位后括号深度归不了零。只在直接解码失败时走修复，
+	// 合法回复不经过这一步（content 里写 `[1,2]"` 那种不会被改）。
+	direct := extractJSON(raw)
+	note, err := decodeNote(direct)
+	if err == nil {
+		return note, nil
+	}
+	repaired := extractJSON(strayQuoteRe.ReplaceAllString(raw, "$1"))
+	if repaired == "" || repaired == direct {
+		return nil, err
+	}
+	return decodeNote(repaired)
+}
+
+func decodeNote(text string) (*parsedNote, error) {
+	if text == "" {
 		return nil, fmt.Errorf("回复里没有 JSON 对象")
 	}
 	var p parsedNote
-	if err := json.Unmarshal([]byte(js), &p); err != nil {
+	if err := json.Unmarshal([]byte(text), &p); err != nil {
 		return nil, fmt.Errorf("JSON 解析失败: %v", err)
 	}
 	if strings.TrimSpace(p.Content) == "" && strings.TrimSpace(p.Title) == "" {

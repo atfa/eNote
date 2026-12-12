@@ -255,10 +255,10 @@ func TestPrepareLocalModelPatchesAndLinks(t *testing.T) {
 }
 
 // 本地模型的生成上限：配置里的 maxTokens 是给云端留的（默认 2048），本地一条笔记
-// JSON 只要几百 token，超出部分纯属浪费（2B 约 30ms/token）。
+// JSON 实测要 350–470 token，512 会截在半个对象上，所以默认与下限都是 640。
 func TestLocalMaxTokensClamps(t *testing.T) {
 	cases := []struct{ in, want int }{
-		{0, 512}, {100, 100}, {512, 512}, {1024, 1024}, {2048, 512}, {99999, 512},
+		{0, 640}, {100, 640}, {512, 640}, {640, 640}, {1024, 1024}, {2048, 1024}, {99999, 1024},
 	}
 	for _, c := range cases {
 		if got := localMaxTokens(Settings{MaxTok: c.in}); got != c.want {

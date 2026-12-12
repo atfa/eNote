@@ -20,7 +20,28 @@ if not m:
     raise SystemExit("go/llm.go 里找不到 systemPromptTemplate")
 now = sys.argv[1] if len(sys.argv) > 1 else "2026-12-06 19:30"
 week = sys.argv[2] if len(sys.argv) > 2 else "六"
+import datetime
+
+anchor_at = datetime.datetime.strptime(now, "%Y-%m-%d %H:%M")
+monday = anchor_at - datetime.timedelta(days=anchor_at.weekday())
+fmt = lambda value: value.strftime("%Y-%m-%d")  # noqa: E731
+next_friday = monday + datetime.timedelta(days=4)
+if next_friday.date() < anchor_at.date():
+    next_friday += datetime.timedelta(days=7)
+anchor = (
+    "明天=" + fmt(anchor_at + datetime.timedelta(days=1))
+    + "；后天=" + fmt(anchor_at + datetime.timedelta(days=2))
+    + "；下周一=" + fmt(monday + datetime.timedelta(days=7))
+    + "；本周五=" + fmt(next_friday)
+    + "；下周三=" + fmt(monday + datetime.timedelta(days=9))
+    + "；下周五=" + fmt(monday + datetime.timedelta(days=11))
+    + "；下周末=" + fmt(monday + datetime.timedelta(days=12)) + "。\n"
+    "   「X天后 / X周后」= 今天加 X（三个月后≈" + fmt(anchor_at + datetime.timedelta(days=90)) + "）；"
+    "晚上8点=当天T20:00，半小时后=当前时间+30分钟。\n"
+    "   某个星期几已经过去时，取下一个同名星期几。"
+)
 out = root / "localllm" / "prompts" / "system.txt"
 out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text(m.group(1).replace("{{NOW}}", now).replace("{{WEEK}}", week), encoding="utf-8")
+out.write_text(m.group(1).replace("{{NOW}}", now).replace("{{WEEK}}", week).replace("{{ANCHOR}}", anchor),
+               encoding="utf-8")
 print("wrote", out, len(out.read_text(encoding="utf-8")), "chars")
