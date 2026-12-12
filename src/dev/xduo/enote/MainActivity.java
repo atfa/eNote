@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     static final int REQ_DRAFT_FILE = 15;
     static final int REQ_MODEL_TREE = 16;
     static final int REQ_OCR_MODEL_TREE = 17;   // 设置页导入 PP-OCR 模型目录
+    static final int REQ_VOICE_MODEL_TREE = 18; // 设置页导入语音模型目录
     private static final String NOTE_ATTACHMENT_TARGET = "noteAttachmentTarget";
     private String noteAttachmentTarget;
     private String draftMediaRequest;
@@ -513,6 +514,11 @@ public class MainActivity extends Activity {
         if (req == REQ_OCR_MODEL_TREE) {
             if (res == RESULT_CANCELED) PaddleImport.cancel();
             else PaddleImport.start(this, res == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
+        if (req == REQ_VOICE_MODEL_TREE) {
+            if (res == RESULT_CANCELED) VoiceImport.cancel();
+            else VoiceImport.start(this, res == RESULT_OK && data != null ? data.getData() : null);
             return;
         }
         if (req == REQ_NOTE_ATTACHMENTS) {

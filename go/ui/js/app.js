@@ -89,7 +89,7 @@ import { cdText, cdCls, exactGranted, askExact, notifyGranted, askNotify, testNo
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
-         aiSheet, bgSheet, featSheet, featNoteSheet,
+         aiSheet, bgSheet, featSheet, featNoteSheet, importVoiceModel,
          sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
@@ -452,6 +452,7 @@ window.__enoteActions = {
   openNoteDetail, pickDraftFile, pickDraftImage, pickNoteAttachments, previewAttachment, removeDraftFile,
   refresh, render, reocr, reparse, revoice, resetPrefs, rescanShots, saveSettings,
   scanShotsNow, settingsRefresh, settingsSheet, showDebug, showLog, sortSheet, statsNow,
+  importVoiceModel,
   /* ChatGPT 提供方那一块（openaiflow.js）：设置页模板直接调 setProvider / setChatGPTModel /
      pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
   openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,

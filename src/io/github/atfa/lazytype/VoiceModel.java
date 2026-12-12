@@ -151,7 +151,7 @@ public final class VoiceModel {
      * 指路式导入（2026-12-12）：把选择器选中的目录换成真实路径，校验两个文件的尺寸与
      * 固定 SHA 后存路径，不复制。选择器给不出主存储路径时返回 false。
      */
-    static boolean importTree(Context context, Uri tree, Progress progress) {
+    public static boolean importTree(Context context, Uri tree, Progress progress) {
         synchronized (VoiceModel.class) {
             if (downloading || importing) return false;
             importing = true;

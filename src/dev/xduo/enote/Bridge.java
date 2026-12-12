@@ -595,6 +595,18 @@ public class Bridge {
         return PaddleImport.stateJson();
     }
 
+    /** window.Android.pickVoiceModelFolder(): 挑一个放了 SenseVoice 两个文件的目录。 */
+    @JavascriptInterface
+    public void pickVoiceModelFolder() {
+        VoiceImport.pick(current.get());
+    }
+
+    /** window.Android.voiceModelImportState(): 语音模型导入状态（JSON 字符串）。 */
+    @JavascriptInterface
+    public String voiceModelImportState() {
+        return VoiceImport.stateJson();
+    }
+
     @JavascriptInterface
     public void backupAccess() {
         MainActivity a = current.get();

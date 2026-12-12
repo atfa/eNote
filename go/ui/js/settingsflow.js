@@ -73,6 +73,30 @@ function sortSheet(){
 function aboutSheet(){
   return pageSheetVue('about', '关于', 'about');
 }
+/* 设置页「语音模型」导入：系统选择器挑目录 → Java 校验 SHA → 存路径（指路式）。
+   轮询的耐心全交给 Java 的状态机：只有 done/failed/cancelled 才结束。 */
+var VOICEIMP = Vue.reactive({ busy: false, error: '' });
+async function importVoiceModel(){
+  if (VOICEIMP.busy) return;
+  VOICEIMP.busy = true; VOICEIMP.error = '';
+  try {
+    if (!window.Android?.pickVoiceModelFolder || !window.Android?.voiceModelImportState) {
+      throw new Error('请在 eNote Android 应用里选择模型目录');
+    }
+    window.Android.pickVoiceModelFolder();
+    let st = null;
+    for (;;) {
+      st = JSON.parse(window.Android.voiceModelImportState());
+      if (st.state === 'done' || st.state === 'failed' || st.state === 'cancelled') break;
+      if (st.state !== 'picking' && st.state !== 'copying') throw new Error('未能启动导入，请重试');
+      await new Promise(r => setTimeout(r, 400));
+    }
+    if (st.state === 'failed') VOICEIMP.error = st.error || '导入失败';
+    if (st.state === 'done') { toast('语音模型导入完成'); refresh(true); }
+  } catch(e){ VOICEIMP.error = e.message }
+  finally { VOICEIMP.busy = false }
+}
+
 /* 四模块重排（2026-12-12）：设置首页只是入口列表，四个模块各开一个第二层弹层
    （subSheetVue 不动主层，关掉即回首页）；功能页下的笔记子模块同样走 subSheetVue，
    第三层顶替第二层，关闭后回设置首页。 */
@@ -126,5 +150,5 @@ function sttCancel(){
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  aiSheet, bgSheet, featSheet, featNoteSheet,
+  aiSheet, bgSheet, featSheet, featNoteSheet, VOICEIMP, importVoiceModel,
   sttDownload, sttRedownload, sttCancel }
