@@ -1743,31 +1743,42 @@ if (SPLIT) {
   sig('设置是全屏面板（顶栏固定 + 分组）', panel);
   const settingsView = read('go/ui/js/views/settings.js');
   const mineView = read('go/ui/js/views/stats.js');
-  /* 四模块重排（2026-12-12）：设置首页是四个模块入口（引擎与模型 / 后台运行 / 功能 / 关于），
-     各域住在自己的视图里；入口行与四个子视图的存在一起验证。 */
-  const mods = ['引擎与模型', '后台运行', '功能', '关于']
+  /* 二级重排（2026-12-12 第二版）：输入法独立成一级，原来那个「功能」改名「记事本」并删掉
+     中间层（点进去直接是完整笔记设置），「后台运行」并进记事本的「后台」分组。一级四项：
+     引擎与模型 / 记事本 / 输入法 / 关于。 */
+  const mods = ['引擎与模型', '记事本', '输入法', '关于']
     .every(t => settingsView.includes('title="' + t + '"'))
-    && ['H.aiSheet()', 'H.bgSheet()', 'H.featSheet()', 'H.aboutSheet()']
+    && ['H.aiSheet()', 'H.featNoteSheet()', 'H.openImePage()', 'H.aboutSheet()']
        .every(t => settingsView.includes(t));
-  sig('设置首页是四模块入口（引擎与模型 / 后台运行 / 功能 / 关于）', mods);
+  sig('设置首页是四项一级入口（引擎与模型 / 记事本 / 输入法 / 关于）', mods);
   const sheetFlow = read('go/ui/js/sheetflow.js');
   const settingsFlow = read('go/ui/js/settingsflow.js');
-  const featView = read('go/ui/js/views/feat.js');
   const nestedSettings = /subStack\.push\(/.test(sheetFlow)
     && /subStack\.pop\(\)/.test(sheetFlow)
     && /if\(subMountedName\) unmountSheet\(subMountedName\)/.test(sheetFlow)
-    && /function aboutSheet\(\)\s*\{\s*return subSheetVue\('about'\)/.test(settingsFlow)
-    && /H\.featNoteSheet\(\)/.test(featView) && /H\.imeSheet\(\)/.test(featView);
+    && /function aboutSheet\(\)\s*\{\s*return subSheetVue\('about'\)/.test(settingsFlow);
   sig('设置子页面维护返回栈并卸载旧组件', nestedSettings);
-  /* 2026-12-12 主题从笔记子页搬到「功能 → 通用」：主题是整个 app 共用的，
-     锁住关系：功能页有通用/笔记/输入法三行，主题只住在 general.js，featnote 里不许再有。 */
-  const generalView = read('go/ui/js/views/general.js');
+  /* 二级重排第二版：feat.js / bg.js / general.js 三个视图并掉，主题与常驻后台都住进
+     featnote.js。闸门锁的是「合并真的发生了」：三个旧文件不存在、记事本页同时含主题与
+     常驻后台、panes.js 不再注册它们。 */
+  const gone = ['feat.js', 'bg.js', 'general.js']
+    .every(f => !fs.existsSync(path.join(__dirname, '../go/ui/js/views', f)));
   const featNoteView = read('go/ui/js/views/featnote.js');
-  const generalDomain = /H\.generalSheet\(\)/.test(featView)
-    && /function generalSheet\(\)\s*\{\s*return subSheetVue\('general'\)/.test(settingsFlow)
-    && /general: GeneralSheetView/.test(read('go/ui/js/panes.js'))
-    && /setTheme/.test(generalView) && !/setTheme|themes/.test(featNoteView);
-  sig('主题搬到「功能 → 通用」，不再藏在笔记子页', generalDomain);
+  const panesSrc = read('go/ui/js/panes.js');
+  const mergedDomain = gone && /setTheme/.test(featNoteView) && /toggleKeepAlive/.test(featNoteView)
+    && !/bg: BgSettingsView|feat: FeatSheetView|general: GeneralSheetView/.test(panesSrc)
+    && !/bgSheet|featSheet|generalSheet/.test(settingsFlow);
+  sig('「功能」改名「记事本」并删掉中间层，主题与后台并进来', mergedDomain);
+  /* 输入法独立成一级，而且是一步到位：首页那一行直接拉起原生键盘设置页，
+     不再经过一个只有一个按钮的 WebView 弹层（那等于让用户白点一次）。
+     锁三件事：入口调 openImePage、弹层与其视图已删除、状态查询还在（副标题要用）。 */
+  const imeFlow = read('go/ui/js/imesetflow.js');
+  const imeTop = /H\.openImePage\(\)/.test(settingsView)
+    && /function openImePage\(\)/.test(read('go/ui/js/app.js'))
+    && !/ImeSheetView|ime: ImeSheetView/.test(panesSrc)
+    && !fs.existsSync(path.join(__dirname, '../go/ui/js/views/imeset.js'))
+    && /export \{ imeOn, imeSelected \}/.test(imeFlow);
+  sig('输入法是一级入口，且一步直达键盘设置页', imeTop);
   /* 语音润色 2026-12-12：识别结果不再先上屏再改，而是等润色（含高强度重写）完成后一次上屏；
      润色期间用户可点「取消润色，直接上屏」写入原文。锁住三件事：等待态存在、取消入口存在、
      旧的「先写后替换」两条路径不得回来。 */

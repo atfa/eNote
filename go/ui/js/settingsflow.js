@@ -101,9 +101,6 @@ async function importVoiceModel(){
    （subSheetVue 不动主层，关掉即回首页）；功能页下的笔记子模块同样走 subSheetVue，
    第三层顶替第二层，关闭后回设置首页。 */
 function aiSheet(){ return subSheetVue('ai') }
-function bgSheet(){ return subSheetVue('bg') }
-function featSheet(){ return subSheetVue('feat') }
-function generalSheet(){ return subSheetVue('general') }
 function featNoteSheet(){ return subSheetVue('featnote') }
 function setPref(k, v){ P()[k] = v; closeSheet(); searchNow(); savePrefs(); }
 function resetPrefs(){
@@ -151,5 +148,5 @@ function sttCancel(){
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  aiSheet, bgSheet, featSheet, featNoteSheet, generalSheet, VOICEIMP, importVoiceModel,
+  aiSheet, featNoteSheet, VOICEIMP, importVoiceModel,
   sttDownload, sttRedownload, sttCancel }

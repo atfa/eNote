@@ -1,7 +1,12 @@
-/* 设置首页（2026-12-12 四模块重排）。设置弹层的根不再是长滚动列表，而是四个模块入口：
-   引擎与模型（views/ai.js）/ 后台运行（views/bg.js）/ 功能（views/feat.js，下设笔记与
-   输入法两个子模块）/ 关于（views/about.js，版本与运行诊断）。各模块的控制在自己的
-   第二层弹层里（subSheetVue），功能 = 可扩展注册表：新模块在 feat.js 加一行。
+/* 设置首页（2026-12-12 二级重排）。设置弹层的根是四个一级入口：
+   引擎与模型（views/ai.js）/ 记事本（views/featnote.js）/ 输入法（views/imeset.js）/
+   关于（views/about.js）。
+
+   这一版把「功能」拆开了：输入法是这个 app 的另一半（拼音键盘、内嵌语音、离线润色），
+   与笔记设置共用入口会让两套产品挤在一个名字下面。拆走后「功能」剩下的全是笔记自己的
+   事，于是改名「记事本」，并且不再保留中间那一层——点进去直接是完整笔记设置，主题从
+   三次点击降到两次。「后台运行」原来单独占一个一级入口却只有一个开关，现在并进记事本
+   的「后台」分组。
 
    沿用的坑（前面几步踩过、写在这里省得再踩）：
    1) 读模块状态一律 computed()：S 是 reactive 的，整包赋值 refresh() 会让裸读失效。
@@ -22,21 +27,22 @@ export const SettingsSheetView = {
   components: { StatsLi },
   setup(){
     const H = inject('H');
-    /* 后台运行行的副标题：常驻与电池优化的即时状态（Android 桥是「拉」式接口，
-       靠 V.tick 纪元号让 computed 在 onAppResume 后重算）。 */
+    /* 输入法行的副标题：开关与默认键盘的即时状态（computed 才会被追踪，闸门要求）。
+       Android 桥是「拉」式接口，靠 V.tick 纪元号让 computed 在 onAppResume 后重算。 */
     const nat = () => V.tick;
-    const keepSub = computed(() => {
+    const imeSub = computed(() => {
       nat();
-      if (!H.keepAliveOn()) return '关闭 · 只在打开 app 时可靠';
-      return H.batteryIgnoring() ? '已开启 · 已豁免电池优化' : '已开启 · 建议再豁免电池优化';
+      if (!H.imeOn()) return '未开启 · 点这里打开键盘设置去开启';
+      return H.imeSelected() ? '系统默认键盘 · 键位词典语音润色都在键盘设置页'
+                             : '已开启未设默认 · 点这里打开键盘设置';
     });
-    return { H, keepSub };
+    return { H, imeSub };
   },
   template: `
 <div class="card mine-actions" style="margin-top:var(--s0)">
   <stats-li icon="chip" title="引擎与模型" sub="文字识别 · 语音 · 端侧与在线大语言模型" @go="H.aiSheet()"/>
-  <stats-li icon="bolt" title="后台运行" :sub="keepSub" @go="H.bgSheet()"/>
-  <stats-li icon="grid" title="功能" sub="笔记与输入法各自的设置" @go="H.featSheet()"/>
+  <stats-li icon="note" title="记事本" sub="外观 · 提醒与后台 · 采集截图 · 备份" @go="H.featNoteSheet()"/>
+  <stats-li icon="keyboard" title="输入法" :sub="imeSub" @go="H.openImePage()"/>
   <stats-li icon="info" title="关于" sub="版本信息与运行诊断" @go="H.aboutSheet()"/>
 </div>
 <div class="body" style="margin-top:var(--s2);font-size:var(--fs-xs);color:var(--dim)">笔记、待办、附件与剪贴板暂存都保存在本机；只有主动解析的文本会发给模型，图片与语音先在本机离线识别成文字。</div>`

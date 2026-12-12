@@ -89,11 +89,11 @@ import { cdText, cdCls, exactGranted, askExact, notifyGranted, askNotify, testNo
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
-         aiSheet, bgSheet, featSheet, featNoteSheet, generalSheet, importVoiceModel,
+         aiSheet, featNoteSheet, importVoiceModel,
          sttDownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
-import { imeOn, imeSelected, imeSheet, toggleIme, imeSetDefault, openImePage } from './imesetflow.js'
+import { imeOn, imeSelected } from './imesetflow.js'
 import { testLocal, importModelFolder } from './localllmflow.js'
 /* 设置页「本地 OCR」卡（ocrflow.js）：模型导入。它必须进 window.__enoteActions ——
    blocks.js 里的导入按钮是裸名调用，闸门⑮/① 按导出表解析。 */
@@ -272,10 +272,9 @@ var HOST = setHost({
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
-  aiSheet: aiSheet, bgSheet: bgSheet, featSheet: featSheet, featNoteSheet: featNoteSheet,
-  generalSheet: generalSheet,
-  imeOn: imeOn, imeSelected: imeSelected, imeSheet: imeSheet, toggleIme: toggleIme, openImePage: openImePage,
-  imeSetDefault: imeSetDefault,
+  aiSheet: aiSheet, featNoteSheet: featNoteSheet,
+  imeOn: imeOn, imeSelected: imeSelected,
+  openImePage: openImePage,
   sttDownload: sttDownload,
   sttCancel: sttCancel,
   rescanShots: rescanShots, clearShots: clearShots
@@ -289,6 +288,14 @@ var HOST = setHost({
    出现的 H.xxx），闸门⑮ 独立复核三个方向：表里的 key 必须真在宿主上、树里读到的必须在
    表里、表里不许列这棵树没读的 key。app id 就是挂载点的名字：view:<tab> / sheet:<name> /
    shell:<容器 id>（shell.js 的 mount(id, def)）。 */
+/* 设置首页「输入法」一行：直接打开键盘自己的设置页（原生 SettingsActivity）。
+   这一行原来开的是 WebView 的输入法弹层，弹层里只有一个「打开键盘设置」按钮，
+   等于让用户白点一次；现在一步到位。开关与设默认的三态引导在原生页里，不在这里重复。 */
+function openImePage(){
+  if(!window.Android || !Android.openImePage){ toast('键盘设置只在 app 内可用'); return }
+  Android.openImePage();
+}
+
 var HOST_KEYS = {
   /* view:notes     组件根 NotesView，15 个 key（首页是紧凑行，打开详情后才有全套操作） */
   'view:notes': ['MISSED', 'S', 'SHOTFLAGS', 'clipHint', 'clipSheet', 'deleteNoteNow',
@@ -314,22 +321,18 @@ var HOST_KEYS = {
     'clipMetaText', 'clipParse', 'clipPick', 'clipPrevText', 'clipSel',
     'clipSelAll', 'clipThumbText'],
   /* sheet:settings 组件根 SettingsSheetView（四模块入口列表，2026-12-12 重排），6 个 key */
-  'sheet:settings': ['aboutSheet', 'aiSheet', 'bgSheet', 'batteryIgnoring', 'featSheet', 'keepAliveOn'],
+  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet', 'imeOn', 'imeSelected', 'openImePage'],
   /* sheet:ai 组件根 AiSettingsView（引擎与模型域：大语言模型 / 语音 / OCR），
      含 blocks 闭包里 SettingsSttCard 的 sttDownload / sttRedownload / sttCancel */
   'sheet:ai': ['S', 'SFORM', 'formInput', 'llmTest', 'saveSettings',
     'sttCancel', 'sttDownload', 'testLLM', 'toggleAI'],
-  /* sheet:bg 组件根 BgSettingsView（后台运行域），5 个 key */
-  'sheet:bg': ['askBattery', 'askNotify', 'batteryIgnoring', 'keepAliveOn', 'toggleKeepAlive'],
-  /* sheet:feat 组件根 FeatSheetView（功能域：通用 / 笔记 / 输入法入口） */
-  'sheet:feat': ['featNoteSheet', 'generalSheet', 'imeSheet', 'imeOn', 'imeSelected'],
-  /* sheet:general 组件根 GeneralSheetView（整个 app 共用的项：主题） */
-  'sheet:general': ['S', 'setTheme'],
-  /* sheet:featnote 组件根 NoteFeatSheetView（笔记子模块：提醒 / 采集 / 截图 / 备份 / 用法） */
-  'sheet:featnote': ['SHOTFLAGS', 'S', 'askExact', 'askNotify', 'clearAllNotes', 'clearShots',
-    'exportJSON', 'exactGranted', 'folderSheet', 'importJSON', 'notifyGranted',
-    'remindPending', 'rescanShots', 'scanShotsNow', 'shotSheet',
-    'openNotifySettings', 'testNotify', 'testNotifyDelayed'],
+  /* sheet:featnote 组件根 NoteFeatSheetView（记事本：外观 / 提醒 / 后台 / 采集截图 / 备份 / 用法），
+     24 个 key。原 bg.js 与 general.js 并进来后，主题与常驻后台的 key 也住在这里。 */
+  'sheet:featnote': ['SHOTFLAGS', 'S', 'askBattery', 'askExact', 'askNotify', 'batteryIgnoring',
+    'clearAllNotes', 'clearShots', 'exportJSON', 'exactGranted', 'folderSheet', 'importJSON',
+    'keepAliveOn', 'notifyGranted', 'openNotifySettings', 'remindPending', 'rescanShots',
+    'scanShotsNow', 'setTheme', 'shotSheet', 'testNotify', 'testNotifyDelayed',
+    'toggleKeepAlive'],
   /* sheet:sort     组件根 SortSheetView，5 个 key */
   'sheet:sort': ['P', 'closeSheet', 'resetPrefs', 'setPref', 'tab'],
   /* sheet:missed   组件根 MissedSheetView，10 个 key */
@@ -354,8 +357,6 @@ var HOST_KEYS = {
   /* sheet:addtodo  组件根 AddTodoSheetView，2 个 key */
   /* sheet:addtodo  组件根 AddTodoSheetView，4 个 key（步骤 21 加 FORMS / formSet） */
   'sheet:addtodo': ['addTodo', 'formSet', 'FORMS', 'sheetArg'],
-  /* sheet:ime      组件根 ImeSettingsSheetView，5 个 key（输入法子模块的总开关、默认引导与键盘设置页入口） */
-  'sheet:ime': ['imeOn', 'imeSelected', 'toggleIme', 'imeSetDefault', 'openImePage'],
   /* sheet:log      组件根 LogSheetView，1 个 key */
   'sheet:log': ['logData'],
   /* sheet:debug    组件根 DebugSheetView，3 个 key */

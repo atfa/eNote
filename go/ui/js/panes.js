@@ -24,12 +24,8 @@ import SettingsSheetView from './views/settings.js'
 import { BackupSheetView } from './views/backup.js'
 import { SortSheetView, MissedSheetView, AddSheetView, AddTodoSheetView,
          LogSheetView, DebugSheetView } from './views/sheets.js'
-import { ImeSheetView } from './views/imeset.js'
 import { AiSettingsView } from './views/ai.js'
-import { BgSettingsView } from './views/bg.js'
-import { FeatSheetView } from './views/feat.js'
 import { NoteFeatSheetView } from './views/featnote.js'
-import { GeneralSheetView } from './views/general.js'
 
 /* 每个 tab 一个常驻面板（R14）：来回切页不重绘整个页面，滚动位置也不会丢。
    数据变了才把「其它页」标记为待重绘，切过去时重建一次。 */
@@ -65,9 +61,7 @@ var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   attachmentPreview: AttachmentPreviewView,
   noteDescription: NoteDescriptionView, noteDetail: NoteDetailView,
   addtodo: AddTodoSheetView, log: LogSheetView,
-  ime: ImeSheetView,
-  ai: AiSettingsView, bg: BgSettingsView, feat: FeatSheetView, featnote: NoteFeatSheetView,
-  general: GeneralSheetView,
+  ai: AiSettingsView, featnote: NoteFeatSheetView,
   debug: DebugSheetView, backup: BackupSheetView, about: AboutSheetView };
 
 /* app.js 把 VUE_SHEETS 原样再导出（js/sheetflow.js 从 './app.js' 拿它），VUE_VIEWS 由
