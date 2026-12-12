@@ -16,8 +16,17 @@ import { $ } from './domutil.js'
    after-leave，所以上面这条只剩「开」这一侧要防。 */
 var sheetGen = 0;
 var sheetBack = null;
-var subGen = 0, subName = '';
+var subGen = 0, subName = '', subMountedName = '';
+var subStack = [];
 function sheetVersion(){ return sheetGen }
+function resetSubSheet(){
+  ++subGen;
+  shell.sub.on = false;
+  shell.sub.mounted = false;
+  subName = '';
+  subMountedName = '';
+  subStack = [];
+}
 /* 弹层开合（步骤 15 之后只有一条路径）：状态写进 shell.sheet，SheetHost 渲染外壳，
    内容交给 VUE_SHEETS 里的组件挂载。两种形态：
    - pageSheetVue(name, title, kind)：全屏页（.phead + .pbody#sheetBody）
@@ -27,6 +36,7 @@ function sheetVersion(){ return sheetGen }
    面板滚回顶部。步骤 16c：字符串内容那条路（pageSheet / sheet + mode:'html'）删掉了，
    六个字符串弹层全成了组件，内联 onclick 也一起没了（app.js 里从 21 处降到 0）。 */
 function pageSheetVue(name, title, kind, onBack){
+  resetSubSheet();
   sheetBack = onBack || null;
   sheetGen++;
   var gen = sheetGen;
@@ -57,6 +67,7 @@ function pageSheetVue(name, title, kind, onBack){
    运行日志 / AI 调用记录）靠它把「关闭」接回上一层，否则 closeSheet 直接把整个弹层收掉，
    用户看到的是「关掉日志回到我的页」。 */
 function sheetVue(name, full, kind, onBack){
+  resetSubSheet();
   sheetBack = onBack || null;
   sheetGen++;
   var gen = sheetGen;
@@ -90,8 +101,11 @@ function sheetVue(name, full, kind, onBack){
    走 sheetVue 会把设置页顶掉（遮罩后面变成「我的」页，关掉后设置页重建、滚回顶部）；
    这一层不动主层：设置页不拆不重建，遮罩后面就是它，关掉后停在原来的滚动位置。 */
 function subSheetVue(name, full, kind){
-  subGen++;
-  var gen = subGen;
+  if(shell.sub.on && subName) subStack.push({ name: subName, full: shell.sub.full, kind: shell.sub.kind });
+  return showSubSheet(name, full, kind);
+}
+function showSubSheet(name, full, kind){
+  var gen = ++subGen;
   subName = name;
   shell.sub.kind = kind || '';
   shell.sub.full = !!full;
@@ -101,20 +115,31 @@ function subSheetVue(name, full, kind){
     if(gen !== subGen) return;
     var el = document.getElementById('subSheetBody');
     if(!el) return;
+    if(subMountedName) unmountSheet(subMountedName);
+    subMountedName = '';
     mountSheet(name, el, VUE_SHEETS[name]);
+    subMountedName = name;
     var p = document.getElementById('subpanel');
     if(p) p.scrollTop = 0;
   });
 }
 function closeSubSheet(){
   if(!shell.sub.on) return;
+  var previous = subStack.pop();
+  if(previous){ showSubSheet(previous.name, previous.full, previous.kind); return }
+  ++subGen;
   shell.sub.on = false;
   var ms = cssMs('--d1');
-  if(!ms){ shell.sub.mounted = false; unmountSheet(subName); return }
-  setTimeout(function(){ if(!shell.sub.on){ shell.sub.mounted = false; unmountSheet(subName) } }, ms + 20);
+  if(!ms){ shell.sub.mounted = false; return }
+  setTimeout(function(){ if(!shell.sub.on) shell.sub.mounted = false }, ms + 20);
 }
-/** 第二层 van-popup 的 @vue:unmounted：只拆它自己那个 app（主层还在下面） */
-function subSheetLeft(){ unmountSheet(subName) }
+function subSheetLeft(){
+  if(shell.sub.on) return;
+  if(subMountedName) unmountSheet(subMountedName);
+  subMountedName = '';
+  subName = '';
+  subStack = [];
+}
 
 function closeSheet(){
   if(shell.sub.on || shell.sub.mounted){ closeSubSheet(); return; }   // 返回键 / 点遮罩先收上层

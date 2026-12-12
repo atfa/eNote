@@ -43,20 +43,20 @@ final class SettingsHome extends SettingsPage {
         column.setPadding(SettingsUi.dp(host, 13), 0, SettingsUi.dp(host, 8), 0);
         TextView title = new TextView(host);
         title.setText(R.string.ime_app_name);
-        Ui.text(title, 21, Color.WHITE, 1.1f);
+        Ui.text(title, 21, host.getColor(R.color.hero_text), 1.1f);
         Ui.medium(title);
         title.setLetterSpacing(.02f);
         column.addView(title, -1, -2);
         TextView subtitle = new TextView(host);
         subtitle.setText("说话即输入 · 本地运行，不联网");
-        Ui.text(subtitle, 11, 0xFFA9C6BC, 1.2f);
+        Ui.text(subtitle, 11, host.getColor(R.color.hero_subtext), 1.2f);
         subtitle.setPadding(0, SettingsUi.dp(host, 3), 0, 0);
         column.addView(subtitle, -1, -2);
         row.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView version = new TextView(host);
         version.setText("v" + host.version());
-        Ui.text(version, 10.5f, 0xFFBFEFDD, 1f);
+        Ui.text(version, 10.5f, host.getColor(R.color.hero_text), 1f);
         Ui.medium(version);
         version.setPadding(SettingsUi.dp(host, 9), SettingsUi.dp(host, 4),
                 SettingsUi.dp(host, 9), SettingsUi.dp(host, 4));

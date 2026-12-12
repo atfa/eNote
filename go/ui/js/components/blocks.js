@@ -67,7 +67,7 @@ export const StatsRunCard = {
   props: ['i'],
   template: `
 <div class="mine-status">
-  <kv-row k="本机 OCR"><ocr-ready :ready="i.ocrReady"/></kv-row>
+  <kv-row k="本机 OCR"><ocr-ready :ready="i.ocrReady" :info="i.ocrInfo"/></kv-row>
   <kv-row k="Go 服务" :v="i.server"/>
   <kv-row k="Go / 运行时长">{{ (i.go || '') + ' / ' + (i.uptimeS || 0) + 's' }}</kv-row>
   <kv-row k="时区" :v="i.tz"/>
@@ -88,22 +88,22 @@ export const SettingsOcrCard = {
     });
     const busyText = computed(() => {
       const s = ocr.importState;
-      if (s?.state === 'picking') return '请在系统文件选择器里选中模型目录，再点「使用此目录」。';
-      if (s?.state === 'copying') return '正在复制模型…';
+      if (s?.state === 'picking') return '请选择模型文件夹，再确认使用。';
+      if (s?.state === 'copying') return '正在校验模型目录…';
       return '';
     });
     return { H, ocr, dir, dirName, busyText, importOcrModel };
   },
   template: `
-<kv-row k="引擎状态"><ocr-ready :ready="H.S.ocrReady"/></kv-row>
-<kv-row k="引擎信息">{{ H.S.ocrInfo || 'PaddleOCR' }}</kv-row>
+<kv-row k="引擎状态"><ocr-ready :ready="H.S.info.ocrReady" :info="H.S.info.ocrInfo"/></kv-row>
+<kv-row k="引擎信息">{{ H.S.info.ocrInfo || 'PaddleOCR' }}</kv-row>
 <div class="fhint">PP-OCRv6 small：默认用安装包内置的模型；要用别的模型目录就在下面导入。</div>
 <div class="acts">
-  <button class="btn pri" type="button" @click="importOcrModel()" :disabled="ocr.busy">导入 PP-OCR 模型…</button>
+  <button class="btn pri" type="button" @click="importOcrModel()" :disabled="ocr.busy">选择模型文件夹</button>
 </div>
 <div class="fhint" v-if="dir">当前模型目录：{{ dirName }}</div>
 <div class="body" role="status" v-if="ocr.busy">{{ busyText || '正在处理…' }}</div>
-<div class="body" role="status" v-if="ocr.error">{{ ocr.error }}</div>
+<div class="body" role="status" v-if="ocr.error">{{ '操作失败：' + ocr.error }}</div>
 <div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">图片只在本机识别成文字，只有识别出的文字（和原文）会发给模型。</div>`
 };
 /* 设置页「离线语音」卡（P18）：与 OCR 卡同构，只是讲的是录音那条链路。
@@ -132,10 +132,10 @@ export const SettingsSttCard = {
   props: ['i'],
   setup(props){ const H = inject('H'); return { H, VOICEIMP, importVoiceModel, dl: computed(() => sttDl(props.i && props.i.sttProgress)) } },
   template: `
-<kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : (dl.text || '语音引擎启动中…') }}</span></kv-row><div v-if="dl.state==='downloading'||dl.state==='verifying'" class="stt-dl"><div class="stt-dl-track"><i class="stt-dl-fill" :style="{width: dl.pct+'%'}"/></div><div class="stt-dl-meta"><span>{{ dl.pctText }}</span><span v-if="dl.sizeText">{{ dl.sizeText }}</span><span v-if="dl.speedText">{{ dl.speedText }}</span><span class="stt-dl-file">{{ dl.file }}</span><button v-if="dl.state==='downloading'" class="stt-dl-btn" type="button" @click="H.sttCancel()">停止</button></div></div><div v-else-if="dl.state==='failed'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">{{ dl.error }}</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">重试</button></div><div v-else-if="dl.state==='idle'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">模型未下载（239 MB，仅首次）</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">下载</button></div><kv-row k="引擎信息">{{ i.sttInfo || H.S.sttInfo || 'sensevoice-small-int8 / sherpa-onnx' }}</kv-row>
-<div class="acts" v-if="dl.state==='ready'"><button class="btn" type="button" @click="importVoiceModel()" :disabled="VOICEIMP.busy">导入模型目录…</button></div>
-<div class="body" role="status" v-if="VOICEIMP.busy">请在系统文件选择器里选中放了 model.int8.onnx 与 tokens.txt 的文件夹，再点「使用此文件夹」。</div>
-<div class="body" role="status" v-if="VOICEIMP.error">{{ VOICEIMP.error }}</div><div v-if="dl.state==='ready'" style="display:flex;justify-content:flex-end;margin-top:var(--s2)"><button class="stt-dl-btn" type="button" @click="H.sttRedownload()">重新下载</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。这份模型与键盘里的麦克风是同一个引擎同一份权重（导入一次两边都生效）。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
+<kv-row k="引擎状态"><span class="m wide" :class="{ok: i.sttReady}"><ico :n="i.sttReady ? 'mic' : 'mic-slash'" cls="s"/>{{ i.sttReady ? '本机语音识别就绪' : (dl.text || '语音引擎启动中…') }}</span></kv-row><div v-if="dl.state==='downloading'||dl.state==='verifying'" class="stt-dl"><div class="stt-dl-track"><i class="stt-dl-fill" :style="{width: dl.pct+'%'}"/></div><div class="stt-dl-meta"><span>{{ dl.pctText }}</span><span v-if="dl.sizeText">{{ dl.sizeText }}</span><span v-if="dl.speedText">{{ dl.speedText }}</span><span class="stt-dl-file">{{ dl.file }}</span><button v-if="dl.state==='downloading'" class="stt-dl-btn" type="button" @click="H.sttCancel()">停止</button></div></div><div v-else-if="dl.state==='failed'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">{{ dl.error }}</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">重试</button></div><div v-else-if="dl.state==='idle'" class="stt-dl stt-dl-fail"><span class="stt-dl-msg">模型未下载（239 MB，仅首次）</span><button class="stt-dl-btn" type="button" @click="H.sttDownload()">下载</button></div><kv-row k="引擎信息">{{ i.sttInfo || (H.S.info && H.S.info.sttInfo) || 'sensevoice-small-int8 / sherpa-onnx' }}</kv-row>
+<div class="acts"><button class="btn pri" type="button" @click="importVoiceModel()" :disabled="VOICEIMP.busy">选择模型文件夹</button></div>
+<div class="body" role="status" v-if="VOICEIMP.busy">请选择模型文件夹，再确认使用；选择后将校验模型文件。</div>
+<div class="body" role="status" v-if="VOICEIMP.error">{{ '操作失败：' + VOICEIMP.error }}</div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">语音只在本机识别成文字，只有识别出的文字（和原文）会发给模型。这份模型与键盘里的麦克风是同一个引擎同一份权重（导入一次两边都生效）。录音在「记一笔」里点 🎤，多段说完再一次性发送；音频原件留在附件里，单条笔记可「↻ 重新识别语音」。</div>`
 };
 
 /* 设置页本机模型：用户只需要选择模型文件夹并试运行。 */
@@ -151,9 +151,8 @@ export const SettingsLocalCard = {
     });
     const importText = computed(() => {
       const s = local.importState;
-      if (s?.state === 'picking') return '请在系统文件选择器中确认模型文件夹。';
-      if (s?.state === 'copying' && s.total > 0) return `正在导入模型… ${Math.floor(s.done * 100 / s.total)}%`;
-      if (s?.state === 'copying') return '正在导入模型…';
+      if (s?.state === 'picking') return '请选择模型文件夹，再确认使用。';
+      if (s?.state === 'copying') return '正在校验模型目录…';
       if (s?.state === 'done') return '正在准备模型…';
       return '';
     });
@@ -163,10 +162,10 @@ export const SettingsLocalCard = {
 <kv-row k="本机模型">{{ modelText }}</kv-row>
 <div class="fhint" v-if="!st.prepared">请进入 Download 内含模型文件的子文件夹，再点「使用此文件夹」。</div>
 <div class="acts">
-  <button class="btn pri" type="button" @click="importModelFolder()" :disabled="local.busy">{{ st.prepared ? '更换模型' : '选择模型文件夹' }}</button>
+  <button class="btn pri" type="button" @click="importModelFolder()" :disabled="local.busy">选择模型文件夹</button>
   <button class="btn" type="button" @click="testLocal()" :disabled="local.busy || !st.prepared || !st.available">测试本机回答</button>
 </div>
 <div class="body" role="status" v-if="local.busy">{{ importText || '正在处理…' }}</div>
-<div class="body" role="status" v-if="local.error || st.error">{{ local.error || st.error }}</div>
+<div class="body" role="status" v-if="local.error || st.error">{{ local.error ? '操作失败：' + local.error : st.error }}</div>
 <div class="body" role="status" v-if="local.test">{{ local.test }}</div>`
 };

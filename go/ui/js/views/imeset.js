@@ -20,7 +20,7 @@ export const ImeSheetView = {
   name: 'ImeSheetView',
   setup(){
     const H = inject('H');
-    const nat = () => V.tick.v;
+    const nat = () => V.tick;
     return {
       H,
       /* 系统已启用自家键盘？没启用时整页只留引导 + 开启按钮。 */

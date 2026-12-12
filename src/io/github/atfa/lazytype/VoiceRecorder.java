@@ -48,6 +48,7 @@ final class VoiceRecorder {
     private static String engineErrorKey;
     private static long lastUse;
     private static final long IDLE_RELEASE_MS = 5 * 60 * 1000;
+    private static String engineModelKey = "";
     private static final Handler SCHEDULER = new Handler(Looper.getMainLooper());
     private static final Runnable RELEASE_WHEN_IDLE = () -> DECODER.execute(() -> {
         synchronized (DECODER) {
@@ -223,6 +224,10 @@ final class VoiceRecorder {
             String key = EngineMemo.key(VoiceModel.dir(context).getAbsolutePath(),
                     VoiceModel.MODEL_SIZES_KEY);
             if (EngineMemo.stale(engineError, engineErrorKey, key)) { engineError = null; }
+            if (engine != null && !key.equals(engineModelKey)) {
+                engine.release();
+                engine = null;
+            }
             if (engine != null || engineError != null) return engine;
             try {
                 OfflineSenseVoiceModelConfig sense = new OfflineSenseVoiceModelConfig();
@@ -234,6 +239,7 @@ final class VoiceRecorder {
                 OfflineRecognizerConfig config = new OfflineRecognizerConfig();
                 config.setModelConfig(model); config.setDecodingMethod("greedy_search");
                 engine = new OfflineRecognizer(null, config);
+                engineModelKey = key;
                 // A success clears the memo: the failure it described no longer holds.
                 engineError = null;
                 return engine;

@@ -6,7 +6,6 @@ import android.net.Uri;
 import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.util.Log;
-import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -20,9 +19,9 @@ import io.github.atfa.lazytype.VoiceModel;
 final class VoiceImport {
     static final String TAG = "enote";
 
-    private static String state = "idle";   // idle | picking | copying | done | failed | cancelled
-    private static String error = "";
-    private static String dir = "";
+    private static volatile String state = "idle";
+    private static volatile String error = "";
+    private static volatile String dir = "";
 
     private VoiceImport() {}
 
@@ -76,22 +75,19 @@ final class VoiceImport {
         final android.content.Context ctx = activity.getApplicationContext();
         new Thread(new Runnable() {
             @Override public void run() {
-                final boolean done = VoiceModel.importTree(ctx, treeUri, null);
-                if (done) {
+                try {
+                    if (!VoiceModel.importTree(ctx, treeUri, null)) {
+                        error = "请检查目录中是否包含完整的 model.int8.onnx 和 tokens.txt";
+                        state = "failed";
+                        return;
+                    }
                     dir = VoiceModel.dir(ctx).getAbsolutePath();
                     state = "done";
                     Log.i(TAG, "voice model imported: " + dir);
-                } else {
-                    error = "目录里缺少模型文件或校验不符（需要固定 SHA 的 model.int8.onnx 与 tokens.txt）";
+                } catch (Throwable t) {
+                    Log.w(TAG, "voice model import failed", t);
+                    error = "无法读取所选模型目录，请重新选择";
                     state = "failed";
-                }
-                if (activity != null && !activity.isFinishing()) {
-                    activity.runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            Toast.makeText(activity,
-                                    done ? "语音模型导入完成" : error, Toast.LENGTH_SHORT).show();
-                        }
-                    });
                 }
             }
         }, "voice-import").start();

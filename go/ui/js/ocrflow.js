@@ -45,6 +45,7 @@ export async function importOcrModel(){
     if (st.state === 'cancelled') return;
     if (st.state !== 'done') throw new Error(st.error || '导入失败');
     await save({ ocrModelDir: st.dir });
+    window.Android?.reloadOcrModel?.();
   } catch(e){ ocr.error = e.message }
   finally { ocr.busy = false; ocr.importState = null }
 }

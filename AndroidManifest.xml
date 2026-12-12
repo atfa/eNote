@@ -93,7 +93,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:launchMode="singleInstance"
-            android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+            android:theme="@style/ShareDialogTheme">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -193,7 +193,7 @@
         <activity
             android:name="io.github.atfa.lazytype.SettingsActivity"
             android:exported="true"
-            android:theme="@style/ImeTheme"
+            android:theme="@style/SettingsTheme"
             android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 
         <!-- 拼音键盘本体：半格错位 QWERTY + 内嵌语音面板 -->

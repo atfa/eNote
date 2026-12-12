@@ -525,6 +525,7 @@ func appInfo() map[string]any {
 		"go":       goVersion(),
 		"tz":       tzInfo(),
 		"ocrReady": ocrReady,
+		"ocrInfo":  ocrInfo,
 		"sttReady": sttReady, // P16：离线语音识别引擎状态
 		"sttInfo":  sttInfo,
 		// 下载进度 JSON（idle/downloading/verifying/ready/failed），设置页据此画进度条。

@@ -44,11 +44,9 @@ export const SortSheetView = {
         var p = H.P(), tab = H.tab;
         // 选项是 [值, 图标名, 文案]：图标是 <ico>，文案是 {{ }}（步骤 16d 之前是
         // ic('clock')+'按到期' 一整串 HTML 走 v-html）。筛选组没有图标 → 空串。
-        var sorts = tab === 'todos'
-          ? [['due', 'clock', '按到期'], ['pri', 'bolt', '重要优先'], ['new', 'sort', '最新']]
-          : tab === 'files'
-            ? [['new', 'sort', '最新'], ['size', 'db', '大小'], ['name', 'file', '名称'], ['kind', 'folder', '类型']]
-            : [['new', 'sort', '最新在前'], ['old', 'sort', '最早在前'], ['title', 'file-text', '标题']];
+        var sorts = [['new', 'sort', '最新在前'], ['old', 'sort', '最早在前'], ['title', 'file-text', '标题']];
+        if(tab === 'todos') sorts = [['due', 'clock', '按到期'], ['pri', 'bolt', '重要优先'], ['new', 'sort', '最新']];
+        else if(tab === 'files') sorts = [['new', 'sort', '最新'], ['size', 'db', '大小'], ['name', 'file', '名称'], ['kind', 'folder', '类型']];
         var gs = [{ key: 'sort', label: '排序', opts: sorts, cur: p.sort }];
         if(tab === 'notes'){
           gs.push({ key: 'src', label: '来源', opts: [['all','','全部'],['text','','文字'],['image','','图片']], cur: p.src });

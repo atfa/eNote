@@ -595,6 +595,13 @@ public class Bridge {
         return PaddleImport.stateJson();
     }
 
+    @JavascriptInterface
+    public void reloadOcrModel() {
+        OcrRouter.invalidate(EnoteApp.app);
+        nativeSetOcr(false, "正在初始化 OCR 模型");
+        OcrRouter.warmUp(EnoteApp.app);
+    }
+
     /** window.Android.pickVoiceModelFolder(): 挑一个放了 SenseVoice 两个文件的目录。 */
     @JavascriptInterface
     public void pickVoiceModelFolder() {
@@ -935,6 +942,26 @@ public class Bridge {
     @JavascriptInterface
     public String themeMode() {
         return Theme.resolve();
+    }
+
+    /**
+     * window.Android.isNight(): does the saved setting resolve to dark right now. "auto" is
+     * answered from the system configuration, not from the activity theme — Chromium's
+     * prefers-color-scheme follows the activity theme and reports light under a Light frame.
+     */
+    @JavascriptInterface
+    public boolean isNight() {
+        return "dark".equals(Theme.resolved(EnoteApp.app));
+    }
+
+    /**
+     * window.Android.systemNight(): the system flag alone, ignoring the saved theme. The page asks
+     * this when it resolves "auto"; asking isNight() would answer from the previously applied mode,
+     * which is still the old choice for the instant right after the user picks 跟随系统.
+     */
+    @JavascriptInterface
+    public boolean systemNight() {
+        return Theme.systemNight(EnoteApp.app);
     }
 
     @JavascriptInterface

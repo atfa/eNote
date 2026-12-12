@@ -17,6 +17,8 @@
         <item name="android:alertDialogTheme">@style/AppDialog</item>
     </style>
 
+    <style name="SettingsTheme" parent="ImeTheme" />
+
     <style name="AppDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:windowBackground">@drawable/dialog_surface</item>
         <item name="android:colorAccent">@color/jade</item>

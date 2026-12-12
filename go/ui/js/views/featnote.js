@@ -17,20 +17,10 @@ export const NoteFeatSheetView = {
   setup(){
     const H = inject('H');
     /* 通知权限是 Android 桥的「拉」式接口：V.tick 是纪元号，显式读它才重算。 */
-    const nat = () => V.tick.v;
+    const nat = () => V.tick;
     const notifyGranted = computed(() => { nat(); return H.notifyGranted() });
     const notifyBtnCls = computed(() => { nat(); return `btn sm ${H.notifyGranted() ? 'gh' : ''}` });
     const notifyBtnText = computed(() => { nat(); return H.notifyGranted() ? '已开启' : '开启通知' });
-    const themes = computed(function(){
-      var cur = H.S.settings.theme || 'light';
-      var label = { light: '亮色', dark: '暗色', auto: '跟随系统' };
-      return ['light', 'dark', 'auto'].map(function(m){
-        return {
-          m: m, cls: m === cur ? 'on' : '', label: label[m],
-          icon: {light:'sun', dark:'moon', auto:'monitor'}[m]
-        };
-      });
-    });
     /* 截图捕获三行的副标题：三处都是「权限/开关没到位时说什么」 */
     const shotSubs = computed(function(){
       var sf = H.SHOTFLAGS || {};
@@ -40,11 +30,9 @@ export const NoteFeatSheetView = {
         staged: `当前 ${H.S.info?.shot || 0} 张待整理`
       };
     });
-    return { H, notifyGranted, notifyBtnCls, notifyBtnText, themes, shotSubs };
+    return { H, notifyGranted, notifyBtnCls, notifyBtnText, shotSubs };
   },
   template: `
-<div class="pgroup">外观</div>
-<div class="card"><div class="seg" style="margin-top:var(--s0)"><button v-for="t in themes" :key="t.m" :class="t.cls" @click="H.setTheme(t.m)"><ico :n="t.icon"/>{{ t.label }}</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">默认亮色；选「跟随系统」时随手机夜间模式切换，状态栏与导航栏同步变色</div></div>
 <div class="pgroup">提醒</div>
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)"><div><b>到期待办提醒</b><div style="font-size:var(--fs-xs);color:var(--dim)" v-if="notifyGranted">已排定 {{ H.remindPending }} 条 · 按系统闹钟登记，尽量不被后台清理</div><div style="font-size:var(--fs-xs);color:var(--dim)" v-else>需要通知权限 · 开启后到期前 15 分钟用系统通知提醒</div></div>

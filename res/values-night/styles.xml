@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Night frame: same window as values/styles.xml, dark parent. WebView derives
+      prefers-color-scheme from the activity theme, so a Light parent keeps reporting
+      light even when the system is in dark mode — the page then stays light while
+      Theme.apply() already painted dark bars. A dark parent here is what makes
+      auto (跟随系统) resolve correctly before the page's own JS runs.
+    -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bgDark</item>
+        <item name="android:statusBarColor">@color/bgDark</item>
+        <item name="android:navigationBarColor">@color/bgDark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowTranslucentStatus">false</item>
+    </style>
+
+    <style name="ShareDialogTheme" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@color/bgDark</item>
+        <item name="android:colorAccent">@color/jade</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+    </style>
+</resources>

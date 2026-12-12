@@ -258,8 +258,9 @@ public class MainActivity extends Activity {
         scanShotsAsync();
         // 常驻后台：用户在设置里开过就重新拉起（进程被回收后回来也能恢复）
         KeepAlive.resumeIfEnabled(this);
-        // 从系统设置页（电池优化 / 通知权限）回来时刷新设置页的状态
-        if (web != null) runJs("window.onAppResume && onAppResume()");
+        // 从系统设置页（电池优化 / 通知权限）回来时刷新设置页的状态；
+        // 夜间模式也可能在后台被改过，主题一并重新解一次。
+        if (web != null) runJs("window.onSystemTheme && onSystemTheme(); window.onAppResume && onAppResume()");
     }
 
     @Override

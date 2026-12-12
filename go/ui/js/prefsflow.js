@@ -50,11 +50,22 @@ function savePrefs(){
   clearTimeout(saveT);
   saveT = setTimeout(function(){ api('/api/prefs', prefPayload()).catch(function(){}) }, 350);
 }
+function systemNight(){
+  /* 问 Android“系统现在是不是暗色”，不问“当前设置解析成什么”。
+     后者的静态 mode 由上一次 applyTheme 推上去，刚选完「跟随系统」那一刻它还停在
+     上一条（比如「亮色」），于是回到亮色——实测到的正是「亮色 → 跟随系统」不生效。 */
+  if(window.Android && window.Android.systemNight){
+    try { return !!window.Android.systemNight() } catch{}
+  }
+  if(window.Android && window.Android.isNight){
+    try { return !!window.Android.isNight() } catch{}
+  }
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches);
+}
 /* ---------- 主题（R8）：CSS 变量切换 + 同步系统栏颜色 ---------- */
 function themeOf(){
   var m = (S.settings && S.settings.theme) || 'light';
-  if(m === 'auto')
-    return (window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches) ? 'dark' : 'light';
+  if(m === 'auto') return systemNight() ? 'dark' : 'light';
   return m === 'dark' ? 'dark' : 'light';
 }
 function applyTheme(){
@@ -69,11 +80,22 @@ function applyTheme(){
 async function setTheme(mode){
   try{
     var d = await api('/api/theme', {mode:mode});
-    S.settings = d.settings; CUR.v = themeOf(); applyTheme(); render();
+    S.settings = d.settings;
+    /* 先把新设置推给 Java（它维护静态 mode 并重画系统栏），再算页面主题：
+       两个方向的一致不依赖调用顺序。 */
+    if(window.Android && Android.setTheme) Android.setTheme(mode);
+    CUR.v = themeOf(); applyTheme(); render();
     toast('主题：' + ({light:'亮色', dark:'暗色', auto:'跟随系统'}[mode] || mode));
   }catch(e){ toast('切换失败: '+e) }
 }
+/* 系统夜间模式可能在 app 在后台时变了（ime、设置页、桌面都可能切换），Activity 重建后
+   页面脚本仍在：回到前台 / 配置变化时由 Java 调这里重新解一次 "跟随系统"。 */
+window.onSystemTheme = function(){
+  if(themeOf() === CUR.v) return;
+  CUR.v = themeOf();
+  applyTheme();
+};
 
 /* 步骤 35：app.js 把下面这些名字挂进 HOST / HOST_KEYS / window.__enoteActions；
    settingsflow.js 与 filesflow.js 也从这里 import（app.js 再导出一次给它们）。 */
-export { prefs, P, prefQS, flattenPrefs, savePrefs, CUR, themeOf, applyTheme, setTheme }
+export { prefs, P, prefQS, flattenPrefs, savePrefs, CUR, themeOf, systemNight, applyTheme, setTheme }

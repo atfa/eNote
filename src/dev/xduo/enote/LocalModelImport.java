@@ -153,13 +153,7 @@ final class LocalModelImport {
                         state = "done";
                         return;
                     }
-                    File parent = new File(new File(context.getFilesDir(), "enote"), "llm");
-                    if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("无法创建模型存储目录");
-                    File out = new File(parent, "saf-import");
-                    copyAndPublish(context.getContentResolver(), treeUri, parent, out);
-                    dir = out.getAbsolutePath();
-                    inPlace = false;
-                    state = "done";
+                    throw new IOException("请选择可直接读取的模型目录，并检查模型文件是否完整");
                 } catch (Throwable t) {
                     Log.w(TAG, "model import failed", t);
                     error = String.valueOf(t.getMessage() == null ? t : t.getMessage());

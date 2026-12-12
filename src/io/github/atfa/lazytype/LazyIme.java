@@ -39,6 +39,7 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
 
     private VoiceRecorder voiceRecorder;
     private PolishSession polishSession;
+    private PendingPolish pendingPolish;
     private volatile boolean voiceHeard;
     private long voiceToken, editorGeneration;
     private int selectionStart = -1, selectionEnd = -1;
@@ -290,6 +291,10 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
      * Recording begins on press, so the quiet variant must not nag: setup prompts wait for a real hold.
      */
     boolean startVoiceFromOverlay(Display display, boolean prompt) {
+        if (pendingPolish != null || (voiceRecorder != null && voiceSession.settling(voiceToken))) {
+            if (prompt) Toast.makeText(this, "请等待当前语音处理完成", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         supersede();
         if (!activeOn(display) || getCurrentInputConnection() == null) {
             Log.i(KeyboardReturnService.TAG, "voice-start-blocked active=" + activeOn(display)
@@ -342,20 +347,32 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
                 boolean accept = voiceSession.finish(token);
                 boolean wrote = accept && activeOn(display) && getCurrentInputConnection() == connection
                         && !text.isEmpty();
-                if (wrote) {
-                    PolishSession session = polishSession;
-                    String composed = session == null ? text : session.finishText(text);
-                    connection.commitText(composed, 1);
-                    boolean upgrading = session != null && polishAfterStop(connection, composed, session);
-                    if (!upgrading) setBusy(false);
-                    else if (localVoice()) bottomPanel.polishing(true);
-                } else {
+                if (token == voiceToken) voiceRecorder = null;
+                if (!wrote) {
                     setBusy(false);
-                }
-                if (token == voiceToken) {
-                    voiceRecorder = null;
                     hideVoicePreview();
+                    return;
                 }
+                PolishSession session = polishSession;
+                String composed = session == null ? text : session.finishText(text);
+                if (session == null) {
+                    connection.commitText(text, 1);
+                    setBusy(false);
+                    hideVoicePreview();
+                    return;
+                }
+                PendingPolish pending = new PendingPolish(connection, display, text, composed,
+                        editorGeneration, selectionStart, selectionEnd);
+                pendingPolish = pending;
+                if (localVoice()) bottomPanel.polishing(true);
+                else voiceFeedback(VoicePreviewOverlay.Phase.POLISHING, 0f);
+                pushPreview(composed);
+                boolean waiting = session.finish((raw, polished) -> getMainExecutor().execute(() -> {
+                    String result = pending.composed;
+                    if (result.endsWith(raw)) result = result.substring(0, result.length() - raw.length()) + polished;
+                    finishPendingPolish(pending, result);
+                }));
+                if (!waiting) finishPendingPolish(pending, composed);
             }
             public void failure(String error) {
                 if (token == voiceToken) { cancelVoice(); Toast.makeText(LazyIme.this, error, Toast.LENGTH_LONG).show(); }
@@ -487,17 +504,46 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
         return PolishEngine.effective(ImeSettings.polishLevel(this), multiline);
     }
 
-    /**
-     * The composed text is already in the editor; this only swaps in a later rewrite of its raw part, and only
-     * while that exact part still sits at the cursor. Any edit, caret move or new recording keeps what was written.
-     */
-    private boolean polishAfterStop(final InputConnection connection, final String written, PolishSession session) {
-        final long generation = editorGeneration;
-        return session.finish((raw, polished) -> getMainExecutor().execute(() -> {
-            Log.i(KeyboardReturnService.TAG, "polish-upgrade chars=" + raw.length());
-            replaceWritten(connection, raw, polished, generation);
-            setBusy(false);
-        }));
+    private static final class PendingPolish {
+        final InputConnection connection;
+        final Display display;
+        final String original, composed;
+        final long generation;
+        final int start, end;
+        PendingPolish(InputConnection connection, Display display, String original, String composed,
+                      long generation, int start, int end) {
+            this.connection = connection;
+            this.display = display;
+            this.original = original;
+            this.composed = composed;
+            this.generation = generation;
+            this.start = start;
+            this.end = end;
+        }
+    }
+
+    void cancelPolishAndCommit() {
+        PendingPolish pending = pendingPolish;
+        if (pending == null) return;
+        PolishSession session = polishSession;
+        finishPendingPolish(pending, pending.original);
+        if (session != null) session.reset();
+    }
+
+    private void finishPendingPolish(PendingPolish pending, String text) {
+        if (pendingPolish != pending) return;
+        pendingPolish = null;
+        boolean sameSelection = pending.start < 0 || pending.end < 0
+                || (pending.start == selectionStart && pending.end == selectionEnd);
+        if (pending.generation == editorGeneration && activeOn(pending.display)
+                && getCurrentInputConnection() == pending.connection && sameSelection) {
+            pending.connection.commitText(text, 1);
+        } else {
+            Toast.makeText(this, "输入位置已改变，语音文字未上屏", Toast.LENGTH_LONG).show();
+        }
+        polishSession = null;
+        setBusy(false);
+        hideVoicePreview();
     }
 
     /** The mic ring: a take is still being transcribed or rewritten, so sending now may send nothing. */
@@ -505,18 +551,6 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
         if (bottomPanel != null) bottomPanel.busy(value);
         KeyboardReturnService service = A11yLifecycle.get(this).readyService();
         if (service != null) service.busy(value);
-    }
-
-    private void replaceWritten(InputConnection connection, String written, String polished, long generation) {
-        if (written.equals(polished) || generation != editorGeneration || !active()) return;
-        InputConnection current = getCurrentInputConnection();
-        if (current != connection) return;
-        CharSequence before = current.getTextBeforeCursor(written.length() + 1, 0);
-        boolean confirmed = before != null && before.toString().endsWith(written);
-        boolean terminal = staging(packageName(getCurrentInputEditorInfo()));
-        if (!confirmed && !terminal) return;
-        if (!eraseBeforeCaret(current, written, confirmed)) return;
-        current.commitText(polished, 1);
     }
 
     /** The package an editor reports, or null when the editor itself is unknown. */
@@ -579,12 +613,14 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
 
     void cancelVoice() {
         voiceHeard = false;
+        pendingPolish = null;
         setBusy(false);
         if (polishSession != null) { polishSession.reset(); polishSession = null; }
         voiceSession.cancel();
-        if (voiceRecorder == null) return;
-        voiceRecorder.stop(true);
-        voiceRecorder = null;
+        if (voiceRecorder != null) {
+            voiceRecorder.stop(true);
+            voiceRecorder = null;
+        }
         hideVoicePreview();
     }
     private void hideVoicePreview() {

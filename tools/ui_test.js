@@ -1750,6 +1750,47 @@ if (SPLIT) {
     && ['H.aiSheet()', 'H.bgSheet()', 'H.featSheet()', 'H.aboutSheet()']
        .every(t => settingsView.includes(t));
   sig('设置首页是四模块入口（引擎与模型 / 后台运行 / 功能 / 关于）', mods);
+  const sheetFlow = read('go/ui/js/sheetflow.js');
+  const settingsFlow = read('go/ui/js/settingsflow.js');
+  const featView = read('go/ui/js/views/feat.js');
+  const nestedSettings = /subStack\.push\(/.test(sheetFlow)
+    && /subStack\.pop\(\)/.test(sheetFlow)
+    && /if\(subMountedName\) unmountSheet\(subMountedName\)/.test(sheetFlow)
+    && /function aboutSheet\(\)\s*\{\s*return subSheetVue\('about'\)/.test(settingsFlow)
+    && /H\.featNoteSheet\(\)/.test(featView) && /H\.imeSheet\(\)/.test(featView);
+  sig('设置子页面维护返回栈并卸载旧组件', nestedSettings);
+  /* 2026-12-12 主题从笔记子页搬到「功能 → 通用」：主题是整个 app 共用的，
+     锁住关系：功能页有通用/笔记/输入法三行，主题只住在 general.js，featnote 里不许再有。 */
+  const generalView = read('go/ui/js/views/general.js');
+  const featNoteView = read('go/ui/js/views/featnote.js');
+  const generalDomain = /H\.generalSheet\(\)/.test(featView)
+    && /function generalSheet\(\)\s*\{\s*return subSheetVue\('general'\)/.test(settingsFlow)
+    && /general: GeneralSheetView/.test(read('go/ui/js/panes.js'))
+    && /setTheme/.test(generalView) && !/setTheme|themes/.test(featNoteView);
+  sig('主题搬到「功能 → 通用」，不再藏在笔记子页', generalDomain);
+  /* 语音润色 2026-12-12：识别结果不再先上屏再改，而是等润色（含高强度重写）完成后一次上屏；
+     润色期间用户可点「取消润色，直接上屏」写入原文。锁住三件事：等待态存在、取消入口存在、
+     旧的「先写后替换」两条路径不得回来。 */
+  const lazyIme = read('src/io/github/atfa/lazytype/LazyIme.java');
+  const polishFlow = /private static final class PendingPolish/.test(lazyIme)
+    && /private void finishPendingPolish\(PendingPolish pending, String text\)/.test(lazyIme)
+    && /void cancelPolishAndCommit\(\)/.test(lazyIme)
+    && /finishPendingPolish\(pending, result\)/.test(lazyIme)
+    && !/replaceWritten\(/.test(lazyIme)
+    && !/commitText\(composed, 1\)/.test(lazyIme);
+  sig('语音润色：润色完成后才上屏，可取消润色直接写原文', polishFlow);
+  /* 2026-12-12 实测 bug：「亮色 → 跟随系统」不生效。themeOf 问的是“当前设置解析成什么”，
+     而 Java 的静态 mode 此刻还是上一条（刚推过去才更新）；改成问“系统现在是不是暗色”。 */
+  const prefsFlow = read('go/ui/js/prefsflow.js');
+  const themeOrder = /function systemNight\(\)/.test(prefsFlow)
+    && /if\(m === 'auto'\) return systemNight\(\)/.test(prefsFlow)
+    && /Android\.setTheme\(mode\);/.test(prefsFlow)
+    && /boolean systemNight\(\)/.test(read('src/dev/xduo/enote/Bridge.java'))
+    && /public static boolean systemNight\(/.test(read('src/dev/xduo/enote/Theme.java'));
+  sig('跟随系统按系统夜间标志解析，切换顺序不影响结果', themeOrder);
+  const cancelPolishEntry = /取消润色，直接上屏/.test(read('src/io/github/atfa/lazytype/LetterKeyboard.java'))
+    && /取消润色，直接上屏/.test(read('src/io/github/atfa/lazytype/VoicePreviewOverlay.java'));
+  sig('润色等待期间两种键盘形态都有「取消润色」入口', cancelPolishEntry);
   const aiView = read('go/ui/js/views/ai.js');
   /* 引擎与模型域：大语言模型、语音模型、文字识别三张卡同页，OCR 不再住在设置长列表里。 */
   const engineMerged = ['大语言模型', '语音模型', '文字识别']

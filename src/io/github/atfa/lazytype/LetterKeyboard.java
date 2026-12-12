@@ -541,6 +541,16 @@ final class LetterKeyboard extends LinearLayout {
             setVoiceMode(false);
         });
         header.addView(cancelDot, dotParams);
+        cancelPolish = new Button(ime);
+        cancelPolish.setText("取消润色，直接上屏");
+        cancelPolish.setAllCaps(false);
+        Ui.text(cancelPolish, 12, 0xFF8FF0D0, 1f);
+        cancelPolish.setBackgroundResource(0);
+        cancelPolish.setStateListAnimator(null);
+        cancelPolish.setPadding(dp(10), 0, dp(10), 0);
+        cancelPolish.setOnClickListener(view -> ime.cancelPolishAndCommit());
+        cancelPolish.setVisibility(GONE);
+        header.addView(cancelPolish, new LayoutParams(-2, dp(40)));
         voiceSurface.addView(header, new LayoutParams(-1, -2));
         previewBody = new TextView(ime);
         Ui.text(previewBody, ImeSettings.kbVoiceFontSize(ime), 0xFFF4FBF8, 1.2f);
@@ -577,8 +587,9 @@ final class LetterKeyboard extends LinearLayout {
     void polishing(boolean value) {
         if (previewTitle == null) return;
         previewTitle.setText(value ? "正在润色…" : "语音输入");
-        if (polishRing == null) return;
-        if (value && voiceMode == false) return;
+        if (cancelPolish != null) cancelPolish.setVisibility(value ? VISIBLE : GONE);
+        if (cancelDot != null) cancelDot.setVisibility(value ? GONE : VISIBLE);
+        if (polishRing == null) return;        if (value && voiceMode == false) return;
         if (value) polishRing.start();
         else polishRing.stop();
     }
@@ -656,6 +667,7 @@ final class LetterKeyboard extends LinearLayout {
     private LinearLayout voiceSurface;
     private android.widget.ScrollView voiceScroll;
     private TextView previewTitle, previewBody;
+    private Button cancelPolish;
     private VoiceCancelDot cancelDot;
     private PolishRing polishRing;
     private boolean voiceMode, cancelArmed;

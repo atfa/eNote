@@ -150,28 +150,7 @@ final class PaddleImport {
             done = total;
             return picked.getAbsolutePath();
         }
-        // 平铺形态也认：只要三个文件都在，就摆成 det/ + rec/ 再装。
-        String name = picked != null ? picked.getName() : folderName(cr, tree);
-        File parent = new File(new File(ctx.getFilesDir(), "enote"), "paddle");
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new java.io.IOException("无法创建模型目录");
-        File out = new File(parent, name == null || name.isEmpty() ? "ppocr" : name);
-        clear(out);
-        if (!out.mkdirs()) throw new java.io.IOException("无法创建模型目录 " + out);
-        List<String> flat = flatNames(picked, cr, tree);
-        if (flat == null) {
-            throw new java.io.IOException("目录里没找到模型：需要 det 的 onnx、rec 的 onnx 和 inference.yml");
-        }
-        long sum = 0;
-        for (String rel : flat) {
-            File f = picked == null ? null : new File(picked, rel);
-            sum += f != null ? f.length() : 0;
-        }
-        total = sum;
-        copyTree(ctx, cr, tree, out, flat);
-        File fixed = canonical(out);
-        if (fixed == null) throw new java.io.IOException("复制完仍缺文件，请检查模型目录");
-        done = sizeOf(fixed);
-        return out.getAbsolutePath();
+        throw new java.io.IOException("请选择可直接读取的模型目录，目录需包含 det/inference.onnx、rec/inference.onnx 和 rec/inference.yml");
     }
 
     /** 规范形态齐了就返回它的父目录，否则 null。 */

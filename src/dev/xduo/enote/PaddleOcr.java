@@ -130,15 +130,19 @@ public class PaddleOcr {
             ex.submit(new Callable<Object>() {
                 public Object call() {
                     try {
-                        return ensure();
+                        OCREngine current = ensure();
+                        Bridge.nativeSetOcr(true, info);
+                        return current;
                     } catch (Exception e) {
                         Log.w("enote", "paddle preload: " + e);
+                        Bridge.nativeSetOcr(false, "OCR 初始化失败：" + e.getMessage());
                         return null;
                     }
                 }
             }).get();
         } catch (Throwable t) {
             Log.w("enote", "paddle preload 提交失败: " + t);
+            Bridge.nativeSetOcr(false, "OCR 初始化失败：" + t.getMessage());
         }
     }
 

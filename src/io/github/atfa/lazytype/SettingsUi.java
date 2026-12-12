@@ -183,7 +183,7 @@ final class SettingsUi {
         Button button = new Button(activity);
         button.setText(value);
         button.setAllCaps(false);
-        Ui.text(button, 14, primary ? android.graphics.Color.WHITE : activity.getColor(R.color.jade_deep), 1f);
+        Ui.text(button, 14, primary ? activity.getColor(R.color.hero_text) : activity.getColor(R.color.jade_deep), 1f);
         Ui.medium(button);
         button.setLetterSpacing(.02f);
         button.setMinHeight(dp(activity, 46));
@@ -219,7 +219,7 @@ final class SettingsUi {
         row.setOrientation(LinearLayout.HORIZONTAL);
         Button first = makeButton(activity, left, R.drawable.btn_secondary, activity.getColor(R.color.jade_deep), leftAction);
         Button second = makeButton(activity, right, rightPrimary ? R.drawable.btn_primary : R.drawable.btn_secondary,
-                rightPrimary ? android.graphics.Color.WHITE : activity.getColor(R.color.jade_deep), rightAction);
+                rightPrimary ? activity.getColor(R.color.hero_text) : activity.getColor(R.color.jade_deep), rightAction);
         first.setTextSize(13.5f);
         second.setTextSize(13.5f);
         LinearLayout.LayoutParams leftParams = new LinearLayout.LayoutParams(0, dp(activity, 46), 1);

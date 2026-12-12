@@ -213,8 +213,8 @@ export const KvRow = {
 /* 本地 OCR 引擎状态胶囊（我的页运行信息卡与设置页「本地 OCR」卡共用） */
 export const OcrReady = {
   name: 'OcrReady',
-  props: ['ready'],
-  template: `<b style="color:var(--ok)" v-if="ready">● 就绪</b><span style="color:var(--warn)" v-else>◌ 初始化中</span>`
+  props: ['ready', 'info'],
+  template: `<b style="color:var(--ok)" v-if="ready">● 就绪</b><span style="color:var(--warn)" v-else>{{ info && info.includes('失败') ? info : '◌ 初始化中' }}</span>`
 }
 
 /* 附件页顶部的统计条。原字符串是「附件 <b>N</b> · 大小 · <i>缺失</i>」：

@@ -24,7 +24,7 @@ export const SettingsSheetView = {
     const H = inject('H');
     /* 后台运行行的副标题：常驻与电池优化的即时状态（Android 桥是「拉」式接口，
        靠 V.tick 纪元号让 computed 在 onAppResume 后重算）。 */
-    const nat = () => V.tick.v;
+    const nat = () => V.tick;
     const keepSub = computed(() => {
       nat();
       if (!H.keepAliveOn()) return '关闭 · 只在打开 app 时可靠';

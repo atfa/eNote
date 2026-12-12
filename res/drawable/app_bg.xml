@@ -5,10 +5,4 @@
             <gradient android:angle="270" android:startColor="@color/bg_top" android:endColor="@color/bg" />
         </shape>
     </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient android:type="radial" android:centerX="0.62" android:centerY="0.04"
-                android:gradientRadius="360dp" android:startColor="#332BBE9A" android:endColor="#002BBE9A" />
-        </shape>
-    </item>
 </layer-list>

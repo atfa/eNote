@@ -19,6 +19,7 @@ final class VoicePreviewOverlay {
         RECORDING("正在识别 · 松手输入", "请说话…", 0xf20b1a17, 0xff8ff0d0),
         TAP_RECORDING("正在识别 · 再点写入", "说完再点麦克风；上滑离开取消", 0xf20b1a17, 0xff8ff0d0),
         FINISHING("正在确认识别结果", "请稍候…", 0xf20d1a28, 0xffb9d4ff),
+        POLISHING("正在润色…", "请稍候…", 0xf20d1a28, 0xffb9d4ff),
         EDIT("松手进入文字编辑", "将打开你选择的文字键盘", 0xf20d1a28, 0xffb9d4ff),
         CANCEL("松手取消", "不会写入任何文字", 0xf2231015, 0xffffb4bc);
 
@@ -44,7 +45,7 @@ final class VoicePreviewOverlay {
 
     private LinearLayout card;
     private ScrollView scroll;
-    private TextView title, body;
+    private TextView title, body, cancelPolish;
     private VoiceWaveView wave;
     private VoiceCancelDot dot;
     private GradientDrawable background;
@@ -123,7 +124,17 @@ final class VoicePreviewOverlay {
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         dot = new VoiceCancelDot(context);
         header.addView(dot, new LinearLayout.LayoutParams(dp(30), dp(30)));
-        card.addView(header, new LinearLayout.LayoutParams(-1, dp(30)));
+        cancelPolish = new TextView(context);
+        cancelPolish.setText("取消润色，直接上屏");
+        cancelPolish.setTextColor(0xffffffff);
+        cancelPolish.setTextSize(12);
+        cancelPolish.setPadding(dp(8), dp(8), dp(8), dp(8));
+        cancelPolish.setOnClickListener(view -> {
+            LazyIme ime = LazyIme.current();
+            if (ime != null) ime.cancelPolishAndCommit();
+        });
+        header.addView(cancelPolish, new LinearLayout.LayoutParams(-2, -2));
+        card.addView(header, new LinearLayout.LayoutParams(-1, dp(40)));
 
         scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
@@ -205,8 +216,12 @@ final class VoicePreviewOverlay {
         background.setStroke(dp(1), (phase.accent & 0x00FFFFFF) | 0x33000000);
         title.setTextColor(phase.accent);
         title.setText(phase.title);
-        boolean speaking = phase == Phase.RECORDING || phase == Phase.TAP_RECORDING || phase == Phase.FINISHING;
+        boolean speaking = phase == Phase.RECORDING || phase == Phase.TAP_RECORDING || phase == Phase.FINISHING || phase == Phase.POLISHING;
         body.setText(speaking && transcript.length() > 0 ? transcript : phase.hint);
+        cancelPolish.setVisibility(phase == Phase.POLISHING ? View.VISIBLE : View.GONE);
+        if (phase == Phase.POLISHING) params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        else params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        windows.updateViewLayout(card, params);
         boolean cancelVisible = phase == Phase.RECORDING || phase == Phase.TAP_RECORDING || phase == Phase.CANCEL;
         dot.setVisibility(cancelVisible ? View.VISIBLE : View.GONE);
         dot.active(phase == Phase.CANCEL);
@@ -245,7 +260,7 @@ final class VoicePreviewOverlay {
     void hide() {
         LinearLayout old = card;
         card = null;
-        title = body = null;
+        title = body = cancelPolish = null;
         scroll = null;
         dot = null;
         if (wave != null) wave.hide();

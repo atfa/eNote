@@ -89,8 +89,8 @@ import { cdText, cdCls, exactGranted, askExact, notifyGranted, askNotify, testNo
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
-         aiSheet, bgSheet, featSheet, featNoteSheet, importVoiceModel,
-         sttDownload, sttRedownload, sttCancel } from './settingsflow.js'
+         aiSheet, bgSheet, featSheet, featNoteSheet, generalSheet, importVoiceModel,
+         sttDownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
 import { imeOn, imeSelected, imeSheet, toggleIme, imeSetDefault, openImePage } from './imesetflow.js'
@@ -273,10 +273,10 @@ var HOST = setHost({
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
   aiSheet: aiSheet, bgSheet: bgSheet, featSheet: featSheet, featNoteSheet: featNoteSheet,
+  generalSheet: generalSheet,
   imeOn: imeOn, imeSelected: imeSelected, imeSheet: imeSheet, toggleIme: toggleIme, openImePage: openImePage,
   imeSetDefault: imeSetDefault,
   sttDownload: sttDownload,
-  sttRedownload: sttRedownload,
   sttCancel: sttCancel,
   rescanShots: rescanShots, clearShots: clearShots
 });
@@ -318,15 +318,17 @@ var HOST_KEYS = {
   /* sheet:ai 组件根 AiSettingsView（引擎与模型域：大语言模型 / 语音 / OCR），
      含 blocks 闭包里 SettingsSttCard 的 sttDownload / sttRedownload / sttCancel */
   'sheet:ai': ['S', 'SFORM', 'formInput', 'llmTest', 'saveSettings',
-    'sttCancel', 'sttDownload', 'sttRedownload', 'testLLM', 'toggleAI'],
+    'sttCancel', 'sttDownload', 'testLLM', 'toggleAI'],
   /* sheet:bg 组件根 BgSettingsView（后台运行域），5 个 key */
   'sheet:bg': ['askBattery', 'askNotify', 'batteryIgnoring', 'keepAliveOn', 'toggleKeepAlive'],
-  /* sheet:feat 组件根 FeatSheetView（功能域：笔记 / 输入法两个子模块入口），2 个 key */
-  'sheet:feat': ['featNoteSheet', 'imeSheet', 'imeOn', 'imeSelected'],
-  /* sheet:featnote 组件根 NoteFeatSheetView（笔记子模块：外观 / 提醒 / 采集 / 截图 / 备份 / 用法） */
+  /* sheet:feat 组件根 FeatSheetView（功能域：通用 / 笔记 / 输入法入口） */
+  'sheet:feat': ['featNoteSheet', 'generalSheet', 'imeSheet', 'imeOn', 'imeSelected'],
+  /* sheet:general 组件根 GeneralSheetView（整个 app 共用的项：主题） */
+  'sheet:general': ['S', 'setTheme'],
+  /* sheet:featnote 组件根 NoteFeatSheetView（笔记子模块：提醒 / 采集 / 截图 / 备份 / 用法） */
   'sheet:featnote': ['SHOTFLAGS', 'S', 'askExact', 'askNotify', 'clearAllNotes', 'clearShots',
     'exportJSON', 'exactGranted', 'folderSheet', 'importJSON', 'notifyGranted',
-    'remindPending', 'rescanShots', 'scanShotsNow', 'setTheme', 'shotSheet',
+    'remindPending', 'rescanShots', 'scanShotsNow', 'shotSheet',
     'openNotifySettings', 'testNotify', 'testNotifyDelayed'],
   /* sheet:sort     组件根 SortSheetView，5 个 key */
   'sheet:sort': ['P', 'closeSheet', 'resetPrefs', 'setPref', 'tab'],

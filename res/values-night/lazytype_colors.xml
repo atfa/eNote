@@ -1,0 +1,31 @@
+<resources>
+    <color name="hero_start">#FF6C9CFF</color>
+    <color name="hero_end">#FF39D0A3</color>
+    <color name="hero_text">#FF06121F</color>
+    <color name="hero_subtext">#E606121F</color>
+    <color name="jade">#FF6C9CFF</color>
+    <color name="jade_deep">#FF8AB4FF</color>
+    <color name="jade_soft">#FF25354D</color>
+    <color name="ink">#FFE8EEF6</color>
+    <color name="muted">#FF8B98A9</color>
+    <color name="bg">#FF0B0F14</color>
+    <color name="bg_top">#FF0B0F14</color>
+    <color name="card">#FF151B23</color>
+    <color name="surface">#FF151B23</color>
+    <color name="surface_alt">#FF1B232D</color>
+    <color name="surface_sunken">#FF1B232D</color>
+    <color name="hairline">#12FFFFFF</color>
+    <color name="hairline_soft">#0DFFFFFF</color>
+    <color name="stroke">#12FFFFFF</color>
+    <color name="field">#FF1B232D</color>
+    <color name="ok">#FF39D0A3</color>
+    <color name="ok_soft">#FF123B33</color>
+    <color name="info">#FF8AB4FF</color>
+    <color name="info_soft">#FF25354D</color>
+    <color name="warn">#FFFFB454</color>
+    <color name="warn_soft">#FF47351F</color>
+    <color name="danger">#FFFF6B6B</color>
+    <color name="danger_soft">#FF4B2529</color>
+    <color name="accent">#FF6C9CFF</color>
+    <color name="accent_soft">#FF25354D</color>
+</resources>

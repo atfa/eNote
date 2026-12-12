@@ -57,6 +57,7 @@ public class SttHelper {
     private static SttHelper one;
     private final Context ctx;
     private SttEngine engine;
+    private String modelPath = "";
     volatile boolean ready;
     volatile String info = "未初始化";
     /* 下载状态的 JSON 快照（设置页画进度条用），与 info 同步更新。 */
@@ -256,7 +257,13 @@ public class SttHelper {
 
     /** Must run on the STT executor (or anywhere, it's re-entrant enough; only callers on ex). */
     private synchronized boolean ensure() {
-        if (ready && engine != null && engine.isInited()) return true;
+        String selected = io.github.atfa.lazytype.VoiceModel.dir(ctx).getAbsolutePath();
+        if (ready && engine != null && engine.isInited()) {
+            if (recording || selected.equals(modelPath)) return true;
+            engine.destroy();
+            engine = null;
+            ready = false;
+        }
         try {
             if (engine == null) {
                 publish(SttEngine.Dl.DOWNLOADING, "准备模型…");
@@ -281,6 +288,7 @@ public class SttHelper {
                 return fail(why.isEmpty() ? "引擎初始化失败" : "引擎初始化失败：" + why);
             }
             engineVersion = engine.getVersion();
+            modelPath = selected;
             ready = true;
             publish(SttEngine.Dl.READY, engineVersion + " 就绪");
             Log.i(TAG, "STT ready: " + info);

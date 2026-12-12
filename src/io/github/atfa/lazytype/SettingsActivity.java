@@ -64,8 +64,27 @@ public final class SettingsActivity extends Activity {
         for (SettingsPage page : stack) page.stateChanged(state, retries);
     };
 
+    private static int settingsNight(android.content.Context context) {
+        String saved = dev.xduo.enote.Theme.loadMode(context);
+        return "dark".equals(dev.xduo.enote.Theme.resolvedFor(saved, context))
+                ? android.content.res.Configuration.UI_MODE_NIGHT_YES
+                : android.content.res.Configuration.UI_MODE_NIGHT_NO;
+    }
+
+    @Override protected void attachBaseContext(android.content.Context base) {
+        android.content.res.Configuration config = new android.content.res.Configuration(base.getResources().getConfiguration());
+        config.uiMode = (config.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK) | settingsNight(base);
+        super.attachBaseContext(base.createConfigurationContext(config));
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if ((getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+            View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                    & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
+        }
         lifecycle = A11yLifecycle.get(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -128,7 +147,9 @@ public final class SettingsActivity extends Activity {
         SettingsPage top = stack.get(stack.size() - 1);
         View custom = top.header();
         if (custom != null) {
-            headerSlot.addView(custom, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(dp(16), dp(12), dp(16), 0);
+            headerSlot.addView(custom, params);
             return;
         }
         LinearLayout bar = new LinearLayout(this);
@@ -174,6 +195,11 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        int current = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        if (current != settingsNight(this)) {
+            recreate();
+            return;
+        }
         lifecycle.refresh();
         StrongKeeperService.ensureRunning(this);
         broadcast();

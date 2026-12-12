@@ -23,9 +23,13 @@ export const FeatSheetView = {
     return { H, imeSub };
   },
   template: `
+<div class="pgroup">通用</div>
+<div class="card mine-actions">
+  <stats-li icon="sun" title="主题与外观" sub="亮色 / 暗色 / 跟随系统 · 整个 app 共用" @go="H.generalSheet()"/>
+</div>
 <div class="pgroup">笔记</div>
 <div class="card mine-actions">
-  <stats-li icon="note" title="笔记设置" sub="外观 · 提醒 · 采集 · 截图 · 备份" @go="H.featNoteSheet()"/>
+  <stats-li icon="note" title="笔记设置" sub="提醒 · 采集 · 截图 · 备份" @go="H.featNoteSheet()"/>
 </div>
 <div class="pgroup">输入法</div>
 <div class="card mine-actions">

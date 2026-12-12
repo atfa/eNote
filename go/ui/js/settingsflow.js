@@ -71,7 +71,7 @@ function sortSheet(){
   return pageSheetVue('sort', '排序与筛选');
 }
 function aboutSheet(){
-  return pageSheetVue('about', '关于', 'about');
+  return subSheetVue('about');
 }
 /* 设置页「语音模型」导入：系统选择器挑目录 → Java 校验 SHA → 存路径（指路式）。
    轮询的耐心全交给 Java 的状态机：只有 done/failed/cancelled 才结束。 */
@@ -103,6 +103,7 @@ async function importVoiceModel(){
 function aiSheet(){ return subSheetVue('ai') }
 function bgSheet(){ return subSheetVue('bg') }
 function featSheet(){ return subSheetVue('feat') }
+function generalSheet(){ return subSheetVue('general') }
 function featNoteSheet(){ return subSheetVue('featnote') }
 function setPref(k, v){ P()[k] = v; closeSheet(); searchNow(); savePrefs(); }
 function resetPrefs(){
@@ -150,5 +151,5 @@ function sttCancel(){
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  aiSheet, bgSheet, featSheet, featNoteSheet, VOICEIMP, importVoiceModel,
+  aiSheet, bgSheet, featSheet, featNoteSheet, generalSheet, VOICEIMP, importVoiceModel,
   sttDownload, sttRedownload, sttCancel }

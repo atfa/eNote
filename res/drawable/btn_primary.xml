@@ -3,7 +3,7 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="14dp" />
-            <gradient android:angle="270" android:startColor="#FF159B7F" android:endColor="#FF0A6553" />
+            <solid android:color="@color/jade" />
         </shape>
     </item>
 </ripple>

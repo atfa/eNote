@@ -15,7 +15,7 @@ export const BgSettingsView = {
     const H = inject('H');
     /* 常驻后台 / 电池优化是 Android 桥的「拉」式接口：V.tick 是「原生状态可能变了」的
        纪元号，onAppResume / notifyResult 会 bump，下面显式读它才重算。 */
-    const nat = () => V.tick.v;
+    const nat = () => V.tick;
     const keepAlive = computed(() => { nat(); return H.keepAliveOn() });
     const batteryIgn = computed(() => { nat(); return H.batteryIgnoring() });
     const keepSwCls = computed(() => { nat(); return `sw${H.keepAliveOn() ? ' on' : ''}` });
