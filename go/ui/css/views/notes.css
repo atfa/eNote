@@ -9,7 +9,10 @@
    右边缘整条立着，卡片本身 overflow:hidden 把滑出去的部分裁掉。
    滑开量固定 88px（写 width 不归间距刻度管），滑动中加 .drag 去掉过渡，手指跟手。 */
 .note-row{position:relative;padding:0;overflow:hidden}
-.note-del{position:absolute;top:0;right:0;bottom:0;width:88px;border:0;background:var(--bad);
+/* 删除底不再从右边缘整条铺到底：.note-swipe 带 will-change 被提升为合成层，圆角抗锯齿后
+   下层的 --bad 底色会从右缘/底缘漏出 1 个设备像素（真机截图取证：x=2275 一整列 #e0453a）。
+   改为铺满时往内让 1px，缝隙落在卡片自身圆角内，不会再漏红。 */
+.note-del{position:absolute;top:0;right:1px;bottom:1px;width:88px;border:0;background:var(--bad);
   color:var(--on-solid);font:inherit;font-size:var(--fs-sm);font-weight:700;cursor:pointer}
 .note-del.confirm{background:var(--warn)}
 .note-swipe{position:relative;padding:var(--s3);background:var(--card);will-change:transform;
