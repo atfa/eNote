@@ -43,14 +43,14 @@ final class ReturnPage extends SettingsPage {
 
     @Override void build(LinearLayout body) {
         LinearLayout card = SettingsUi.card(host, "回切服务", R.drawable.ic_notification, "可选", body);
-        status = SettingsUi.row(card, host, "自动回切", "");
-        SettingsUi.Row accessibility = SettingsUi.row(card, host, "打开系统无障碍设置", "");
+        status = SettingsUi.row(card, host, R.drawable.ic_collapse, "自动回切", "");
+        SettingsUi.Row accessibility = SettingsUi.row(card, host, R.drawable.ic_settings, "打开系统无障碍设置", "");
         accessibility.view.setEnabled(Build.VERSION.SDK_INT >= 30);
         accessibility.view.setAlpha(Build.VERSION.SDK_INT >= 30 ? 1f : .38f);
         accessibility.view.setOnClickListener(v -> host.openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        keeper = SettingsUi.row(card, host, "自动恢复无障碍", "");
+        keeper = SettingsUi.row(card, host, R.drawable.ic_notification, "自动恢复无障碍", "");
         keeper.view.setOnClickListener(v -> host.manageRecovery());
-        SettingsUi.row(card, host, "使用说明", "回切服务的判断方式与自动恢复的边界")
+        SettingsUi.row(card, host, R.drawable.ic_settings, "使用说明", "回切服务的判断方式与自动恢复的边界")
                 .view.setOnClickListener(v -> host.showNotes("回切服务使用说明",
                         "回切服务是可选的。Android 11+ 才支持；窗口信号不足时请手动切回。",
                         "仅在从懒得敲横滑借用文字键盘后，通过窗口类型和状态判断键盘是否收起。不会读取输入框或窗口文字，不模拟点击，不联网。不开启也可手动切换。",

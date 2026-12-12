@@ -152,27 +152,34 @@ public final class SettingsActivity extends Activity {
             headerSlot.addView(custom, params);
             return;
         }
+        /* 顶栏对齐笔记侧设置弹层的 .phead：一颗圆形按钮（根页是关闭、子页是返回）+ 标题。
+           根页原来画的是渐变 hero，与笔记侧只有一行「设置」的顶栏不是一套东西。 */
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(10), dp(6), dp(14), dp(2));
+        bar.setPadding(dp(16), dp(10), dp(16), dp(6));
+        boolean root = stack.size() <= 1;
         Button back = new Button(this);
-        back.setText("‹");
+        back.setText(root ? "⌄" : "‹");
         back.setAllCaps(false);
-        back.setTextSize(26);
-        Ui.text(back, 26, getColor(R.color.jade_deep), 1f);
+        Ui.text(back, root ? 20 : 26, getColor(R.color.ink), 1f);
         Ui.medium(back);
         back.setMinWidth(0); back.setMinimumWidth(0);
-        back.setPadding(0, 0, dp(10), 0);
-        back.setBackgroundResource(0);
+        back.setMinimumHeight(0);
+        back.setPadding(0, 0, 0, 0);
+        back.setBackground(Ui.ripple(this, Ui.round(this, getColor(R.color.card), Ui.R_CHIP),
+                Ui.R_CHIP, 0x140F7A63));
         back.setStateListAnimator(null);
-        back.setOnClickListener(view -> pop());
-        bar.addView(back, new LinearLayout.LayoutParams(-2, dp(44)));
+        back.setOnClickListener(view -> { if (root) finish(); else pop(); });
+        bar.addView(back, new LinearLayout.LayoutParams(dp(38), dp(38)));
         TextView title = new TextView(this);
         title.setText(top.title());
-        Ui.text(title, 17, getColor(R.color.ink), 1.2f);
+        Ui.text(title, 20, getColor(R.color.ink), 1.2f);
         Ui.medium(title);
-        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        title.setLetterSpacing(.02f);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
+        titleParams.setMarginStart(dp(12));
+        bar.addView(title, titleParams);
         headerSlot.addView(bar, new LinearLayout.LayoutParams(-1, -2));
     }
 

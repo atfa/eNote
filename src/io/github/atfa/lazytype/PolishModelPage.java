@@ -17,10 +17,10 @@ final class PolishModelPage extends SettingsPage {
 
     @Override void build(LinearLayout body) {
         LinearLayout card = SettingsUi.card(host, "离线润色", R.drawable.ic_tile_polish, "实验", body);
-        status = SettingsUi.row(card, host, "模型状态", "");
+        status = SettingsUi.row(card, host, R.drawable.ic_tile_polish, "模型状态", "");
         SettingsUi.pair(card, host, "复制下载链接", () -> host.copyText(PolishModel.linkText(), "润色模型下载链接已复制"),
                 "从本地导入", true, () -> host.pickFolder(this, false));
-        SettingsUi.row(card, host, "使用说明", "引擎、模型文件与四档强度的完整说明")
+        SettingsUi.row(card, host, R.drawable.ic_settings, "使用说明", "引擎、模型文件与四档强度的完整说明")
                 .view.setOnClickListener(v -> host.showNotes("离线润色使用说明",
                         "MNN-LLM 引擎（阿里 MNN，Apache-2.0）+ Qwen3.5 纯文本模型，端侧 CPU 推理，关闭思考模式。完全离线：不联网、不上传、不另装应用、不启动独立服务。模型权重商业许可不明确，请自行确认使用权。模型默认与笔记的「本机模型」共用同一份权重（同一文件夹，不占双倍磁盘）；在下方「从本地导入」一个新模型时，键盘改用导入的那个目录，笔记侧不受影响。",
                         "浏览器打开链接，下载 config.json、llm_config.json、llm.mnn、llm.mnn.weight 与分词器（tokenizer.txt 或 tokenizer.mtok），放在同一文件夹再导入；llm.mnn.json 等附属文件有就一起放着。导入只认必需的那几个文件。导入只告诉 app 模型在哪个目录，不复制第二份权重；目录里的 llm_config.json 会被改写为纯文本配置（幂等，重复导入无副作用）。",

@@ -28,7 +28,7 @@ final class KeyboardLookPage extends SettingsPage {
     @Override void build(LinearLayout body) {
         LinearLayout splitCard = SettingsUi.card(host, "分栏", R.drawable.ic_keyboard,
                 "宽屏时左右分开", body);
-        SettingsUi.Row splitRow = SettingsUi.row(splitCard, host, "分栏方式",
+        SettingsUi.Row splitRow = SettingsUi.row(splitCard, host, R.drawable.ic_keyboard, "分栏方式",
                 "自动：宽度超过 600dp 时分开。分栏后 G 与 V 两侧各一个");
         splitSummary = splitRow.summary;
         splitRow.view.setOnClickListener(view -> {
@@ -76,12 +76,12 @@ final class KeyboardLookPage extends SettingsPage {
                 });
 
         LinearLayout lookCard = SettingsUi.card(host, "底色与边框", R.drawable.ic_settings, null, body);
-        SettingsUi.switchRow(lookCard, host, "按键边框", "关闭后只保留底色",
+        SettingsUi.switchRow(lookCard, host, R.drawable.ic_tile_keyboard, "按键边框", "关闭后只保留底色",
                 ImeSettings.kbKeyBorder(host), checked -> {
                     ImeSettings.setKbKeyBorder(host, checked);
                     refreshPreview();
                 });
-        SettingsUi.Row colourRow = SettingsUi.row(lookCard, host, "按键底色", "");
+        SettingsUi.Row colourRow = SettingsUi.row(lookCard, host, R.drawable.ic_tile_keyboard, "按键底色", "");
         colourSummary = colourRow.summary;
         lookCard.addView(palette(), new LinearLayout.LayoutParams(-1, -2));
         updateSummaries();

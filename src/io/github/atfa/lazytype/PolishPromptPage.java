@@ -27,7 +27,7 @@ final class PolishPromptPage extends SettingsPage {
     @Override void build(LinearLayout body) {
         LinearLayout card = SettingsUi.card(host, "三档提示词", R.drawable.ic_tile_polish, "点一行可改写", body);
         for (int level = 1; level <= PolishEngine.MAX; level++) {
-            rows.add(SettingsUi.row(card, host, PolishEngine.rulesName(level), ""));
+            rows.add(SettingsUi.row(card, host, R.drawable.ic_tile_polish, PolishEngine.rulesName(level), ""));
             final int slot = level;
             rows.get(rows.size() - 1).view.setOnClickListener(v -> edit(slot));
         }
@@ -40,7 +40,7 @@ final class PolishPromptPage extends SettingsPage {
         });
 
         LinearLayout notes = SettingsUi.card(host, "写法提示", R.drawable.ic_settings, null, body);
-        SettingsUi.row(notes, host, "三档提示词怎么写才不会跑偏", "经验来自 docs/polish-model-study.md 的实测")
+        SettingsUi.row(notes, host, R.drawable.ic_settings, "三档提示词怎么写才不会跑偏", "经验来自 docs/polish-model-study.md 的实测")
                 .view.setOnClickListener(v -> host.showNotes("三档提示词怎么写才不会跑偏",
                         "模型会照抄你的措辞，含糊的「整理得更自然」等于没写：把允许改什么、不得改什么逐条列出来。",
                         "防跑偏靠两个硬约束——字数上限（例如「不超过原文的 1.2 倍」）和「第一个字就是结果本身」。"

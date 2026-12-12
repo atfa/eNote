@@ -54,6 +54,11 @@ final class Ui {
     }
 
     static Drawable ripple(Context context, GradientDrawable content, float radiusDp, int rippleColor) {
+        return ripple(context, (Drawable) content, radiusDp, rippleColor);
+    }
+
+    /** 同一套涟漪，但内容可以是任意 drawable（列表行用一条发线做背景，不是圆角块）。 */
+    static Drawable ripple(Context context, Drawable content, float radiusDp, int rippleColor) {
         GradientDrawable mask = round(context, Color.WHITE, radiusDp);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
     }
