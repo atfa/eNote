@@ -19,11 +19,17 @@ public final class KeyboardLayoutTest {
         check(!KeyboardLayout.split(2, KeyboardLayout.SPLIT_MIN_WIDTH_DP - 1));
 
         // 左右留白：按屏幕宽度百分比算，0% 时用最小内边距兜底。
-        check(KeyboardLayout.sideMarginPx(2000, 5, 10) == 100);
-        check(KeyboardLayout.sideMarginPx(1000, 10, 10) == 100);
-        check(KeyboardLayout.sideMarginPx(2000, 0, 10) == 10);
-        check(KeyboardLayout.sideMarginPx(2000, 99, 10) == 400);
-        check(KeyboardLayout.sideMarginPx(100, 5, 10) == 10);
+        // 左右留白只在宽屏生效：窄屏一律 0，调用方据此不加内边距。
+        check(KeyboardLayout.sideMarginPx(2000, 800, 5, 10) == 100);
+        check(KeyboardLayout.sideMarginPx(1000, 600, 10, 10) == 100);
+        check(KeyboardLayout.sideMarginPx(2000, 800, 0, 10) == 10);
+        check(KeyboardLayout.sideMarginPx(2000, 800, 99, 10) == 400);
+        check(KeyboardLayout.sideMarginPx(100, 40, 5, 10) == 0);
+        // 竖屏手机与折叠屏未展开：宽度不到 600dp，留白为 0。
+        check(KeyboardLayout.sideMarginPx(1080, 393, 5, 10) == 0);
+        check(KeyboardLayout.sideMarginPx(2312, 808, 5, 10) == 116);
+        // 横屏：够宽，留白生效。
+        check(KeyboardLayout.sideMarginPx(2504, 875, 5, 10) == 125);
 
         check(Arrays.equals(KeyboardLayout.row(1, false, false), KeyboardLayout.ROW1));
         check(Arrays.equals(KeyboardLayout.row(2, false, true), KeyboardLayout.ROW2));

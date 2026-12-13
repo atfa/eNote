@@ -53,8 +53,9 @@ final class KeyboardPreview extends View {
         split = KeyboardLayout.split(ImeSettings.kbSplitMode(context),
                 Math.round(metrics.widthPixels / metrics.density));
         splitGap = Math.round(metrics.widthPixels * ImeSettings.kbSplitPercent(context) / 100f);
-        sideMargin = KeyboardLayout.sideMarginPx(metrics.widthPixels,
-                ImeSettings.kbSideMargin(context), ImeSettings.dp(context, 5));
+        sideMargin = Math.max(ImeSettings.dp(context, 5), KeyboardLayout.sideMarginPx(
+                metrics.widthPixels, Math.round(metrics.widthPixels / metrics.density),
+                ImeSettings.kbSideMargin(context), ImeSettings.dp(context, 5)));
         for (int slot = 0; slot < slotLabels.length; slot++) {
             QuickAction action = ImeSettings.kbSlot(context, slot);
             slotLabels[slot] = action == QuickAction.MICROPHONE ? "🎙"

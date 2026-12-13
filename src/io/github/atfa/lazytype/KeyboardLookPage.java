@@ -50,7 +50,12 @@ final class KeyboardLookPage extends SettingsPage {
 
         LinearLayout sizeCard = SettingsUi.card(host, "尺寸", R.drawable.ic_tile_keyboard,
                 "实时生效", body);
-        SettingsUi.sliderRow(sizeCard, host, "左右留白", "键盘离屏幕左右边缘的距离，屏幕宽度的百分比", 0, 20,
+        /* 窄屏上这个滑块没有意义：留白只在宽屏生效（见 KeyboardLayout.sideMarginPx）。
+           说明文字直接写明，免得用户在竖屏上调了半天看不出变化。 */
+        String marginHint = wideEnoughForSplit()
+                ? "键盘离屏幕左右边缘的距离，屏幕宽度的百分比"
+                : "仅横屏或展开后的宽屏生效；当前竖屏宽度不足 600dp，键盘贴满宽度";
+        SettingsUi.sliderRow(sizeCard, host, "左右留白", marginHint, 0, 20,
                 ImeSettings.kbSideMargin(host), value -> {
                     ImeSettings.setKbSideMargin(host, value);
                     refreshPreview();

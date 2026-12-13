@@ -108,10 +108,11 @@ final class LetterKeyboard extends LinearLayout {
         split = KeyboardLayout.split(ImeSettings.kbSplitMode(ime),
                 Math.round(metrics.widthPixels / metrics.density));
         splitGapPx = Math.round(metrics.widthPixels * ImeSettings.kbSplitPercent(ime) / 100f);
-        /* 左右留白按屏幕宽度百分比算，再与固定的最小内边距取大者：
-           0% 时仍然留 PAD_DP，否则按键会贴到屏幕边缘，圆角被切掉。 */
-        sideMarginPx = KeyboardLayout.sideMarginPx(metrics.widthPixels,
-                ImeSettings.kbSideMargin(ime), dp(PAD_DP));
+        /* 左右留白只在宽屏生效（与分栏同一个 600dp 阈值）：竖屏手机与折叠屏未展开时
+           键盘贴满宽度，窄屏返回 0，此时两侧仍留 PAD_DP 作为圆角的最小内边距。 */
+        int widthDp = Math.round(metrics.widthPixels / metrics.density);
+        sideMarginPx = Math.max(dp(PAD_DP), KeyboardLayout.sideMarginPx(
+                metrics.widthPixels, widthDp, ImeSettings.kbSideMargin(ime), dp(PAD_DP)));
         keyRows = new LinearLayout(ime);
         keyRows.setOrientation(VERTICAL);
         setOrientation(VERTICAL);

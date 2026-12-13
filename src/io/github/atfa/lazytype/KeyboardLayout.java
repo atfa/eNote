@@ -16,10 +16,17 @@ final class KeyboardLayout {
     static final String[] ROW3 = {"Z", "X", "C", "V", "B", "N", "M"};
 
     /**
-     * 键盘左右留白（像素）。按屏幕宽度的百分比算，但不低于一个最小内边距：
-     * 0% 时按键会贴到屏幕边缘，圆角被切掉，所以留 minPx 兜底。
+     * 键盘左右留白（像素）。
+     *
+     * 只在宽屏生效：竖屏手机、折叠屏未展开时，键盘本来就该贴满宽度，再缩进只会让每个键
+     * 更窄。留白是为横屏与展开后的大屏准备的——那时候一整排键横跨 800dp 以上，手指够不到
+     * 两端，两侧留白把键盘收到拇指范围内才有意义。阈值与分栏共用 SPLIT_MIN_WIDTH_DP。
+     *
+     * 宽屏上按屏幕宽度的百分比算，但不低于一个最小内边距：0% 时按键会贴到屏幕边缘，
+     * 圆角被切掉，所以留 minPx 兜底。
      */
-    static int sideMarginPx(int widthPx, int percent, int minPx) {
+    static int sideMarginPx(int widthPx, int widthDp, int percent, int minPx) {
+        if (widthDp < SPLIT_MIN_WIDTH_DP) return 0;
         return Math.max(minPx, Math.round(widthPx * Math.max(0, Math.min(20, percent)) / 100f));
     }
 
