@@ -2899,6 +2899,65 @@ if (SPLIT) {
   else ok('闸门㛑 状态读系统默认键盘：logo 外框绿/红，绿的去我的页、红的进设置 → 权限的设为默认；启动时一次自愈提示');
 }
 
+/* ---------- 闸门㛒：打包只用一条签名路径，且用错 key 在构建期就失败 ----------
+   踩过：曾经用测试签名打了一版，装的时候才在设备上报
+   INSTALL_FAILED_UPDATE_INCOMPATIBLE，已装数据要么升级失败要么被清。
+   现在把「用哪把 key」写进 app.env 并让 build.sh 当场比对证书摘要；
+   新 agent 从 AGENTS.md → SKILL.md → references/build.md 一路都能读到。 */
+{
+  const envSrc = read('app.env');
+  const buildSrc = read('build.sh');
+  const agentsSrc = read('AGENTS.md');
+  const skillSrc = read('.agents/skills/dev-apk-on-android/SKILL.md');
+  const buildDoc = read('.agents/skills/dev-apk-on-android/references/build.md');
+  const d = [];
+  if (!/^ANDROID_KEYSTORE=\$\{ANDROID_KEYSTORE:-/m.test(envSrc)
+      || !/^ANDROID_KS_ALIAS=/m.test(envSrc) || !/^ANDROID_KS_PASS=/m.test(envSrc))
+    d.push('app.env 没钉死 keystore / 别名 / 口令（换机器就会用别的 key）');
+  const pinned = /^ANDROID_KS_CERT_SHA256=\$\{ANDROID_KS_CERT_SHA256:-([0-9a-f]{64})\}$/m.exec(envSrc);
+  if (!pinned) d.push('app.env 没钉死签名证书摘要（ANDROID_KS_CERT_SHA256，默认值 64 位小写 hex，且允许环境变量覆盖）');
+  if (!/apksigner sign --ks "\$ANDROID_KEYSTORE"/.test(buildSrc))
+    d.push('build.sh 的签名没用 app.env 指定的 keystore');
+  if (!/SIGNED_CERT=\$\(apksigner verify --print-certs/.test(buildSrc)
+      || !/"\$SIGNED_CERT" = "\$ANDROID_KS_CERT_SHA256"/.test(buildSrc))
+    d.push('build.sh 签完没比对证书摘要（用错 key 会拖到安装阶段才炸）');
+  if (/apksigner sign/.test(buildSrc.slice(buildSrc.indexOf('SIGNED_CERT='))) )
+    d.push('build.sh 在比对之后还签了第二次（谁后签谁生效，摘要检查形同虚设）');
+  /* AGENTS.md 是新 agent 唯一必然读到的文件，这一节必须自带可执行命令、硬禁令与三份
+     reference 的完整路径，而不是只说「看技能」。 */
+  const need = [
+    ['./build.sh', '唯一打包路径'],
+    ['bash -n build.sh', '脚本自查'],
+    ['ANDROID_KS_CERT_SHA256', '签名摘要的来源'],
+    ['INSTALL_FAILED_UPDATE_INCOMPATIBLE', '换 key 的后果'],
+    ['versionCode', '版本号递进'],
+    ['CHANGELOG.md', '更新日志'],
+    ["pm install -r -g", '安装命令'],
+    ['am force-stop', '强杀的禁令'],
+    ['termuxtation ui tap', '代点系统弹框'],
+    ['pending-install.sh add', '安装台账'],
+    ["run-as dev.xduo.enote", '运行态读取通道'],
+    ['/build.json', '构建身份'],
+    ['test.sh', '真 root 的限制'],
+    ['termuxtation ui screenshot', '看屏幕的入口'],
+    ['termuxtation-screen-control', '屏幕控制技能'],
+    ['node tools/ui_test.js', '静态闸门'],
+    ['node --experimental-vm-modules --test tools/*_test.js', '动态用例'],
+    ['npx oxlint', '静态检查'],
+    ['.agents/skills/dev-apk-on-android/references/build.md', 'build 细节'],
+    ['.agents/skills/dev-apk-on-android/references/install.md', 'install 细节'],
+    ['.agents/skills/dev-apk-on-android/references/testing.md', 'testing 细节'],
+  ];
+  const miss = need.filter(([txt]) => agentsSrc.indexOf(txt) < 0).map(([txt, why]) => why + '（缺 ' + txt + '）');
+  if (miss.length) d.push('AGENTS.md 工程约束缺少：' + miss.join('、'));
+  if (!/Per-project pins and where the rules live/.test(skillSrc))
+    d.push('SKILL.md 没有指向项目固定值的入口段');
+  if (!/This project pins the keystore/.test(buildDoc) || !/signer ok/.test(buildDoc))
+    d.push('references/build.md 没有「本项目钉死 keystore」的说明与自检命令');
+  if (d.length) bad('闸门㛒 单一路径构建签名与摘要校验', d.join('；'));
+  else ok('闸门㛒 打包只用 app.env 钉死的 keystore，build.sh 签完比对证书摘要，AGENTS.md / SKILL.md / build.md 三处指路');
+}
+
 // ---------- 输出 ----------
 for (const s of oks) console.log('ok   ' + s);
 for (const s of fails) console.log('FAIL ' + s);

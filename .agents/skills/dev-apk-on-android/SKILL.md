@@ -24,6 +24,23 @@ install    pm install -r -g (root)  |  termux-open (one tap, no root)
 verify     dumpsys / logcat / the app's own files/testlog.txt
 ```
 
+## Per-project pins and where the rules live
+
+A project fixes its own values in `app.env`; the scripts read it and the references explain
+each stage. Before building, installing or claiming a UI state, read these three:
+
+| file | what it decides |
+| --- | --- |
+| `app.env` | package / activity, version, toolchain API, **and the signing key + pinned signer cert digest** |
+| `references/build.md` | the compile/dex/package/sign pipeline; §"This project pins the keystore" |
+| `references/install.md` | background install without the force-stop that resets the default IME; unattended install driven through `termuxtation ui` |
+| `references/testing.md` | reading state back: `run-as` + `jseval` payloads, unique log tags, why `test.sh` needs real root |
+
+`build.sh` refuses to finish when the signer digest differs from `app.env`'s
+`ANDROID_KS_CERT_SHA256`, so a wrong-keystore build fails at build time instead of at
+`pm install` (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Treat a digest mismatch as "wrong key",
+never as "update the pin".
+
 ## Quick start
 
 ```sh

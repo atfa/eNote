@@ -205,6 +205,17 @@ if [ ! -f "$ANDROID_KEYSTORE" ]; then
 fi
 apksigner sign --ks "$ANDROID_KEYSTORE" --ks-pass "pass:$ANDROID_KS_PASS" \
   --key-pass "pass:$ANDROID_KS_PASS" --out "$APK_NAME" "$OUT/apk/unaligned.apk"
+# 签完当场核对证书摘要：app.env 的 ANDROID_KS_CERT_SHA256 是「已装用户认的那个 key」。
+# 用错 keystore 打出来的包在安装阶段才报 INSTALL_FAILED_UPDATE_INCOMPATIBLE，那时已经浪费
+# 一轮构建 + 一次安装，所以把检查放在这里。没配摘要的项目照旧跳过，配了就必须一致。
+SIGNED_CERT=$(apksigner verify --print-certs "$APK_NAME" 2>/dev/null \
+  | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+if [ -n "${ANDROID_KS_CERT_SHA256:-}" ]; then
+  [ -n "$SIGNED_CERT" ] || die "cannot read the signer certificate from $APK_NAME"
+  [ "$SIGNED_CERT" = "$ANDROID_KS_CERT_SHA256" ] \
+    || die "signer mismatch: $APK_NAME is signed by $SIGNED_CERT, app.env pins $ANDROID_KS_CERT_SHA256 (wrong keystore? see references/build.md)"
+  echo "==> signer ok: $SIGNED_CERT"
+fi
 
 echo "==> ok: $PWD/$APK_NAME ($(stat -c%s "$APK_NAME") bytes)"
 aapt dump badging "$APK_NAME" 2>/dev/null \

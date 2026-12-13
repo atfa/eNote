@@ -104,6 +104,32 @@ The scaffold signs with the debug key. For a real release, generate a key with y
 password and point `ANDROID_KEYSTORE` / `ANDROID_KS_ALIAS` / `ANDROID_KS_PASS` at it, or run
 `apksigner sign --ks <key>` by hand after `./build.sh`.
 
+### This project pins the keystore (read before any hand-signed build)
+
+`app.env` in the project root is the authority, and `build.sh` is the only signing path:
+
+| where | what it fixes |
+| --- | --- |
+| `app.env` → `ANDROID_KEYSTORE` / `ANDROID_KS_ALIAS` / `ANDROID_KS_PASS` | which key signs every build |
+| `app.env` → `ANDROID_KS_CERT_SHA256` | the signer certificate digest already installed on devices |
+| `build.sh` (sign step) | signs v1+v2+v3, then compares the digest and **fails the build** on mismatch |
+| `lib/config.sh` §Signing | fallback defaults when `app.env` does not set them |
+
+Android only replaces an installed app when the signature matches, so a build made with any
+other key cannot be installed over the existing one - it stops at
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, or worse, the user uninstalls and loses data to take it.
+Never sign with a temporary key, another project's `debug.keystore`, or a test certificate to
+"see if it builds": the digest check exists because that mistake is invisible until install.
+
+```sh
+# what a correct build reports
+./build.sh | grep 'signer ok'         # ==> signer ok: 92191bba... (from app.env)
+apksigner verify --print-certs enote.apk | grep 'SHA-256'   # same digest
+```
+
+If the digest in `app.env` is stale (legitimately new key), rotate it there **and** expect to
+uninstall/reinstall once; do not touch `build.sh` to silence the check.
+
 ## The Termux JDK aborts at startup (PerfettoTrace)
 
 Symptom, on any tool except `java -version`:

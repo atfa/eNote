@@ -98,6 +98,41 @@ So the install sequence on a Shizuku-only device is three steps, in this order:
    confirm afterwards by reading `versionName`/`versionCode` plus the signer from the installed
    package - not from the exit code alone.
 
+## Unattended install: let the screen-control agent press the button
+
+The tap that `pm install` waits for can be supplied by the on-device UI automation
+(`termuxtation ui ...`, see the `termuxtation-screen-control` skill) instead of the human.
+Verified end to end on the vivo ROM: `pm install` from `rish` → PackageInstaller dialog
+("继续安装") → agent taps it → the same shell command returns `Success`.
+
+```sh
+# 1) stage (system_server must be able to read the apk)
+rish -c "cp /storage/emulated/0/Download/app.apk /data/local/tmp/app.apk"
+
+# 2) start the install in the background: it blocks on the dialog
+( rish -c 'pm install -r -g /data/local/tmp/app.apk' > "$TMPDIR/pm.out" 2>&1 & )
+
+# 3) poll until the installer owns the screen, then tap its confirm button by node id
+termuxtation ui dump --max 120 | grep -q com.android.packageinstaller && \
+  termuxtation ui tap --node <id of the 继续安装 / 安装 button>
+
+# 4) the background command prints Success; verify from the package, not the exit code
+cat "$TMPDIR/pm.out"
+rish -c "dumpsys package <pkg> | grep -E 'versionCode=|lastUpdateTime='"
+```
+
+* The confirm button on this ROM is **继续安装** (unknown-sources flow), not 安装; match
+  `继续安装` / `安装` / `更新` / `继续` and pick the one with `click: true`.
+* Never tap 取消 and never dismiss the dialog: an aborted install returns
+  `INSTALL_FAILED_ABORTED`.
+* `ui dump` must be re-run before each tap (node ids are only valid for the dump that
+  produced them).
+* No `am force-stop` anywhere in this path - that is what kept `default_input_method` intact
+  across this install, unlike the force-stop routine documented above.
+* Unattended tapping does not remove the approval requirement: record the install in the
+  agent-attention ledger and wait for the user's go-ahead before starting step 2. Tapping the
+  dialog is execution, not permission.
+
 ## Do not `am force-stop` an app that is the current default IME
 
 Measured on a vivo ROM (Android 14): with `default_input_method` pointing at the app's own IME
