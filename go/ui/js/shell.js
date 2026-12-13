@@ -30,6 +30,7 @@
 import { Vue, withHost, hostFor } from './vue.js'
 import { Ico } from './components/leaf.js'
 import { ShotProgress } from './views/shots.js'
+import { down as dragDown, move as dragMove, up as dragUp, panelStyle } from './sheetdrag.js'
 
 const { reactive, createApp, inject } = Vue
 
@@ -56,14 +57,17 @@ export const shell = reactive({
     /* page: true = 全屏页形态（.phead + .pbody），false = 底部卡片形态（.grip + .pclose）
        kind: #panel 的 data-kind（CSS 钩子，见 SheetHost 注释），空 = 不写这个属性
        步骤 16c：内容只剩 Vue 挂载一条路，mode:'html' 与 html 字段随六个字符串弹层一起删掉。 */
-    page: false, full: false, title: '', kind: ''
+    page: false, full: false, title: '', kind: '',
+    /* 把手拖动：dragH 是拖动中面板的实际高度（px），0 表示没在拖（按 CSS 的默认高度）。
+       拖到顶部以上展开成全屏，拖过下方阈值则关闭。 */
+    dragH: 0
   },
   /* P19：弹层上再叠一层（运行日志 / AI 调用记录从设置弹层里开）。
      以前它们走 sheetVue()，而弹层只有一个槽位（#sheetRoot 里那一个 van-popup），
      开日志就把设置页顶掉：半透明遮罩后面是「我的」页，关掉后设置页重建、滚回顶部。
      这一层是独立的 van-popup（Vant 的全局 z-index 递增，后开的天然在上面），
      设置页不拆不重建，遮罩后面就是它，关掉后停在原来的滚动位置。 */
-  sub: { on: false, mounted: false, full: false, kind: '' },
+  sub: { on: false, mounted: false, full: false, kind: '', dragH: 0 },
   toast: { on: false, msg: '' },
   dlg: { on: false, title: '', body: '', ok: '确定', cancel: '取消', danger: false, noCancel: false }
 });
@@ -148,7 +152,31 @@ export const FloatingAction = {
 export const SheetHost = {
   name: 'SheetHost',
   components: { ShotProgress },
-  setup(){ return { H: inject('H'), s: shell } },
+  setup(){
+    const H = inject('H');
+    /* 把手拖动：三个 handler 直接绑在 .grip 上。touchstart 用 passive:false 才能
+       preventDefault 阻止页面跟着滚（Vue 的 @touchmove 默认非 passive，这里显式写）。
+       鼠标事件也绑，桌面/调试时可用。 */
+    /* 只绑 touchstart：move/up 由 sheetdrag 的全局监听处理（passive:false，
+       理由见那个文件里 ensureTouchMove 的注释）。 */
+    const grip = layer => ({
+      touchstart: e => dragDown(layer, e),
+      /* 鼠标拖动：按下后把 move/up 挂到 window，否则指针移出把手就断了。
+         触摸事件天然跟着目标元素走，不需要这一层。 */
+      mousedown: e => {
+        dragDown(layer, e);
+        const onMove = ev => dragMove(ev);
+        const onUp = () => {
+          dragUp();
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      }
+    });
+    return { H, s: shell, grip, panelStyle };
+  },
   template: `
 <van-popup v-if="s.sheet.mounted" id="sheet" :show="true" position="bottom"
            :class="['sheet', s.sheet.on ? 'on' : 'closing', s.sheet.page ? 'page' : '']"
@@ -166,7 +194,11 @@ export const SheetHost = {
     <div class="phead"><button class="iconbtn" aria-label="返回" @click="H.closeSheet()"><svg class="ic"><use href="#i-chev"/></svg></button><div style="flex:1">{{ s.sheet.title }}</div></div>
     <div class="pbody" id="sheetBody"></div>
   </div>
-  <div class="panel" id="panel" v-else :class="{full: s.sheet.full}" :data-kind="s.sheet.kind || null"><div class="grip"></div><button class="pclose" @click="H.closeSheet()" aria-label="关闭">✕</button><div id="sheetBody"></div></div>
+  <div class="panel" id="panel" v-else :class="{full: s.sheet.full, dragging: s.sheet.dragH > 0}"
+       :data-kind="s.sheet.kind || null" :style="panelStyle('sheet')">
+    <div class="grip" v-on="grip('sheet')" aria-label="拖动把手：上滑全屏，下滑关闭"></div>
+    <button class="pclose" @click="H.closeSheet()" aria-label="关闭">✕</button><div id="sheetBody"></div>
+  </div>
 </van-popup>
 <!-- P19：第二层弹层（运行日志 / AI 调用记录）。结构、动画、收场与主层同款（同一套
      .sheet / .panel / .sheet-ovl 规则），只是挂在主层之上、关掉只拆自己。 -->
@@ -175,7 +207,11 @@ export const SheetHost = {
            :overlay-class="s.sub.on ? 'sheet-ovl' : 'sheet-ovl sheet-closing'"
            :close-on-click-overlay="true" @click-overlay="H.closeSubSheet()"
            @vue:unmounted="H.subSheetLeft">
-  <div class="panel" id="subpanel" :class="{full: s.sub.full}" :data-kind="s.sub.kind || null"><div class="grip"></div><button class="pclose" @click="H.closeSubSheet()" aria-label="关闭">✕</button><div id="subSheetBody"></div></div>
+  <div class="panel" id="subpanel" :class="{full: s.sub.full, dragging: s.sub.dragH > 0}"
+       :data-kind="s.sub.kind || null" :style="panelStyle('sub')">
+    <div class="grip" v-on="grip('sub')" aria-label="拖动把手：上滑全屏，下滑关闭"></div>
+    <button class="pclose" @click="H.closeSubSheet()" aria-label="关闭">✕</button><div id="subSheetBody"></div>
+  </div>
 </van-popup>
 <!-- 步骤 17j：截图导入进度层从「app.js 里另起一个 Vue app 挂进 #shotOvlRoot」改成
      外壳组件里的 <teleport>。它要活过弹层（shotsImported 之后 AI 解析还在跑，

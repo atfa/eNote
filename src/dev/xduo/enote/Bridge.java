@@ -832,6 +832,18 @@ public class Bridge {
         } catch (Throwable t) { Log.w(TAG, "openImePage: " + t); }
     }
 
+    /** window.Android.openKeyboardLookPage(): 直达键盘设置里的「键盘外观与分栏」页。
+        那一页的底部预览由 KeyboardPreview 按真实布局绘制，只能留在原生页。 */
+    @JavascriptInterface
+    public void openKeyboardLookPage() {
+        Log.i(TAG, "js openKeyboardLookPage");
+        try {
+            EnoteApp.app.startActivity(new Intent(EnoteApp.app, io.github.atfa.lazytype.SettingsActivity.class)
+                .putExtra("io.github.atfa.lazytype.LOOK_PAGE", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable t) { Log.w(TAG, "openKeyboardLookPage: " + t); }
+    }
+
     /**
      * window.Android.imeSetDefault(): 只把自家键盘设为默认，不动启用列表。
      * 给二级页的「已开启但不是默认」中间态用：vivo 上写了 secure settings 之后
@@ -844,6 +856,388 @@ public class Bridge {
             android.provider.Settings.Secure.putString(EnoteApp.app.getContentResolver(),
                 android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, imeOwnId());
         } catch (Throwable t) { Log.w(TAG, "imeSetDefault: " + t); }
+    }
+
+    /** window.Android.openImeSystemSettings(): 系统「输入法」设置页（启用/禁用输入法在那里）。 */
+    @JavascriptInterface
+    public void openImeSystemSettings() {
+        Log.i(TAG, "js openImeSystemSettings");
+        try {
+            EnoteApp.app.startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable t) { Log.w(TAG, "openImeSystemSettings: " + t); }
+    }
+
+    /** window.Android.showImePicker(): 系统输入法切换器（浮层，列出已启用的键盘）。 */
+    @JavascriptInterface
+    public void showImePicker() {
+        Log.i(TAG, "js showImePicker");
+        final MainActivity a = current.get();
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager)
+                            EnoteApp.app.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    imm.showInputMethodPicker();
+                } catch (Throwable t) { Log.w(TAG, "showImePicker: " + t); }
+            }
+        });
+    }
+
+    /**
+     * window.Android.imeTargets(): 可作为「回切目标」的文字键盘清单，JSON 数组。
+     * 只列系统里已启用的键盘，并排除自家（回切是「从键盘借用文字键盘再回来」，
+     * 目标不可能是自己）。当前选中项由 imeTarget() 单独给，免得前端做字符串比对。
+     */
+    @JavascriptInterface
+    public String imeTargets() {
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager)
+                    EnoteApp.app.getSystemService(Context.INPUT_METHOD_SERVICE);
+            String own = imeOwnId();
+            org.json.JSONArray list = new org.json.JSONArray();
+            for (android.view.inputmethod.InputMethodInfo ime : imm.getEnabledInputMethodList()) {
+                if (own.equals(ime.getId())) continue;
+                org.json.JSONObject item = new org.json.JSONObject();
+                item.put("id", ime.getId());
+                item.put("label", ime.loadLabel(EnoteApp.app.getPackageManager()).toString());
+                item.put("pkg", ime.getPackageName());
+                list.put(item);
+            }
+            return list.toString();
+        } catch (Throwable t) {
+            Log.w(TAG, "imeTargets: " + t);
+            return "[]";
+        }
+    }
+
+    /** window.Android.imeTarget(): 当前回切目标（存的是键盘 id，空串表示没设过）。 */
+    @JavascriptInterface
+    public String imeTarget() {
+        try {
+            return io.github.atfa.lazytype.SettingsActivity.readTarget(EnoteApp.app);
+        } catch (Throwable t) {
+            Log.w(TAG, "imeTarget: " + t);
+            return "";
+        }
+    }
+
+    /** window.Android.setImeTarget(id): 写回切目标；空串表示清空。 */
+    @JavascriptInterface
+    public void setImeTarget(final String id) {
+        Log.i(TAG, "js setImeTarget " + id);
+        try {
+            io.github.atfa.lazytype.SettingsActivity.writeTarget(EnoteApp.app, id);
+        } catch (Throwable t) { Log.w(TAG, "setImeTarget: " + t); }
+    }
+
+    /* ---- 键盘外观与分栏 ---- */
+
+    /** window.Android.keyboardLook(): 外观参数，JSON。 */
+    @JavascriptInterface
+    public String keyboardLook() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keyboardLook(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "keyboardLook: " + t); return "{}"; }
+    }
+
+    /** window.Android.setKeyboardLook(key, value): 写一个外观参数。 */
+    @JavascriptInterface
+    public void setKeyboardLook(final String key, final int value) {
+        Log.i(TAG, "js setKeyboardLook " + key + "=" + value);
+        try { io.github.atfa.lazytype.SettingsActivity.setKeyboardLook(EnoteApp.app, key, value); }
+        catch (Throwable t) { Log.w(TAG, "setKeyboardLook: " + t); }
+    }
+
+    /** window.Android.keyboardPalette(): 可选底色盘，JSON 数组。 */
+    @JavascriptInterface
+    public String keyboardPalette() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keyboardPalette(); }
+        catch (Throwable t) { Log.w(TAG, "keyboardPalette: " + t); return "[]"; }
+    }
+
+    /* ---- 个人词典 ---- */
+
+    @JavascriptInterface
+    public String dictionaryEntries() {
+        try { return io.github.atfa.lazytype.SettingsActivity.dictionaryEntries(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "dictionaryEntries: " + t); return "[]"; }
+    }
+
+    @JavascriptInterface
+    public void dictionaryPut(final String text, final String spellings) {
+        Log.i(TAG, "js dictionaryPut " + text);
+        try { io.github.atfa.lazytype.SettingsActivity.dictionaryPut(EnoteApp.app, text, spellings); }
+        catch (Throwable t) { Log.w(TAG, "dictionaryPut: " + t); }
+    }
+
+    @JavascriptInterface
+    public void dictionaryDelete(final String text) {
+        Log.i(TAG, "js dictionaryDelete [" + text + "]");
+        try { io.github.atfa.lazytype.SettingsActivity.dictionaryDelete(EnoteApp.app, text); }
+        catch (Throwable t) { Log.w(TAG, "dictionaryDelete: " + t); }
+    }
+
+    /** window.Android.clearLearnedWords(): 清掉英文/中文学习表，保留个人词典。 */
+    @JavascriptInterface
+    public void clearLearnedWords() {
+        try { io.github.atfa.lazytype.SettingsActivity.clearLearnedWords(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "clearLearnedWords: " + t); }
+    }
+
+    @JavascriptInterface
+    public void dictionaryClear() {
+        try { io.github.atfa.lazytype.SettingsActivity.dictionaryClear(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "dictionaryClear: " + t); }
+    }
+
+    /* ---- 第零排与字母键符号 ---- */
+
+    @JavascriptInterface
+    public String keyboardRow0() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keyboardRow0(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "keyboardRow0: " + t); return "[]"; }
+    }
+
+    @JavascriptInterface
+    public String keyboardRow0Choices() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keyboardRow0Choices(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "keyboardRow0Choices: " + t); return "[]"; }
+    }
+
+    @JavascriptInterface
+    public void setKeyboardRow0(final int slot, final String id) {
+        try { io.github.atfa.lazytype.SettingsActivity.setKeyboardRow0(EnoteApp.app, slot, id); }
+        catch (Throwable t) { Log.w(TAG, "setKeyboardRow0: " + t); }
+    }
+
+    @JavascriptInterface
+    public void resetKeyboardRow0(final int slot) {
+        try { io.github.atfa.lazytype.SettingsActivity.resetKeyboardRow0(EnoteApp.app, slot); }
+        catch (Throwable t) { Log.w(TAG, "resetKeyboardRow0: " + t); }
+    }
+
+    @JavascriptInterface
+    public String keySymbols() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keySymbols(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "keySymbols: " + t); return "[]"; }
+    }
+
+    @JavascriptInterface
+    public String symbolChoices(final String letter) {
+        try { return io.github.atfa.lazytype.SettingsActivity.symbolChoices(EnoteApp.app, letter); }
+        catch (Throwable t) { Log.w(TAG, "symbolChoices: " + t); return "[]"; }
+    }
+
+    @JavascriptInterface
+    public void setKeySymbols(final String letter, final String symbols) {
+        Log.i(TAG, "js setKeySymbols [" + letter + "] [" + symbols + "]");
+        try { io.github.atfa.lazytype.SettingsActivity.setKeySymbols(EnoteApp.app, letter, symbols); }
+        catch (Throwable t) { Log.w(TAG, "setKeySymbols: " + t); }
+    }
+
+    /** window.Android.currentKeySymbols(letter): 该字母当前生效的符号，JSON 数组。 */
+    @JavascriptInterface
+    public String currentKeySymbols(final String letter) {
+        try { return io.github.atfa.lazytype.SettingsActivity.currentKeySymbols(EnoteApp.app, letter); }
+        catch (Throwable t) { Log.w(TAG, "currentKeySymbols: " + t); return "[]"; }
+    }
+
+    @JavascriptInterface
+    public void resetKeySymbols(final String letter) {
+        try { io.github.atfa.lazytype.SettingsActivity.resetKeySymbols(EnoteApp.app, letter); }
+        catch (Throwable t) { Log.w(TAG, "resetKeySymbols: " + t); }
+    }
+
+    /* ---- 回切与自动恢复 ---- */
+
+    @JavascriptInterface
+    public String keeperStatus() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keeperStatus(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "keeperStatus: " + t); return "未知"; }
+    }
+
+    @JavascriptInterface
+    public void manageRecovery() {
+        Log.i(TAG, "js manageRecovery");
+        try { io.github.atfa.lazytype.SettingsActivity.manageRecoveryFrom(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "manageRecovery: " + t); }
+    }
+
+    /* ---- 权限总览：一次读全部授权状态 ---- */
+
+    /**
+     * window.Android.permissionsState(): 所有权限的当前状态，JSON 对象。
+     * 键名即权限标识，值是 {granted:boolean, note:string}。设置页的「权限」一页只读这一次。
+     */
+    @JavascriptInterface
+    public String permissionsState() {
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            put(out, "imeOn", imeOn(), "系统输入法列表里有没有懒得记");
+            put(out, "imeDefault", imeSelected(), "当前默认键盘是不是懒得记");
+            put(out, "a11y", returnReady(), "回切服务的无障碍连接");
+            put(out, "mic", micGranted(), "语音输入");
+            put(out, "notify", notifyGranted(), "到期待办提醒");
+            put(out, "exact", exactGranted(), "精确到点的提醒");
+            put(out, "media", shotGranted(), "扫描相册里的新截图");
+            put(out, "files", BackupFiles.canReadDirectory(EnoteApp.app), "导入导出与模型直读");
+            put(out, "battery", batteryIgnoring(), "后台不被冻结");
+        } catch (org.json.JSONException e) {
+            Log.w(TAG, "permissionsState: " + e);
+        }
+        return out.toString();
+    }
+
+    private static void put(org.json.JSONObject o, String key, boolean granted, String note)
+            throws org.json.JSONException {
+        org.json.JSONObject item = new org.json.JSONObject();
+        item.put("granted", granted);
+        item.put("note", note);
+        o.put(key, item);
+    }
+
+    /** window.Android.askFiles(): 申请「所有文件访问」（导入导出与模型直读要用）。 */
+    @JavascriptInterface
+    public void askFiles() {
+        Log.i(TAG, "js askFiles");
+        final MainActivity a = current.get();
+        if (a != null) a.runOnUiThread(new Runnable() {
+            public void run() { BackupFiles.requestAccess(a); }
+        });
+    }
+
+    /* ---- 键盘设置：纯读写开关 ---- */
+
+    /** window.Android.keyboardFlags(): 全部开关当前值，JSON 对象。 */
+    @JavascriptInterface
+    public String keyboardFlags() {
+        try { return io.github.atfa.lazytype.SettingsActivity.keyboardFlags(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "keyboardFlags: " + t); return "{}"; }
+    }
+
+    /** window.Android.setKeyboardFlag(key, value): 写一个开关。 */
+    @JavascriptInterface
+    public void setKeyboardFlag(final String key, final int value) {
+        Log.i(TAG, "js setKeyboardFlag " + key + "=" + value);
+        try { io.github.atfa.lazytype.SettingsActivity.setKeyboardFlag(EnoteApp.app, key, value); }
+        catch (Throwable t) { Log.w(TAG, "setKeyboardFlag: " + t); }
+    }
+
+    /** window.Android.polishPrompt(level): 某档提示词，JSON。 */
+    @JavascriptInterface
+    public String polishPrompt(final int level) {
+        try { return io.github.atfa.lazytype.SettingsActivity.polishPrompt(EnoteApp.app, level); }
+        catch (Throwable t) { Log.w(TAG, "polishPrompt: " + t); return "{}"; }
+    }
+
+    /** window.Android.setPolishPrompt(level, rules): 写某档提示词，空串恢复内置。 */
+    @JavascriptInterface
+    public void setPolishPrompt(final int level, final String rules) {
+        Log.i(TAG, "js setPolishPrompt " + level + " len=" + (rules == null ? 0 : rules.length()));
+        try { io.github.atfa.lazytype.SettingsActivity.setPolishPrompt(EnoteApp.app, level, rules); }
+        catch (Throwable t) { Log.w(TAG, "setPolishPrompt: " + t); }
+    }
+
+    /** window.Android.resetPolishPrompts(): 三档全部恢复内置措辞。 */
+    @JavascriptInterface
+    public void resetPolishPrompts() {
+        Log.i(TAG, "js resetPolishPrompts");
+        try { io.github.atfa.lazytype.SettingsActivity.resetPolishPrompts(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "resetPolishPrompts: " + t); }
+    }
+
+    /* ---- 悬浮面板 ---- */
+
+    /** window.Android.floatingPanel(): 当前是悬浮面板（true）还是底部面板（false）。 */
+    @JavascriptInterface
+    public boolean floatingPanel() {
+        try { return io.github.atfa.lazytype.SettingsActivity.floatingPanel(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "floatingPanel: " + t); return false; }
+    }
+
+    /** window.Android.setFloatingPanel(on): 切换悬浮 / 底部面板。 */
+    @JavascriptInterface
+    public void setFloatingPanel(final boolean on) {
+        Log.i(TAG, "js setFloatingPanel " + on);
+        try { io.github.atfa.lazytype.SettingsActivity.setFloatingPanel(EnoteApp.app, on); }
+        catch (Throwable t) { Log.w(TAG, "setFloatingPanel: " + t); }
+    }
+
+    /** window.Android.quickSlots(): 12 个槽位当前动作，JSON 数组。 */
+    @JavascriptInterface
+    public String quickSlots() {
+        try { return io.github.atfa.lazytype.SettingsActivity.quickSlots(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "quickSlots: " + t); return "[]"; }
+    }
+
+    /** window.Android.quickChoices(): 可选动作清单，JSON 数组。 */
+    @JavascriptInterface
+    public String quickChoices() {
+        try { return io.github.atfa.lazytype.SettingsActivity.quickChoices(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "quickChoices: " + t); return "[]"; }
+    }
+
+    /** window.Android.setQuickSlot(slot, id): 给槽位设动作。 */
+    @JavascriptInterface
+    public void setQuickSlot(final int slot, final String id) {
+        Log.i(TAG, "js setQuickSlot " + slot + " " + id);
+        try { io.github.atfa.lazytype.SettingsActivity.setQuickSlot(EnoteApp.app, slot, id); }
+        catch (Throwable t) { Log.w(TAG, "setQuickSlot: " + t); }
+    }
+
+    /** window.Android.resetQuickSlot(slot): 单个槽位恢复默认。 */
+    @JavascriptInterface
+    public void resetQuickSlot(final int slot) {
+        Log.i(TAG, "js resetQuickSlot " + slot);
+        try { io.github.atfa.lazytype.SettingsActivity.resetQuickSlot(EnoteApp.app, slot); }
+        catch (Throwable t) { Log.w(TAG, "resetQuickSlot: " + t); }
+    }
+
+    /** window.Android.resetAllQuickSlots(): 全部槽位恢复默认。 */
+    @JavascriptInterface
+    public void resetAllQuickSlots() {
+        Log.i(TAG, "js resetAllQuickSlots");
+        try { io.github.atfa.lazytype.SettingsActivity.resetAllQuickSlots(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "resetAllQuickSlots: " + t); }
+    }
+
+    /** window.Android.returnReady(): 回切服务（无障碍）当前是否可用。 */
+    @JavascriptInterface
+    public boolean returnReady() {
+        try {
+            return io.github.atfa.lazytype.SettingsActivity.returnReady(EnoteApp.app);
+        } catch (Throwable t) { Log.w(TAG, "returnReady: " + t); return false; }
+    }
+
+    /** window.Android.returnStateText(): 回切服务状态的一句话描述。 */
+    @JavascriptInterface
+    public String returnStateText() {
+        try {
+            return io.github.atfa.lazytype.SettingsActivity.returnStateText(EnoteApp.app);
+        } catch (Throwable t) { Log.w(TAG, "returnStateText: " + t); return "暂时无法确认"; }
+    }
+
+    /** window.Android.reviveReturn(): 立即重置退避并重新拉起回切服务。 */
+    @JavascriptInterface
+    public void reviveReturn() {
+        Log.i(TAG, "js reviveReturn");
+        try {
+            io.github.atfa.lazytype.SettingsActivity.reviveReturn(EnoteApp.app);
+        } catch (Throwable t) { Log.w(TAG, "reviveReturn: " + t); }
+    }
+
+    /** window.Android.openA11ySettings(): 系统无障碍设置页。 */
+    @JavascriptInterface
+    public void openA11ySettings() {
+        Log.i(TAG, "js openA11ySettings");
+        try {
+            EnoteApp.app.startActivity(
+                io.github.atfa.lazytype.SettingsActivity.accessibilitySettingsIntent()
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable t) { Log.w(TAG, "openA11ySettings: " + t); }
     }
 
     /** window.Android.askBattery(): open the standard battery-optimisation settings. */

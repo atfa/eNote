@@ -85,15 +85,24 @@ import { openNote, openTodo, jump, dueMs, toCalendar, toAlarm }
          from './openflow.js'
 import { prefs, P, savePrefs, setTheme }
          from './prefsflow.js'
-import { cdText, cdCls, exactGranted, askExact, notifyGranted, askNotify, testNotify, testNotifyDelayed, openNotifySettings,
+import { cdText, cdCls, askExact, notifyGranted, askNotify, testNotify, testNotifyDelayed, openNotifySettings,
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
-         aiSheet, featNoteSheet, importVoiceModel,
+         aiSheet, featNoteSheet, keyboardSheet, keyboardSection, permissionsSheet, importVoiceModel,
          sttDownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
 import { imeOn, imeSelected } from './imesetflow.js'
+import { permEnableIme, permDefaultIme, permA11y, askFiles } from './permissionsflow.js'
+import { imeAction, imePickTarget, toggleReturn, openA11ySettings,
+         setFloatingPanel, resetAllQuickSlots,
+         quickOpenPicker, quickChoose, quickResetPicked,
+         setKeyboardFlag, promptOpen, promptDraft, promptSave, promptReset,
+         askMic, dictAdd, dictDelete, dictClear, clearLearnedWords,
+         row0OpenPicker, row0Choose, row0ResetPicked, row0ResetAll,
+         symbolOpenPicker, symbolChoose, symbolRemove, symbolResetPicked,
+         returnStateText } from './keyboardflow.js'
 import { testLocal, importModelFolder } from './localllmflow.js'
 /* 设置页「本地 OCR」卡（ocrflow.js）：模型导入。它必须进 window.__enoteActions ——
    blocks.js 里的导入按钮是裸名调用，闸门⑮/① 按导出表解析。 */
@@ -265,15 +274,32 @@ var HOST = setHost({
   voiceOrganize: voiceOrganize, voiceOrganizedEdit: voiceOrganizedEdit,
   voiceUseOriginal: voiceUseOriginal,
   get sheetArg(){ return SHEETARGB.v },
-  fmtSize: fmtSize, notifyGranted: notifyGranted, exactGranted: exactGranted,
+  fmtSize: fmtSize, notifyGranted: notifyGranted,
   keepAliveOn: keepAliveOn, batteryIgnoring: batteryIgnoring,
   askNotify: askNotify, askExact: askExact, askBattery: askBattery, testNotify: testNotify, testNotifyDelayed: testNotifyDelayed, openNotifySettings: openNotifySettings,
   toggleKeepAlive: toggleKeepAlive, toggleAI: toggleAI, setTheme: setTheme,
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
-  aiSheet: aiSheet, featNoteSheet: featNoteSheet,
+  aiSheet: aiSheet, featNoteSheet: featNoteSheet, keyboardSheet: keyboardSheet,
+  permissionsSheet: permissionsSheet,
+  permEnableIme: permEnableIme, permDefaultIme: permDefaultIme, permA11y: permA11y, askFiles: askFiles,
+  keyboardSection: keyboardSection,
   imeOn: imeOn, imeSelected: imeSelected,
+  imeAction: imeAction, imePickTarget: imePickTarget,
+  toggleReturn: toggleReturn, openA11ySettings: openA11ySettings,
+  setFloatingPanel: setFloatingPanel, resetAllQuickSlots: resetAllQuickSlots,
+  quickOpenPicker: quickOpenPicker, quickChoose: quickChoose, quickResetPicked: quickResetPicked,
+  setKeyboardFlag: setKeyboardFlag, promptOpen: promptOpen, promptDraft: promptDraft,
+  promptSave: promptSave, promptReset: promptReset, askMic: askMic,
+  dictAdd: dictAdd, dictDelete: dictDelete, dictClear: dictClear,
+  clearLearnedWords: clearLearnedWords,
+  row0OpenPicker: row0OpenPicker, row0Choose: row0Choose, row0ResetPicked: row0ResetPicked,
+  row0ResetAll: row0ResetAll,
+  symbolOpenPicker: symbolOpenPicker, symbolChoose: symbolChoose, symbolRemove: symbolRemove,
+  symbolResetPicked: symbolResetPicked,
+  returnStateText: returnStateText,
+  manageRecovery: function(){ if(window.Android && Android.manageRecovery) Android.manageRecovery(); },
   openImePage: openImePage,
   sttDownload: sttDownload,
   sttCancel: sttCancel,
@@ -321,15 +347,42 @@ var HOST_KEYS = {
     'clipMetaText', 'clipParse', 'clipPick', 'clipPrevText', 'clipSel',
     'clipSelAll', 'clipThumbText'],
   /* sheet:settings 组件根 SettingsSheetView（四模块入口列表，2026-12-12 重排），6 个 key */
-  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet', 'imeOn', 'imeSelected', 'openImePage'],
+  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet', 'imeOn', 'imeSelected',
+    'keyboardSheet', 'openImePage', 'permissionsSheet'],
+  /* sheet:keyboard 组件根 KeyboardSettingsView（键盘设置逐项重建的入口），2 个 key */
+  'sheet:keyboard': ['keyboardSection', 'openImePage'],
+  /* sheet:keyboardSystem 组件根 KeyboardSystemView（第 1 项：键盘与系统），4 个 key */
+  'sheet:keyboardSystem': ['imeAction', 'imePickTarget', 'openA11ySettings', 'toggleReturn'],
+  /* sheet:keyboardPanel 组件根 KeyboardPanelView（第 2 项：悬浮面板），5 个 key */
+  'sheet:keyboardPanel': ['quickChoose', 'quickOpenPicker', 'quickResetPicked',
+    'resetAllQuickSlots', 'setFloatingPanel', 'setKeyboardFlag'],
+  /* sheet:keyboardFeedback 组件根 KeyboardFeedbackView（按键反馈），1 个 key */
+  'sheet:keyboardFeedback': ['setKeyboardFlag'],
+  /* sheet:keyboardRepair 组件根 KeyboardRepairView（拼音纠错），1 个 key */
+  'sheet:keyboardRepair': ['setKeyboardFlag'],
+  /* sheet:permissions 组件根 PermissionsView（一级入口：权限总览），9 个 key。
+     askShotPerm / askMic / askNotify / askExact / askBattery 复用宿主上已有的动作。 */
+  'sheet:permissions': ['askBattery', 'askExact', 'askFiles', 'askMic', 'askNotify', 'askShotPerm',
+    'permA11y', 'permDefaultIme', 'permEnableIme'],
+  /* sheet:keyboardRow0 组件根 KeyboardRow0View（第零排），4 个 key */
+  'sheet:keyboardRow0': ['row0Choose', 'row0OpenPicker', 'row0ResetAll', 'row0ResetPicked'],
+  /* sheet:keyboardSymbols 组件根 KeyboardSymbolsView（字母键符号），3 个 key */
+  'sheet:keyboardSymbols': ['symbolChoose', 'symbolOpenPicker', 'symbolRemove', 'symbolResetPicked'],
+  /* sheet:keyboardDictionary 组件根 KeyboardDictionaryView（个人词典），3 个 key */
+  'sheet:keyboardDictionary': ['clearLearnedWords', 'dictAdd', 'dictClear', 'dictDelete'],
+  /* sheet:keyboardReturn 组件根 KeyboardReturnView（回切与自动恢复），4 个 key */
+  'sheet:keyboardReturn': ['manageRecovery', 'permA11y', 'returnStateText'],
+  /* sheet:keyboardPolish 组件根 KeyboardPolishView（离线润色），5 个 key */
+  'sheet:keyboardPolish': ['promptDraft', 'promptOpen', 'promptReset', 'promptSave',
+    'setKeyboardFlag'],
   /* sheet:ai 组件根 AiSettingsView（引擎与模型域：大语言模型 / 语音 / OCR），
      含 blocks 闭包里 SettingsSttCard 的 sttDownload / sttRedownload / sttCancel */
   'sheet:ai': ['S', 'SFORM', 'formInput', 'llmTest', 'saveSettings',
     'sttCancel', 'sttDownload', 'testLLM', 'toggleAI'],
   /* sheet:featnote 组件根 NoteFeatSheetView（记事本：外观 / 提醒 / 后台 / 采集截图 / 备份 / 用法），
      24 个 key。原 bg.js 与 general.js 并进来后，主题与常驻后台的 key 也住在这里。 */
-  'sheet:featnote': ['SHOTFLAGS', 'S', 'askBattery', 'askExact', 'askNotify', 'batteryIgnoring',
-    'clearAllNotes', 'clearShots', 'exportJSON', 'exactGranted', 'folderSheet', 'importJSON',
+  'sheet:featnote': ['SHOTFLAGS', 'S', 'batteryIgnoring',
+    'clearAllNotes', 'clearShots', 'exportJSON', 'folderSheet', 'importJSON',
     'keepAliveOn', 'notifyGranted', 'openNotifySettings', 'remindPending', 'rescanShots',
     'scanShotsNow', 'setTheme', 'shotSheet', 'testNotify', 'testNotifyDelayed',
     'toggleKeepAlive'],

@@ -65,5 +65,8 @@ final class PersonalDictionaryStore {
         revision++;
     }
 
+    /** 外部改了存储（如删除时清理旧学习表）后让运行中的键盘重读。 */
+    static void touch() { revision++; }
+
     static int revision() { return revision; }
 }

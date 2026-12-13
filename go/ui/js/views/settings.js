@@ -32,9 +32,9 @@ export const SettingsSheetView = {
     const nat = () => V.tick;
     const imeSub = computed(() => {
       nat();
-      if (!H.imeOn()) return '未开启 · 点这里打开键盘设置去开启';
-      return H.imeSelected() ? '系统默认键盘 · 键位词典语音润色都在键盘设置页'
-                             : '已开启未设默认 · 点这里打开键盘设置';
+      if (!H.imeOn()) return '未开启 · 打开键盘设置去启用';
+      return H.imeSelected() ? '系统默认键盘'
+                             : '已开启未设默认 · 打开键盘设置去设默认';
     });
     return { H, imeSub };
   },
@@ -43,6 +43,8 @@ export const SettingsSheetView = {
   <stats-li icon="chip" title="引擎与模型" sub="文字识别 · 语音 · 端侧与在线大语言模型" @go="H.aiSheet()"/>
   <stats-li icon="note" title="记事本" sub="外观 · 提醒与后台 · 采集截图 · 备份" @go="H.featNoteSheet()"/>
   <stats-li icon="keyboard" title="输入法" :sub="imeSub" @go="H.openImePage()"/>
+  <stats-li icon="grid" title="键盘设置" sub="外观 · 键位 · 符号 · 词典 · 纠错 · 润色" @go="H.keyboardSheet()"/>
+  <stats-li icon="check-circle" title="权限" sub="输入法 · 语音与提醒 · 存储与后台" @go="H.permissionsSheet()"/>
   <stats-li icon="info" title="关于" sub="版本信息与运行诊断" @go="H.aboutSheet()"/>
 </div>
 <div class="body" style="margin-top:var(--s2);font-size:var(--fs-xs);color:var(--dim)">笔记、待办、附件与剪贴板暂存都保存在本机；只有主动解析的文本会发给模型，图片与语音先在本机离线识别成文字。</div>`

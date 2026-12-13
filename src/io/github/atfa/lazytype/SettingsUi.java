@@ -22,12 +22,19 @@ final class SettingsUi {
         final TextView title;
         final TextView summary;
         Switch toggle;
+        /** 行末的 ›。行本身不再可点（内容改成下方的分段控件）时把它藏掉。 */
+        TextView chevron;
 
         Row(LinearLayout view, TextView title, TextView summary, Switch toggle) {
             this.view = view;
             this.title = title;
             this.summary = summary;
             this.toggle = toggle;
+        }
+
+        Row chevronGone() {
+            if (chevron != null) chevron.setVisibility(android.view.View.GONE);
+            return this;
         }
 
         /** tone is a colours.xml semantic colour id, or 0 to fall back to muted. */
@@ -113,7 +120,9 @@ final class SettingsUi {
         Ui.text(chevron, 17f, activity.getColor(R.color.muted), 1f);
         chevron.setPadding(dp(activity, 8), 0, 0, 0);
         item.addView(chevron, new LinearLayout.LayoutParams(-2, -2));
-        return new Row(item, titleView, summaryView, null);
+        Row result = new Row(item, titleView, summaryView, null);
+        result.chevron = chevron;
+        return result;
     }
 
     /** 不带图标的旧签名：保留给纯文字行。 */
@@ -153,6 +162,47 @@ final class SettingsUi {
     }
 
     /** A labelled slider: the value is printed on the right and applied while dragging. */
+    /**
+     * 分段控件：一行并排的选项，当前项高亮，不可用的项压暗且点击无效。
+     *
+     * 用于「三档里选一个」这类设置。旧页把分栏方式做成「点一下循环到下一档」，
+     * 看不出有哪些档、当前在哪一档，也无法表达「这一档在你这块屏上没有意义」。
+     */
+    static void segmented(LinearLayout box, Activity activity, String[] labels, boolean[] enabled,
+            int selected, java.util.function.IntConsumer onPick) {
+        LinearLayout strip = new LinearLayout(activity);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        strip.setTag("segment");
+        int pad = dp(activity, 4);
+        strip.setPadding(0, dp(activity, 4), 0, dp(activity, 10));
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            boolean usable = enabled == null || i >= enabled.length || enabled[i];
+            TextView cell = new TextView(activity);
+            cell.setText(labels[i]);
+            cell.setGravity(Gravity.CENTER);
+            cell.setTag(usable ? "on" : "off");
+            Ui.text(cell, 13f, usable ? activity.getColor(R.color.ink) : activity.getColor(R.color.muted), 1.1f);
+            Ui.medium(cell);
+            cell.setPadding(0, dp(activity, 9), 0, dp(activity, 9));
+            boolean active = i == selected;
+            if (active && usable) {
+                cell.setBackground(Ui.round(activity, activity.getColor(R.color.jade_soft), 9,
+                        activity.getColor(R.color.jade), 1));
+                cell.setTextColor(activity.getColor(R.color.jade_bright));
+            } else {
+                cell.setBackground(Ui.round(activity, 0x00000000, 9, 0x1AFFFFFF, 1));
+            }
+            if (!usable) cell.setAlpha(.38f);
+            if (usable) cell.setOnClickListener(v -> onPick.accept(index));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i > 0) params.setMarginStart(dp(activity, 6));
+            strip.addView(cell, params);
+        }
+        box.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+        strip.setPadding(pad, dp(activity, 4), pad, dp(activity, 10));
+    }
+
     static void sliderRow(LinearLayout box, Activity activity, String title, String summary,
             int min, int max, int value, java.util.function.IntConsumer onChange) {
         LinearLayout item = new LinearLayout(activity);

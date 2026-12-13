@@ -27,7 +27,8 @@ final class SymbolPicker {
 
     private static final int COLUMNS = 11;
     private static final int FUNCTION_COLUMNS = 4;
-    private static final String[][] SYMBOLS = {
+    /** 候选符号表：KeyChoices.symbolCandidates 也读它，保证选择器与桥给的是同一套。 */
+    static final String[][] SYMBOLS = {
             {"，", "。", "、", "；", "：", "？", "！", "…", "—", "～", "／"},
             {"「", "」", "『", "』", "（", "）", "《", "》", "〈", "〉", "【"},
             {"】", "〔", "〕", "〖", "〗", "“", "”", "‘", "’", "·", "％"},

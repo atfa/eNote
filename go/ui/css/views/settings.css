@@ -45,3 +45,38 @@
 .about-brand p{margin:0;font-size:var(--fs-sm);color:var(--dim)}
 .about-page .card{margin-top:var(--s2)}
 .about-page .kv span:last-child{color:var(--dim);text-align:end;word-break:break-all}
+
+/* ---------- 键盘设置（新）· 悬浮面板的槽位表 ----------
+   12 个槽位按 6 列铺开，每格显示键面字符 + 可读名，改过的格子带「已改」角标。
+   旧实现是一张不可改的示意图 + 系统对话框，看不出哪些键动过。 */
+.keygrid{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s2)}
+.keycell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--hair);
+  min-height:calc(var(--s6) * 2);padding:var(--s2) var(--s1);border:var(--hair) solid var(--line);border-radius:var(--r2);
+  background:var(--card2);color:var(--fg);font:inherit;cursor:pointer;position:relative}
+.keycell:active{background:var(--acc-s)}
+.keycell.on{border-color:var(--acc);background:var(--acc-s);box-shadow:var(--focus)}
+.keycell .kg{font-size:var(--fs-lg);line-height:1.1;font-weight:600}
+.keycell .kl{font-size:var(--fs-xs);color:var(--dim);text-align:center;line-height:1.2;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.keycell .kd{position:absolute;top:var(--s0);right:var(--s1);font-size:var(--fs-xs);color:var(--acc);font-weight:700}
+@media (max-width:360px){.keygrid{grid-template-columns:repeat(4,1fr)}}
+
+/* 字母键符号页：26 个字母铺成 6 列，每格显示字母 + 当前两个符号。
+   点一个字母后下方出现候选符号表。候选表是 SymbolPicker 同一套。 */
+.symgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s1)}
+.symcell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--hair);
+  padding:var(--s2) var(--s1);border:var(--hair) solid var(--line);border-radius:var(--r2);
+  background:var(--card2);color:var(--fg);font:inherit;cursor:pointer;min-height:calc(var(--s5) * 2)}
+.symcell:active{background:var(--acc-s)}
+.symcell.on{border-color:var(--acc);background:var(--acc-s);box-shadow:var(--focus)}
+.symcell b{font-size:var(--fs-md);line-height:1.1}
+.symcell span{font-size:var(--fs-xs);color:var(--dim);line-height:1.2;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sympick{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.symbtn{min-width:calc(var(--s5) + var(--s2));height:calc(var(--s5) + var(--s2));padding:0 var(--s2);
+  border:var(--hair) solid var(--line);border-radius:var(--r2);background:var(--card2);
+  color:var(--fg);font-size:var(--fs-md);cursor:pointer}
+.symbtn:active{background:var(--acc-s)}
+.symbtn.on{border-color:var(--acc);background:var(--acc-s);box-shadow:var(--focus)}
+/* 已在当前集合里的候选：压暗表示「已在上面那一排」，点它不会再变。 */
+.symbtn.dim{opacity:.45}

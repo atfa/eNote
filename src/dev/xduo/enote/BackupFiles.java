@@ -92,6 +92,15 @@ final class BackupFiles {
         }
     }
 
+    /** 供权限总览读状态：当前是否已能读写 Download（API 30+ 看 MANAGE_EXTERNAL_STORAGE）。 */
+    static boolean canReadDirectory(android.content.Context context) {
+        if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+        String permission = Build.VERSION.SDK_INT == 29 ? Manifest.permission.READ_EXTERNAL_STORAGE
+                : Manifest.permission.WRITE_EXTERNAL_STORAGE;
+        return (Build.VERSION.SDK_INT < 29 || Environment.isExternalStorageLegacy())
+                && context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
     private static boolean canReadDirectory(MainActivity activity) {
         if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
         String permission = Build.VERSION.SDK_INT == 29 ? Manifest.permission.READ_EXTERNAL_STORAGE

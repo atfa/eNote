@@ -102,6 +102,41 @@ async function importVoiceModel(){
    第三层顶替第二层，关闭后回设置首页。 */
 function aiSheet(){ return subSheetVue('ai') }
 function featNoteSheet(){ return subSheetVue('featnote') }
+/* 键盘设置（新）：逐项重建的入口，旧的原生页仍由 openImePage 打开。
+   每一项迁完并验收后才接上真正的设置界面；在那之前点开只说明状态，不改动任何设置。 */
+function keyboardSheet(){ return subSheetVue('keyboard') }
+/* 权限（一级入口）：一页三组，不设二级页面。 */
+function permissionsSheet(){ return subSheetVue('permissions') }
+var KEYBOARD_SECTION_NAMES = {
+  system: '键盘与系统', panel: '悬浮面板', feedback: '按键反馈',
+  look: '键盘外观与分栏', row0: '自定义键盘控制键', symbols: '自定义字母键符号',
+  repair: '拼音纠错', dictionary: '个人词典',
+  polish: '离线润色', return: '回切与自动恢复'
+};
+/* 已迁移的项在这里登记；没登记的仍然提示「还没迁移」。 */
+var KEYBOARD_MIGRATED = {
+  system: 'keyboardSystem', panel: 'keyboardPanel',
+  feedback: 'keyboardFeedback', repair: 'keyboardRepair',
+  polish: 'keyboardPolish',
+  row0: 'keyboardRow0', symbols: 'keyboardSymbols',
+  dictionary: 'keyboardDictionary', return: 'keyboardReturn'
+};
+/* 键盘外观与分栏留在原生页：那一页的预览是用 KeyboardPreview 按真实布局绘制的，
+   搬进 WebView 只能画近似示意。它已经满足「底部常驻预览 + 改动实时可见」，不再重写。
+   这里直接调桥而不复用 app.js 的 openImePage：那个函数没进 app.js 的导出表，
+   从本模块引用会拿到 undefined，点击静默失败。 */
+function openKeyboardLookPage(){
+  if (!(window.Android && Android.openKeyboardLookPage)) { toast('键盘设置只在 app 内可用'); return }
+  Android.openKeyboardLookPage();
+}
+
+function keyboardSection(key){
+  if (key === 'look') { openKeyboardLookPage(); return; }
+  var sheet = KEYBOARD_MIGRATED[key];
+  if (sheet) return subSheetVue(sheet);
+  var name = KEYBOARD_SECTION_NAMES[key] || '这一项';
+  toast(name + '还没迁移。迁移完成前请用「打开旧的键盘设置页」。');
+}
 function setPref(k, v){ P()[k] = v; closeSheet(); searchNow(); savePrefs(); }
 function resetPrefs(){
   prefs[tab] = tab==='todos' ? {sort:'due',done:'open',pri:'all'}
@@ -148,5 +183,5 @@ function sttCancel(){
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  aiSheet, featNoteSheet, VOICEIMP, importVoiceModel,
+  aiSheet, featNoteSheet, keyboardSheet, keyboardSection, permissionsSheet, VOICEIMP, importVoiceModel,
   sttDownload, sttRedownload, sttCancel }

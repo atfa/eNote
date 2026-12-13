@@ -112,6 +112,28 @@ final class A11yLifecycle {
         }
     }
 
+    /** 当前状态，只读。设置页要显示「回切服务是否可用」时用。 */
+    State currentState() { return state; }
+
+    /**
+     * 用户按「重新拉起」时用：清掉退避计数与挂着的重试回调，立刻重新判断授权并尝试初始化。
+     *
+     * 为什么需要它：失败后 {@link RecoveryBackoff} 会按 1s/2s/4s/8s 退避，四次用完进入
+     * FAILED 就不再自己动。用户此刻点开关的意图是「现在马上试」，不该等退避、也不该
+     * 因为预算用完就永远不动。所以这里把预算重置，把状态机从 FAILED/RETRY 拉回可重试。
+     */
+    void revive() {
+        backoff.reset();
+        main.removeCallbacks(retry);
+        main.removeCallbacks(bindingGrace);
+        if (state == State.FAILED || state == State.RETRY) {
+            publish(State.UNBOUND);
+        }
+        refresh();
+        // refresh() 在 bound == null 时只会走到 WAIT_SYSTEM；再给一次初始化机会。
+        if (bound != null && state != State.READY) initialize();
+    }
+
     void refresh() {
         if (Build.VERSION.SDK_INT < 30 || !refreshAuthorization()) return;
         if (bound != null) {

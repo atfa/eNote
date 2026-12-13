@@ -55,7 +55,7 @@ final class LetterKeyboard extends LinearLayout {
     private static final int PAD_DP = 5, GAP_DP = 3, KEY_H_DP = 46;
 
     /** Appearance comes from settings; a wide screen additionally splits the rows in two. */
-    private final int keyHeightPx, gapPx, splitGapPx, keyColor, fontSp;
+    private final int keyHeightPx, gapPx, splitGapPx, sideMarginPx, keyColor, fontSp;
     private final boolean keyBorder, split;
     /** How long a letter must stay pressed before its corner symbol takes over the key. */
     private static final long HOLD_MS = 380;
@@ -108,6 +108,10 @@ final class LetterKeyboard extends LinearLayout {
         split = KeyboardLayout.split(ImeSettings.kbSplitMode(ime),
                 Math.round(metrics.widthPixels / metrics.density));
         splitGapPx = Math.round(metrics.widthPixels * ImeSettings.kbSplitPercent(ime) / 100f);
+        /* 左右留白按屏幕宽度百分比算，再与固定的最小内边距取大者：
+           0% 时仍然留 PAD_DP，否则按键会贴到屏幕边缘，圆角被切掉。 */
+        sideMarginPx = KeyboardLayout.sideMarginPx(metrics.widthPixels,
+                ImeSettings.kbSideMargin(ime), dp(PAD_DP));
         keyRows = new LinearLayout(ime);
         keyRows.setOrientation(VERTICAL);
         setOrientation(VERTICAL);
@@ -116,7 +120,7 @@ final class LetterKeyboard extends LinearLayout {
         background.setStroke(1, 0x14FFFFFF);
         setBackground(background);
         int pad = dp(PAD_DP);
-        setPadding(pad, pad, pad, bottomInset + dp(2));
+        setPadding(sideMarginPx, pad, sideMarginPx, bottomInset + dp(2));
         topRow = new android.widget.FrameLayout(ime);
         candidateSlot = new android.widget.FrameLayout(ime);
         int rowHeight = keyHeightPx + 2 * gapPx;
@@ -152,9 +156,16 @@ final class LetterKeyboard extends LinearLayout {
     }
 
     private void updateTopRow() {
-        boolean hasCandidates = !voiceMode && !numeric && candidates.getVisibility() == VISIBLE;
-        controlRow.setVisibility(hasCandidates ? INVISIBLE : VISIBLE);
-        candidateSlot.setVisibility(hasCandidates ? VISIBLE : INVISIBLE);
+        /* 候选栏与第零排共用 topRow，同一时刻只能显示一个。
+           优先级：标点层（Shift）> 候选栏 > 第零排。
+           标点层必须压过候选栏：中文打拼音时按 Shift 想输入标点，若候选栏继续占着这一行，
+           标点层就看不见，Shift 按了等于没按。数字层同理（numeric 时它自己占这一行）。 */
+        boolean punctuationLayer = shift && !numeric && !voiceMode;
+        boolean hasCandidates = !voiceMode && !numeric && !punctuationLayer
+                && candidates.getVisibility() == VISIBLE;
+        boolean showControl = punctuationLayer || !hasCandidates;
+        controlRow.setVisibility(showControl ? VISIBLE : INVISIBLE);
+        candidateSlot.setVisibility(showControl ? INVISIBLE : VISIBLE);
         keyRows.setVisibility(voiceMode || candidates.expanded() ? INVISIBLE : VISIBLE);
         voiceSurface.setVisibility(voiceMode ? VISIBLE : INVISIBLE);
     }
@@ -291,17 +302,6 @@ final class LetterKeyboard extends LinearLayout {
      * The strip the user is looking at, kept so the space key can take over the same word a tap
      * would. A plain space is left to the editor when nothing improves on what was typed.
      */
-    private String englishPick() {
-        String prefix = englishWord.toString();
-        for (SimeEngine.Candidate candidate : englishPicks) {
-            String text = candidate.text;
-            if (text.length() > prefix.length() && text.regionMatches(true, 0, prefix, 0, prefix.length())) {
-                return text;
-            }
-        }
-        return null;
-    }
-
     /** Picking a completion closes the word with a space and teaches its on-screen spelling. */
     private void replaceEnglishWord(String word) {
         String prefix = englishWord.toString();
@@ -315,7 +315,11 @@ final class LetterKeyboard extends LinearLayout {
                 ? commit(word.substring(prefix.length()) + " ", this)
                 : ime.replaceBefore(display, prefix, spelled + " ");
         if (!accepted) return;
-        composition.learnEnglish(spelled);
+        /* 不在这里 learnEnglish(spelled)。
+           旧实现把「键盘自己替换出来的词」也当成用户学过的词写进 sime_english 与个人词典，
+           于是形成自我强化：打 cd 按空格 → 采用 cdc → 学习 cdc → 下次还是 cdc。
+           用户从词典里删掉 cdc 也没用，下一次按空格又学回来。
+           只有用户自己打出来的字母（finishEnglishWord）才算学习证据。 */
         clearEnglishWord();
         lastAscii = false;
     }
@@ -711,6 +715,10 @@ final class LetterKeyboard extends LinearLayout {
         }
         controlRow = row;
         topRow.addView(controlRow, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        /* 新行默认可见，而 candidateSlot 可能仍是可见的 —— 两者都铺满 topRow，
+           不立刻同步显隐就会叠在一起。真机现象：打着拼音按 Shift，候选栏上压了一排标点。
+           updateTopRow 是这两层显隐的唯一决定点，重建之后必须走它一次。 */
+        updateTopRow();
     }
 
     private Button digitKey(String digit) {
@@ -1122,13 +1130,13 @@ final class LetterKeyboard extends LinearLayout {
         }
         if (english()) {
             if (action == QuickAction.DELETE) return deleteOneChar();
-            // Space takes the completion the strip already ranks first, like a tap would.
-            if (action == QuickAction.SPACE && englishWord.length() > 0) {
-                String pick = englishPick();
-                if (pick != null) {
-                    replaceEnglishWord(pick);
-                    return true;
-                }
+            /* 空格只输入一个空格，不采用候选。
+               旧实现是「空格采用候选条第一个补全」，于是打 cd 按空格变成 cdot、打 c 变成 cab：
+               用户已经打出来的字母被静默替换，无法输入一个单独的英文词。
+               补全仍然可用：点候选条上那个词，走 CandidateBar 的点击路径。 */
+            if (action == QuickAction.SPACE) {
+                finishEnglishWord();
+                return false;
             }
             if (action.text != null || action == QuickAction.ENTER) finishEnglishWord();
             return false;

@@ -115,6 +115,39 @@ final class Composition {
     }
 
     /**
+     * 删除词条时同步清掉旧学习表。
+     *
+     * 学习路径同时写了两处：learnedPhrases/learnedEnglish（旧）与 PersonalDictionary（新）。
+     * 候选则两处都读（mixed 读 learnedPhrases，englishCompletions 读 learnedEnglish）。
+     * 只删新表的话，旧表那一条还在，输入时照样出现——设置页删了、键盘上还在。
+     * 删除必须两处一起删，否则两套存储会长期不一致。
+     */
+    static void forgetWord(android.content.Context context, String text, List<String> spellings) {
+        if (text == null) return;
+        if (spellings != null) {
+            android.content.SharedPreferences.Editor phrases =
+                    context.getSharedPreferences("sime_phrases", android.content.Context.MODE_PRIVATE).edit();
+            android.content.SharedPreferences.Editor english =
+                    context.getSharedPreferences("sime_english", android.content.Context.MODE_PRIVATE).edit();
+            boolean touchedPhrases = false, touchedEnglish = false;
+            String lower = text.toLowerCase(java.util.Locale.ROOT);
+            for (String spelling : spellings) {
+                String key = PersonalDictionary.normalize(spelling);
+                if (key.isEmpty()) continue;
+                String stored = context.getSharedPreferences("sime_phrases",
+                        android.content.Context.MODE_PRIVATE).getString(key, null);
+                if (stored != null && stored.equals(text)) { phrases.remove(key); touchedPhrases = true; }
+            }
+            String storedEnglish = context.getSharedPreferences("sime_english",
+                    android.content.Context.MODE_PRIVATE).getString(lower, null);
+            if (lower.equals(storedEnglish)) { english.remove(lower); touchedEnglish = true; }
+            if (touchedPhrases) phrases.apply();
+            if (touchedEnglish) english.apply();
+        }
+        PersonalDictionaryStore.touch();
+    }
+
+    /**
      * Learns which letters this user substitutes for which, from a correction they just accepted.
      * Only single-letter substitutions are attributed: anything longer could be a different word
      * entirely, and a wrong attribution would teach the generator a habit the user does not have.

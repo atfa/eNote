@@ -56,27 +56,17 @@ export const NoteFeatSheetView = {
 <div class="card"><div class="seg" style="margin-top:var(--s0)"><button v-for="t in themes" :key="t.m" :class="t.cls" @click="H.setTheme(t.m)"><ico :n="t.icon"/>{{ t.label }}</button></div><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">默认亮色；选「跟随系统」时随手机夜间模式切换，状态栏与导航栏同步变色。设置页、输入法设置页与键盘跟随同一项。</div></div>
 <div class="pgroup">提醒</div>
 <div class="card">
-  <div class="row between" style="margin-top:var(--s0)"><div><b>到期待办提醒</b><div style="font-size:var(--fs-xs);color:var(--dim)" v-if="notifyGranted">已排定 {{ H.remindPending }} 条 · 按系统闹钟登记，尽量不被后台清理</div><div style="font-size:var(--fs-xs);color:var(--dim)" v-else>需要通知权限 · 开启后到期前 15 分钟用系统通知提醒</div></div>
-  <button :class="notifyBtnCls" @click="H.askNotify()">{{ notifyBtnText }}</button></div>
+  <div class="row between" style="margin-top:var(--s0)"><div><b>到期待办提醒</b><div style="font-size:var(--fs-xs);color:var(--dim)" v-if="notifyGranted">已排定 {{ H.remindPending }} 条 · 按系统闹钟登记</div><div style="font-size:var(--fs-xs);color:var(--dim)" v-else>需要通知权限 · 到「权限」页授权后生效</div></div></div>
   <div class="row between" style="margin-top:var(--s2)"><div><b>测试通知</b><div style="font-size:var(--fs-xs);color:var(--dim)">立即发 / 5 秒后发（回桌面看横幅）</div></div>
   <div class="acts" style="margin:0"><button class="btn sm" @click="H.testNotify()">立即</button><button class="btn sm" @click="H.testNotifyDelayed()">5 秒后</button></div></div>
   <div class="row between" style="margin-top:var(--s2)"><div><b>系统通知设置</b><div style="font-size:var(--fs-xs);color:var(--dim)">vivo 的“横幅 / 重要通知”开关在这里</div></div>
   <button class="btn sm" @click="H.openNotifySettings()">去设置</button></div>
-  <div class="row between" style="margin-top:var(--s2)" v-if="!H.exactGranted()"><div><b>精确提醒</b><div style="font-size:var(--fs-xs);color:var(--dim)">允许「闹钟和提醒」后不再被系统延迟</div></div>
-  <button class="btn sm" @click="H.askExact()">去开启</button></div>
 </div>
 <div class="pgroup">后台</div>
 <div class="card">
-  <div class="row between" style="margin-top:var(--s0)"><div><b>常驻后台</b><div style="font-size:var(--fs-xs);color:var(--dim)" v-if="keepAlive">{{ batteryIgn ? '已开启 · 已豁免电池优化' : '已开启 · 建议再豁免电池优化' }}</div><div style="font-size:var(--fs-xs);color:var(--dim)" v-else>关闭 · 只在打开 app 时可靠，后台可能收不到提醒</div></div>
+  <div class="row between" style="margin-top:var(--s0)"><div><b>常驻后台</b><div style="font-size:var(--fs-xs);color:var(--dim)" v-if="keepAlive">{{ batteryIgn ? '已开启 · 已豁免电池优化' : '已开启 · 电池优化尚未豁免（到「权限」页处理）' }}</div><div style="font-size:var(--fs-xs);color:var(--dim)" v-else>关闭 · 只在打开 app 时可靠，后台可能收不到提醒</div></div>
   <van-switch :class="keepSwCls" :model-value="keepAlive" @update:model-value="H.toggleKeepAlive"/></div>
-  <template v-if="keepAlive">
-    <div class="kv" style="margin-top:var(--s2)" v-if="batteryIgn"><span>电池优化</span><span style="color:var(--ok)">已豁免，不会被冻结</span></div>
-    <template v-else>
-      <div style="margin-top:var(--s2);font-size:var(--fs-sm);color:var(--dim);line-height:1.8">部分系统会在后台冻结应用，连闹钟一起丢掉。标准做法是把它加进电池优化白名单：<br>① 点下面的按钮；<br>② 在列表里找到「懒得记」；<br>③ 选「不限制 / 允许后台活动」。<br>如果系统另外还有「后台高耗电」「自启动」之类的开关，一并允许。</div>
-      <div class="acts"><button class="btn pri" @click="H.askBattery()">去关闭电池优化</button><button class="btn gh" @click="H.askNotify()">检查通知权限</button></div>
-    </template>
-  </template>
-  <div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">开启后通知栏会有一条常驻提示，这是系统允许的标准保活方式；服务每 10 分钟检查一次待办，把被系统丢掉的闹钟重新排上。仍有厂商会在后台强行冻结应用（连闹钟一起取消），app 无法绕过；那种情况下打开 app 时未完成的待办都还在「待办」页。电池优化页面的名字各厂商可能不同，这只是系统设置页，app 不侦测品牌。</div>
+  <div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">开启后通知栏会有一条常驻提示，这是系统允许的标准保活方式；服务每 10 分钟检查一次待办，把被系统丢掉的闹钟重新排上。厂商在后台强行冻结应用时 app 无法绕过，那种情况下打开 app 时未完成的待办都还在「待办」页。所需的通知、电池优化授权统一在「权限」页。</div>
 </div>
 <div class="pgroup">采集与截图</div>
 <div class="card"><kv-row k="剪贴板暂存" v="前台自动 + 顶栏按钮手动" vstyle="color:var(--acc2)"/><div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s2)">打开 app 时自动暂存剪贴板里的文字；在别的 app 复制后切回「懒得记」即可看到，顶栏剪贴板按钮也可以随时手动收一条。Android 10+ 只允许有焦点的窗口读剪贴板，刚点通知进来时系统会拒读，app 会等拿到焦点重试。点「解析」才发到大模型，之前内容不会离开本机。</div></div>

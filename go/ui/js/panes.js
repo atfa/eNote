@@ -26,6 +26,17 @@ import { SortSheetView, MissedSheetView, AddSheetView, AddTodoSheetView,
          LogSheetView, DebugSheetView } from './views/sheets.js'
 import { AiSettingsView } from './views/ai.js'
 import { NoteFeatSheetView } from './views/featnote.js'
+import { KeyboardSettingsView } from './views/keyboard.js'
+import { KeyboardSystemView } from './views/keyboard-system.js'
+import { KeyboardPanelView } from './views/keyboard-panel.js'
+import { KeyboardFeedbackView } from './views/keyboard-feedback.js'
+import { KeyboardRepairView } from './views/keyboard-repair.js'
+import { KeyboardPolishView } from './views/keyboard-polish.js'
+import { PermissionsView } from './views/permissions.js'
+import { KeyboardRow0View } from './views/keyboard-row0.js'
+import { KeyboardSymbolsView } from './views/keyboard-symbols.js'
+import { KeyboardDictionaryView } from './views/keyboard-dictionary.js'
+import { KeyboardReturnView } from './views/keyboard-return.js'
 
 /* 每个 tab 一个常驻面板（R14）：来回切页不重绘整个页面，滚动位置也不会丢。
    数据变了才把「其它页」标记为待重绘，切过去时重建一次。 */
@@ -61,7 +72,13 @@ var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   attachmentPreview: AttachmentPreviewView,
   noteDescription: NoteDescriptionView, noteDetail: NoteDetailView,
   addtodo: AddTodoSheetView, log: LogSheetView,
-  ai: AiSettingsView, featnote: NoteFeatSheetView,
+  ai: AiSettingsView, featnote: NoteFeatSheetView, keyboard: KeyboardSettingsView,
+  keyboardSystem: KeyboardSystemView, keyboardPanel: KeyboardPanelView,
+  keyboardFeedback: KeyboardFeedbackView, keyboardRepair: KeyboardRepairView,
+  keyboardPolish: KeyboardPolishView,
+  permissions: PermissionsView,
+  keyboardRow0: KeyboardRow0View, keyboardSymbols: KeyboardSymbolsView,
+  keyboardDictionary: KeyboardDictionaryView, keyboardReturn: KeyboardReturnView,
   debug: DebugSheetView, backup: BackupSheetView, about: AboutSheetView };
 
 /* app.js 把 VUE_SHEETS 原样再导出（js/sheetflow.js 从 './app.js' 拿它），VUE_VIEWS 由

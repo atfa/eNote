@@ -257,7 +257,12 @@
 
 /* --- 面板（底部弹出，带弹性）：.sheet / .sheet .panel 的覆盖样式已并入 css/base.css --- */
 @keyframes up{from{transform:translateY(40px) scale(.98);opacity:.5}to{transform:none;opacity:1}}
-.sheet .panel.full{max-height:94vh;height:94vh;border-radius:var(--r3) var(--r3) 0 0}
+/* 全屏：占满可视高度，只让出状态栏与底部手势条的安全区。
+   旧值是 94vh，顶部留出 6vh，看起来像「上一层菜单的标题栏还露着」。
+   用 dvh 而不是 vh：地址栏 / 软键盘收缩时 vh 不跟着变，面板会超出屏幕。
+   没有 dvh 的环境退回 vh（两个声明并存，后一条生效与否由浏览器决定）。 */
+.sheet .panel.full{max-height:calc(100vh - var(--safe-t));height:calc(100vh - var(--safe-t));border-radius:var(--r3) var(--r3) 0 0}
+.sheet .panel.full{max-height:calc(100dvh - var(--safe-t));height:calc(100dvh - var(--safe-t))}
 /* 步骤 18d：收场动画回到「JS 加类」—— v-if 之后没有 Vue 的 leave 阶段（见 js/shell.js），
    app.js closeSheet 先把 .closing 挂上 #sheet，动画时长（--d1）跑完才摘节点。
    .closing 挂在根元素上，所以面板那条是后代选择器；特异度 .sheet.closing .panel = (0,3,0)，

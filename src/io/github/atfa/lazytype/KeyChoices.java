@@ -49,6 +49,15 @@ final class KeyChoices {
      * The symbols a key offers in the given mode, or an empty array for a key without an offer
      * (a digit-layer symbol, for instance). Chinese puts its own mark first, English never borrows.
      */
+    /** 某个字母可选的符号清单：与 SymbolPicker 的候选表同一套，去重后给桥返回。 */
+    static java.util.List<String> symbolCandidates(String letter) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        String[] own = symbolsFor(letter, false);
+        if (own != null) java.util.Collections.addAll(out, own);
+        for (String[] row : SymbolPicker.SYMBOLS) java.util.Collections.addAll(out, row);
+        return new java.util.ArrayList<>(out);
+    }
+
     static String[] symbolsFor(String key, boolean english) {
         String[] offer = BY_LETTER.get(letter(key));
         return offer == null ? new String[0] : split(english ? offer[1] : offer[2]);
@@ -66,6 +75,13 @@ final class KeyChoices {
      * What to store when the user assigns a new Chinese symbol to a key: the pick first, then the
      * rest of the built-in Chinese offer (its ASCII twin) minus the pick. An empty pick clears it.
      */
+    /**
+     * 把用户选的符号与内置符号合并（旧语义：只存主符号，其余自动补）。
+     *
+     * 这个语义让「删除内置符号」不可能：内置的两个总会被补回来。新代码路径不再用它，
+     * 改由设置页直接存完整集合（见 SettingsActivity.setKeySymbols）。
+     * 保留此方法仅供旧调用点过渡，新代码不要再用。
+     */
     static String withPrimary(String key, String pick) {
         if (pick == null || pick.isEmpty()) return "";
         StringBuilder out = new StringBuilder(pick);
@@ -77,12 +93,26 @@ final class KeyChoices {
     }
 
     /** The characters of one offer, split by code point; used to read back a stored override. */
+    /**
+     * 把存储串拆成符号列表。
+     *
+     * 存储格式有两种历史遗留：旧值是把符号直接连写（"、*"），新值是用空格分隔
+     * （"％ % ，"）。含空格时按空格拆，否则按码点拆——否则空格会被当成一个符号，
+     * 界面上表现为每两个符号之间多出一个空项。
+     */
     static String[] split(String symbols) {
         if (symbols == null || symbols.isEmpty()) return new String[0];
-        String[] out = new String[symbols.codePointCount(0, symbols.length())];
-        for (int i = 0, at = 0; at < symbols.length(); ) {
-            int size = Character.charCount(symbols.codePointAt(at));
-            out[i++] = symbols.substring(at, at + size);
+        String trimmed = symbols.trim();
+        if (trimmed.isEmpty()) return new String[0];
+        if (trimmed.indexOf(' ') >= 0) {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (String part : trimmed.split("\\s+")) if (!part.isEmpty()) out.add(part);
+            return out.toArray(new String[0]);
+        }
+        String[] out = new String[trimmed.codePointCount(0, trimmed.length())];
+        for (int i = 0, at = 0; at < trimmed.length(); ) {
+            int size = Character.charCount(trimmed.codePointAt(at));
+            out[i++] = trimmed.substring(at, at + size);
             at += size;
         }
         return out;

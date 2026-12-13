@@ -28,20 +28,34 @@ final class KeyboardLookPage extends SettingsPage {
     @Override void build(LinearLayout body) {
         LinearLayout splitCard = SettingsUi.card(host, "分栏", R.drawable.ic_keyboard,
                 "宽屏时左右分开", body);
-        SettingsUi.Row splitRow = SettingsUi.row(splitCard, host, R.drawable.ic_keyboard, "分栏方式",
-                "自动：宽度超过 600dp 时分开。分栏后 G 与 V 两侧各一个");
+        SettingsUi.Row splitRow = SettingsUi.row(splitCard, host, R.drawable.ic_keyboard, "分栏方式", "");
         splitSummary = splitRow.summary;
-        splitRow.view.setOnClickListener(view -> {
-            int next = (ImeSettings.kbSplitMode(host) + 1) % SPLIT_LABELS.length;
-            ImeSettings.setKbSplitMode(host, next);
-            updateSummaries();
-            refreshPreview();
-        });
+        splitRow.view.setOnClickListener(null);
+        splitRow.chevronGone();
+        /* 三档分段，不再「点一下循环」：循环看不出有哪几档、当前在哪一档，
+           也无法表达「这一档在你这块屏上没有意义」。
+           窄屏（宽度不足 600dp）上双栏会把每个键压到无法点准，所以禁用而不是让它生效。 */
+        boolean wide = wideEnoughForSplit();
+        /* 窄屏上即使存过「双栏」也按单栏生效，选中项相应回落到「自动」，
+           否则界面显示选中的是一个不生效的档位。 */
+        int stored = ImeSettings.kbSplitMode(host);
+        int shown = (!wide && stored == 2) ? 0 : stored;
+        SettingsUi.segmented(splitCard, host, SPLIT_LABELS, new boolean[]{true, true, wide},
+                shown, picked -> {
+                    ImeSettings.setKbSplitMode(host, picked);
+                    updateSummaries();
+                    refreshPreview();
+                });
         updateSummaries();
 
         LinearLayout sizeCard = SettingsUi.card(host, "尺寸", R.drawable.ic_tile_keyboard,
                 "实时生效", body);
-        SettingsUi.sliderRow(sizeCard, host, "分栏间隙", "屏幕宽度的百分比", 10, 50,
+        SettingsUi.sliderRow(sizeCard, host, "左右留白", "键盘离屏幕左右边缘的距离，屏幕宽度的百分比", 0, 20,
+                ImeSettings.kbSideMargin(host), value -> {
+                    ImeSettings.setKbSideMargin(host, value);
+                    refreshPreview();
+                });
+        SettingsUi.sliderRow(sizeCard, host, "分栏间隙", "分栏时两半之间空出的宽度，屏幕宽度的百分比", 10, 50,
                 ImeSettings.kbSplitPercent(host), value -> {
                     ImeSettings.setKbSplitPercent(host, value);
                     refreshPreview();
@@ -132,9 +146,20 @@ final class KeyboardLookPage extends SettingsPage {
         return row;
     }
 
+    /** 当前屏幕是否够宽到双栏有意义。与 KeyboardLayout.split 用同一个阈值。 */
+    private boolean wideEnoughForSplit() {
+        android.util.DisplayMetrics metrics = host.getResources().getDisplayMetrics();
+        return Math.round(metrics.widthPixels / metrics.density) >= KeyboardLayout.SPLIT_MIN_WIDTH_DP;
+    }
+
     private void updateSummaries() {
         if (splitSummary != null) {
-            splitSummary.setText("当前：" + SPLIT_LABELS[ImeSettings.kbSplitMode(host)]);
+            int mode = ImeSettings.kbSplitMode(host);
+            if (!wideEnoughForSplit() && mode == 2) mode = 0;
+            String note = wideEnoughForSplit()
+                    ? "自动：宽度超过 600dp 时左右分开。分栏后 G 与 V 两侧各一个。"
+                    : "自动：这块屏宽度不足 600dp，始终保持单栏。双栏要等横屏或更大屏幕才有意义。";
+            splitSummary.setText("当前：" + SPLIT_LABELS[mode] + "\n" + note);
             splitSummary.setVisibility(View.VISIBLE);
         }
         if (colourSummary != null) {

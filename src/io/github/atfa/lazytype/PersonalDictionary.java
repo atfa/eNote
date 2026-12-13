@@ -138,6 +138,22 @@ final class PersonalDictionary {
 
     List<Entry> entries() { return new ArrayList<>(entries); }
 
+    /** 供设置页与桥读取的稳定快照，按最近使用与次数排序。 */
+    List<Entry> list() {
+        List<Entry> out = new ArrayList<>(entries);
+        out.sort((a, b) -> a.last != b.last ? Long.compare(b.last, a.last) : Integer.compare(b.count, a.count));
+        return out;
+    }
+
+    /** 删除一条词条；给设置页的显式删除用。返回被删条目的拼写，调用方据此清理旧学习表。 */
+    List<String> forget(String text) {
+        Entry entry = find(text);
+        if (entry == null) return java.util.Collections.emptyList();
+        List<String> spellings = new ArrayList<>(entry.spellings);
+        remove(text);
+        return spellings;
+    }
+
     int size() { return entries.size(); }
 
     /** Exact-spelling entries, most useful first; this is what injects a name the engine lacks. */

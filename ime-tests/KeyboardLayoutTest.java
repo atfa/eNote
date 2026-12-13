@@ -7,10 +7,23 @@ import java.util.Set;
 /** Single column rows, and the split halves that repeat G and V on both sides. */
 public final class KeyboardLayoutTest {
     public static void main(String[] args) {
+        // 自动：够宽才分。
         check(!KeyboardLayout.split(0, KeyboardLayout.SPLIT_MIN_WIDTH_DP - 1));
         check(KeyboardLayout.split(0, KeyboardLayout.SPLIT_MIN_WIDTH_DP));
+        // 强制单栏：再宽也不分。
         check(!KeyboardLayout.split(1, 2000));
-        check(KeyboardLayout.split(2, 320));
+        // 强制双栏：宽屏上分。
+        check(KeyboardLayout.split(2, 800));
+        // 窄屏上一律单栏，即使存过「强制双栏」：劈成两半的键窄到点不准。
+        check(!KeyboardLayout.split(2, 320));
+        check(!KeyboardLayout.split(2, KeyboardLayout.SPLIT_MIN_WIDTH_DP - 1));
+
+        // 左右留白：按屏幕宽度百分比算，0% 时用最小内边距兜底。
+        check(KeyboardLayout.sideMarginPx(2000, 5, 10) == 100);
+        check(KeyboardLayout.sideMarginPx(1000, 10, 10) == 100);
+        check(KeyboardLayout.sideMarginPx(2000, 0, 10) == 10);
+        check(KeyboardLayout.sideMarginPx(2000, 99, 10) == 400);
+        check(KeyboardLayout.sideMarginPx(100, 5, 10) == 10);
 
         check(Arrays.equals(KeyboardLayout.row(1, false, false), KeyboardLayout.ROW1));
         check(Arrays.equals(KeyboardLayout.row(2, false, true), KeyboardLayout.ROW2));

@@ -131,13 +131,22 @@ final class ImeSettings {
                 .getString("kb_symbol_" + key.toUpperCase(java.util.Locale.ROOT), null);
     }
 
-    /** Storing an empty value restores the built-in pair for that key. */
+    /**
+     * 写一个字母的符号集合。
+     *
+     * 三种状态必须能区分：
+     *   symbols == null  → 删掉键值，恢复内置默认（「恢复这个字母的默认」走这条）
+     *   symbols 为空串   → 显式存空集合，长按不出候选（用户把符号删光了走这条）
+     *   其它             → 存这个串
+     * 旧实现把空串也当成「恢复默认」，导致删掉最后一个符号后默认值又回来。
+     */
     static void setKeySymbols(Context context, String key, String symbols) {
         if (key == null || key.length() != 1) return;
+        String name = "kb_symbol_" + key.toUpperCase(java.util.Locale.ROOT);
         android.content.SharedPreferences.Editor edit =
                 context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit();
-        if (symbols == null || symbols.isEmpty()) edit.remove("kb_symbol_" + key.toUpperCase(java.util.Locale.ROOT));
-        else edit.putString("kb_symbol_" + key.toUpperCase(java.util.Locale.ROOT), symbols);
+        if (symbols == null) edit.remove(name);
+        else edit.putString(name, symbols);
         edit.apply();
     }
 
@@ -147,6 +156,15 @@ final class ImeSettings {
     }
 
     /** Physical positions from left to right, including the formerly fixed middle microphone. */
+    /** 该槽位是否被用户改过（与默认不同）。设置页用它标「已改」。 */
+    static boolean kbSlotCustom(Context context, int slot) {
+        if (slot < 0 || slot >= LetterKeyboard.KB_SLOTS) return false;
+        android.content.SharedPreferences prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        if (!prefs.contains("kb_cell_" + slot)) return false;
+        QuickAction stored = QuickAction.decode(prefs.getString("kb_cell_" + slot, null));
+        return stored != null && stored != LetterKeyboard.KB_DEFAULTS[slot];
+    }
+
     static QuickAction kbSlot(Context context, int slot) {
         if (slot < 0 || slot >= LetterKeyboard.KB_SLOTS) return QuickAction.HIDDEN;
         android.content.SharedPreferences prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
@@ -189,6 +207,22 @@ final class ImeSettings {
     }
 
     /** Share of the width left empty between the two halves, in percent. */
+    /**
+     * 键盘整体左右留白，屏幕宽度的百分比。
+     *
+     * 与 kbSplitPercent（分栏时间隙占屏幕宽度的百分比）是两件事：
+     * 留白是键盘本身离屏幕左右边缘的距离，分栏模式下两半之间还要再空出 splitPercent。
+     * 默认 5%。
+     */
+    static int kbSideMargin(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("kb_side_margin", 5);
+    }
+
+    static void setKbSideMargin(Context context, int percent) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+                .putInt("kb_side_margin", Math.max(0, Math.min(20, percent))).apply();
+    }
+
     static int kbSplitPercent(Context context) {
         return context.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("kb_split_percent", 33);
     }

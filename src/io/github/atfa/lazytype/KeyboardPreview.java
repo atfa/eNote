@@ -20,12 +20,16 @@ final class KeyboardPreview extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** 候选词行与语音行各用一支专用画笔：共用 text 会在画完示例后把字号留给后面的按键，
+        拖动「候选词字号」时整块键盘的字都跟着变（旧实现的缺陷）。 */
+    private final Paint voiceText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint candidateText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final GradientDrawable cap = new GradientDrawable();
     private String[] slotLabels = new String[LetterKeyboard.KB_SLOTS];
     /** The bottom row preview follows the language switch like the real keyboard does. */
     private final String[] punctuation = new String[]{"123", "，", "␣", "。", "↵"};
-    private int keyHeight, gap, splitGap, keyColor, candidateSp, voiceSp;
+    private int keyHeight, gap, splitGap, sideMargin, keyColor, candidateSp, voiceSp;
     private boolean border, split;
 
     KeyboardPreview(Context context) {
@@ -49,6 +53,8 @@ final class KeyboardPreview extends View {
         split = KeyboardLayout.split(ImeSettings.kbSplitMode(context),
                 Math.round(metrics.widthPixels / metrics.density));
         splitGap = Math.round(metrics.widthPixels * ImeSettings.kbSplitPercent(context) / 100f);
+        sideMargin = KeyboardLayout.sideMarginPx(metrics.widthPixels,
+                ImeSettings.kbSideMargin(context), ImeSettings.dp(context, 5));
         for (int slot = 0; slot < slotLabels.length; slot++) {
             QuickAction action = ImeSettings.kbSlot(context, slot);
             slotLabels[slot] = action == QuickAction.MICROPHONE ? "🎙"
@@ -58,7 +64,6 @@ final class KeyboardPreview extends View {
         boolean latin = ImeSettings.englishMode(context);
         punctuation[1] = KeyChoices.comma(latin);
         punctuation[3] = KeyChoices.period(latin);
-        text.setTextSize(keyHeight * 0.34f);
         stroke.setStrokeWidth(Math.max(1, gap / 3f));
         requestLayout();
         invalidate();
@@ -72,7 +77,15 @@ final class KeyboardPreview extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        int width = getWidth();
+        /* 左右留白：与真实键盘一致，所有行在两侧各缩进 sideMargin。
+           用 canvas 平移比给每个 drawRow 传偏移简单，也不会漏掉某个分支。 */
+        canvas.save();
+        canvas.translate(sideMargin, 0);
+        int drawWidth = getWidth() - sideMargin * 2;
+        /* 按键标签的字号由「键盘字号」决定，每次绘制前显式设定：示例行改写的是专用画笔，
+           但这里仍然自己设一次，免得以后有人再加一行改写 text 时又把这个不变量破掉。 */
+        text.setTextSize(dp(ImeSettings.kbFontSize(getContext())));
+        int width = drawWidth;
         float y = drawSamples(canvas, width);
         drawToolbar(canvas, width, y);
         y += keyHeight + 2 * gap;
@@ -81,6 +94,7 @@ final class KeyboardPreview extends View {
             y += keyHeight + 2 * gap;
         }
         drawRow(canvas, 0, width, y, punctuation, PUNCT_WEIGHTS);
+        canvas.restore();
     }
 
     private int dp(float sp) { return Math.round(sp * getResources().getDisplayMetrics().scaledDensity); }
@@ -92,15 +106,15 @@ final class KeyboardPreview extends View {
     /** Sample transcript and candidate strip, so those two sliders are visible here as well. */
     private float drawSamples(Canvas canvas, int width) {
         float y = gap;
-        text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(dp(voiceSp));
-        text.setColor(0xFF8FF0D0);
-        canvas.drawText("语音输入 · 识别文字示例", gap * 3, y + dp(voiceSp), text);
+        voiceText.setTextAlign(Paint.Align.LEFT);
+        voiceText.setTextSize(dp(voiceSp));
+        voiceText.setColor(0xFF8FF0D0);
+        canvas.drawText("语音输入 · 识别文字示例", gap * 3, y + dp(voiceSp), voiceText);
         y += lineHeight(voiceSp);
-        text.setTextSize(dp(candidateSp));
-        text.setColor(0xFFF2FBF8);
-        canvas.drawText("nihao   你好   拟好   尼", gap * 3, y + dp(candidateSp), text);
-        text.setTextAlign(Paint.Align.CENTER);
+        candidateText.setTextAlign(Paint.Align.LEFT);
+        candidateText.setTextSize(dp(candidateSp));
+        candidateText.setColor(0xFFF2FBF8);
+        canvas.drawText("nihao   你好   拟好   尼", gap * 3, y + dp(candidateSp), candidateText);
         return y + lineHeight(candidateSp);
     }
 
