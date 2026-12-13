@@ -2841,6 +2841,64 @@ if (SPLIT) {
   else ok('闸门㉚ 截图预览左右翻页（跟手位移 + 邻张滑入），底部三按钮删除（两步确认）/ 选择切换 / 不选，右上角绿色选中角标');
 }
 
+/* ---------- 闸门㛑：顶栏状态点 = 自家键盘是否系统默认键盘 ----------
+   绿点回「我的」，红点直接进设置 → 权限的「设为默认」。行为要在真机上验
+   （jseval 载荷读 .dot 的 class 与点击后的落点），这里钉住代码接线：
+   点位的读源必须是 imeSelected（不是服务端地址），两条落点都在，且权限页两个
+   输入法动作之后要立刻重画一次。 */
+{
+  const renderflow = read('go/ui/js/renderflow.js');
+  const tabflow = read('go/ui/js/tabflow.js');
+  const shellSrc = read('go/ui/js/shell.js');
+  const permflow = read('go/ui/js/permissionsflow.js');
+  const pollflow = read('go/ui/js/pollflow.js');
+  const app = read('go/ui/js/app.js');
+  const d = [];
+  if (!/import \{ imeSelected \} from '\.\/imesetflow\.js'/.test(renderflow))
+    d.push('paintStatus 没读 imeSelected（状态点还在看服务端地址）');
+  if (!/shell\.dot = imeSelected\(\) \? '' : 'bad'/.test(renderflow))
+    d.push('状态点没按「是不是默认键盘」写');
+  if (/shell\.dot = i\.server/.test(renderflow) || /shell\.dot = 'bad'/.test(pollflow))
+    d.push('还有别处把状态点当「服务不可用」用（两种含义会互相覆盖）');
+  if (!/if\(imeSelected\(\)\)\{ setTabTo\('mine'\); setTab\(true\); return \}/.test(tabflow))
+    d.push('logo 点击没有「是默认键盘就回我的页」这一支');
+  if (!/return settingsSheet\(\)\.then\(function\(\)\{ return permissionsSheet\(\) \}\)/.test(tabflow))
+    d.push('logo 点击没有「不是默认键盘就进设置 → 权限」这一支');
+  if (!/function settingsSheet\(\)\{[\s\S]{0,200}return pageSheetVue\('settings'/.test(read('go/ui/js/settingsflow.js')))
+    d.push('settingsSheet 没返回挂载 Promise（链不成「设置 → 权限」两步）');
+  if (!/Android\.imeSetDefault\(\);\s*V\.tick\+\+;\s*paintStatus\(\);/.test(permflow)
+      || !/Android\.setIme\(true\);\s*V\.tick\+\+;\s*paintStatus\(\);/.test(permflow))
+    d.push('权限页的输入法动作之后没重画状态点（要等下一轮轮询才变色）');
+  if (!/aria-label="我的"/.test(shellSrc) || !/:class="\{bad: s\.dot==='bad'\}"/.test(shellSrc))
+    d.push('顶栏 logo 的模板结构变了（bad 类不在按钮上）');
+  if (/class="dot"/.test(shellSrc))
+    d.push('右上角的小圆点还在（状态已改为包住 logo 的外框）');
+  const ccss = read('go/ui/css/components.css');
+  if (!/\.iconbtn#brandBtn\{border-width:2px;border-color:var\(--ok\)/.test(ccss))
+    d.push('logo 外框没做成 2px 的绿色圆角边框（细边框看不出状态）');
+  if (!/\.iconbtn#brandBtn\.bad\{border-color:var\(--bad\)\}/.test(ccss))
+    d.push('不是默认键盘时外框没变红');
+  if (!/box-sizing:border-box/.test(ccss.slice(ccss.indexOf('.iconbtn#brandBtn'))))
+    d.push('logo 外框没设 border-box（2px 边框会把按钮撑大，顶栏跟着错位）');
+  const repair = stripComments(read('go/ui/js/imerepair.js'));
+  if (!/import \{ imeRestoreOnce \} from '\.\/imerepair\.js'/.test(app)
+      || !/shotFlags\(function\(\)\{ render\(\); shotIntroOnce\(\); imeRestoreOnce\(\) \}\)/.test(app))
+    d.push('默认键盘自愈没接到启动流程上');
+  if (!/if\(!imeOn\(\) \|\| imeSelected\(\)\)\{ asked = true; return \}/.test(repair))
+    d.push('自愈没先判定「已启用但不是默认」（键盘没启用时也会弹，或者已经是默认还弹）');
+  if (!/if\(asked\) return;/.test(repair))
+    d.push('自愈没有「一次加载只问一次」的闸');
+  if (!/ok: '设回默认', cancel: '以后再说'/.test(repair))
+    d.push('自愈对话框缺可取消的选项（不擅自改系统设置）');
+  if (!/onOk: function\(\)\{[\s\S]{0,200}Android\.imeSetDefault\(\)/.test(repair))
+    d.push('自愈点「设回默认」时没调 Android.imeSetDefault');
+  const beforeOk = repair.slice(0, repair.indexOf('onOk:'));
+  if (/imeSetDefault/.test(beforeOk))
+    d.push('自愈在用户点确认之前就改了默认键盘（应只提示）');
+  if (d.length) bad('闸门㛑 顶栏状态点与 logo 去处', d.join('；'));
+  else ok('闸门㛑 状态读系统默认键盘：logo 外框绿/红，绿的去我的页、红的进设置 → 权限的设为默认；启动时一次自愈提示');
+}
+
 // ---------- 输出 ----------
 for (const s of oks) console.log('ok   ' + s);
 for (const s of fails) console.log('FAIL ' + s);

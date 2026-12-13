@@ -65,7 +65,9 @@ async function refresh(quiet){
        if(!dirty) return;
        SIG = stateSig(d); drawn = true;
        searchNow(dirty); }
-  catch(e){ shell.dot = 'bad'; if(!drawn) render(); }
+  /* 状态点现在只表示「自家键盘是不是系统默认键盘」，网络失败不再改它（那是 refresh 自己的账，
+     用户能在「我的」页与设置里看到具体原因）；这里只保证首屏至少画一次。 */
+  catch{ if(!drawn) render(); }
 }
 
 /* app.js 把 refresh 再导出（十来个模块与 __enoteActions 从 './app.js' 拿它），

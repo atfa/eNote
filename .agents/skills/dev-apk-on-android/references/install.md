@@ -98,6 +98,35 @@ So the install sequence on a Shizuku-only device is three steps, in this order:
    confirm afterwards by reading `versionName`/`versionCode` plus the signer from the installed
    package - not from the exit code alone.
 
+## Do not `am force-stop` an app that is the current default IME
+
+Measured on a vivo ROM (Android 14): with `default_input_method` pointing at the app's own IME
+service, `am force-stop <pkg>` makes the system rewrite `default_input_method` to another
+enabled IME (`com.vivo.ai.ime.nex/...` in the observed case) - the user's keyboard choice is
+gone, and starting the app again does not bring it back:
+
+```sh
+settings get secure default_input_method     # dev.xduo.enote/...LazyIme
+am force-stop <pkg> ; sleep 4
+settings get secure default_input_method     # com.vivo.ai.ime.nex/...  <- rewritten
+am start -n <pkg>/.MainActivity
+settings get secure default_input_method     # still the vivo one
+```
+
+An IME lives in the app's own process, so killing the package removes the bound input-method
+service and IMMS falls back; stock ROMs usually keep the setting and simply show no keyboard
+until the IME returns, this one rewrites it. That is why "input-method apps keep their default
+across updates" while this harness appeared to lose it on every install: the reset came from
+the `am force-stop` in the install loop, not from `pm install`.
+
+* `pm install -r` already stops the running process, so the extra `am force-stop` buys nothing;
+  drop it and just `am start` afterwards.
+* Do not reintroduce `am kill`/`force-stop` for "restart the UI": same effect on the IME.
+* If the setting was already lost, restore it from inside the app (`Android.imeSetDefault()`
+  via a `jseval` payload) or ask the user to tap 设为默认 - do not write `settings put secure
+  default_input_method` from the shell: it needs `WRITE_SECURE_SETTINGS`, which the shell only
+  has where the ROM grants it, and a silent write overrides the user's own choice.
+
 ## Launching
 
 ```sh

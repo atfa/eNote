@@ -6,6 +6,9 @@
 // 设置里被撤销，缓存就会说谎。桥是「拉」式接口，调用方在 computed 里显式读 V.tick 才重算。
 import { toast } from './netflow.js'
 import { V, Vue } from './vue.js'
+/* 顶栏状态点读的就是「自家键盘是不是系统默认键盘」，所以这两个动作之后要立刻重画一次，
+   不然要等下一轮安静轮询（约 2s）绿点才变色。renderflow 不引用本模块，不成环。 */
+import { paintStatus } from './renderflow.js'
 
 function permissionsState() {
   try {
@@ -22,6 +25,7 @@ function permEnableIme() {
   if (!window.Android || !Android.setIme) { toast('只在 app 内可用'); return; }
   Android.setIme(true);
   V.tick++;
+  paintStatus();
   toast('已加入系统输入法列表');
 }
 
@@ -29,6 +33,7 @@ function permDefaultIme() {
   if (!window.Android || !Android.imeSetDefault) { toast('只在 app 内可用'); return; }
   Android.imeSetDefault();
   V.tick++;
+  paintStatus();
   toast('已设为默认键盘');
 }
 

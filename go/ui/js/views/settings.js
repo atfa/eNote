@@ -22,6 +22,12 @@ import { StatsLi } from '../components/blocks.js'
 
 const { computed, inject } = Vue
 
+/* 「输入法」这一行指向键盘自己的原生设置页（SettingsActivity），是旧版本的入口。
+   新版键盘设置已经全部搬进 WebView（下面那一行「键盘设置」），两个入口并存会让人不知道
+   点哪个。先只从界面隐藏：openImePage / imeOn / imeSelected 与 imesetflow.js 的代码
+   一并不动，等新版稳定后再整条删除（连同这个常量与 imeSub）。 */
+const SHOW_IME_ENTRY = false;
+
 export const SettingsSheetView = {
   name: 'SettingsSheetView',
   components: { StatsLi },
@@ -36,13 +42,14 @@ export const SettingsSheetView = {
       return H.imeSelected() ? '系统默认键盘'
                              : '已开启未设默认 · 打开键盘设置去设默认';
     });
-    return { H, imeSub };
+    return { H, imeSub, showIme: SHOW_IME_ENTRY };
   },
   template: `
 <div class="card mine-actions" style="margin-top:var(--s0)">
   <stats-li icon="chip" title="引擎与模型" sub="文字识别 · 语音 · 端侧与在线大语言模型" @go="H.aiSheet()"/>
   <stats-li icon="note" title="记事本" sub="外观 · 提醒与后台 · 采集截图 · 备份" @go="H.featNoteSheet()"/>
-  <stats-li icon="keyboard" title="输入法" :sub="imeSub" @go="H.openImePage()"/>
+  <!-- 旧版本入口，先隐藏（见 SHOW_IME_ENTRY） -->
+  <stats-li v-if="showIme" icon="keyboard" title="输入法" :sub="imeSub" @go="H.openImePage()"/>
   <stats-li icon="grid" title="键盘设置" sub="外观 · 键位 · 符号 · 词典 · 纠错 · 润色" @go="H.keyboardSheet()"/>
   <stats-li icon="check-circle" title="权限" sub="输入法 · 语音与提醒 · 存储与后台" @go="H.permissionsSheet()"/>
   <stats-li icon="info" title="关于" sub="版本信息与运行诊断" @go="H.aboutSheet()"/>

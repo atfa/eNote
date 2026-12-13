@@ -57,6 +57,8 @@ import { MISSED, loadMissed, missedSheet, missedDone, missedGoTodos, missedDismi
          from './missedflow.js'
 import { LLMTEST, testLLM, LOGDATA, DEBUGDATA, showLog, showDebug, refreshDebug } from './logflow.js'
 import { setTab, moveInd, tabPick, brandGo, fabAct, fabHold } from './tabflow.js'
+/* 默认键盘自愈：启动时若自家键盘仍在启用列表但不是默认，问一次「设回默认」。 */
+import { imeRestoreOnce } from './imerepair.js'
 import { expand, toggle, enterCls, clearSeen, delTodo,
          reparse, delNote, deleteNoteNow, openNoteDetail, reocr, revoice, toggleAI } from './noteflow.js'
 import { todoRowCls, notesFiltered, groupTodos, rank, hit } from './listflow.js'
@@ -495,7 +497,7 @@ setTab();
 // 补看「不在的时候错过的提醒」：不挡首屏，拿到再重绘一次
 loadMissed();
 // 截图捕获的轻量状态（横幅要按"未开启/没权限/没选文件夹"分状态显示）
-shotFlags(function(){ render(); shotIntroOnce() });
+shotFlags(function(){ render(); shotIntroOnce(); imeRestoreOnce() });
 
 /* ---------- S3（D12）：ES module 导出表 ----------
    页面里 70 处内联 handler（69 onclick + 1 oninput）按**全局**作用域解析函数名。

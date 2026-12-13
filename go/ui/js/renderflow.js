@@ -15,6 +15,8 @@ import { shell } from './shell.js'
 import { apps, mountView, vuePaint } from './vue.js'
 import { paneFor, invalidatePanes, showPane, paneBuilt, paneDirty, VUE_VIEWS } from './panes.js'
 import { syncReminders } from './remindflow.js'
+/* 顶栏状态点的读源：现读系统默认键盘（imesetflow 只有两个纯查询，无依赖，不成环） */
+import { imeSelected } from './imesetflow.js'
 import { clearEnter } from './noteflow.js'
 import { ic } from './domutil.js'
 
@@ -86,9 +88,12 @@ function strip(){
     + '<div class="m"><b>' + (i.notes || 0) + '</b><span>' + ic('note', 's') + '笔记</span></div>'
     + '</div>';
 }
+/* 顶栏状态点现在是「自家键盘是不是系统默认键盘」：
+   绿 = 是，点 logo 回「我的」；红 = 不是，点 logo 直接进设置 → 权限，那里有「设为默认」。
+   以前它表示「服务端地址是否配置」，那个信息在「我的」页与设置里都有文字，不需要用一个小点承载。
+   每次 render / 安静轮询都会走到这里，所以从系统设置回来后状态点会自己跟上。 */
 function paintStatus(){
-  var i = S.info;
-  shell.dot = i.server ? '' : 'bad';
+  shell.dot = imeSelected() ? '' : 'bad';
 }
 /* 首屏记号的两侧：markReady() 在本模块里打记号，app.js 模块末尾的 __ready Promise 存 resolve。
    app.js 写不了本模块的 var（ESM 导入是只读活绑定），所以留一对显式入口。 */

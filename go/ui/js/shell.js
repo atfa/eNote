@@ -38,7 +38,9 @@ const { reactive, createApp, inject } = Vue
    初值 = 迁移前 index.html 静态标记渲染出来的样子，首屏不闪。 */
 export const shell = reactive({
   tab: 'notes',
-  /* 右上角状态点：'' = 正常，'bad' = 服务/OCR 未就绪（app.js paintStatus 写） */
+  /* 顶栏 logo 右上角的状态点：'' = 自家键盘就是系统默认键盘（绿），
+     'bad' = 不是（红）。由 renderflow 的 paintStatus 现读系统设置写进来；
+     点 logo 的去处也按它分叉：绿点回「我的」，红点进设置 → 权限的「设为默认」。 */
   dot: '',
   /* 搜索框：q 是输入框里的原文（v-model，未 trim），has 控制清除按钮显隐。
      真发给服务端的 q 在 app.js 里，是 q.trim()。 */
@@ -90,7 +92,9 @@ export const TopBar = {
   name: 'TopBar',
   setup(){ const H = inject('H'); return { H, s: shell } },
   template: `
-<button class="iconbtn" id="brandBtn" aria-label="我的" @click="H.brandGo()"><img class="brand" src="/icon.png" alt=""><span class="dot" :class="{bad: s.dot==='bad'}" id="dot"></span></button>
+<!-- 顶栏 logo：外框就是「自家键盘是不是系统默认键盘」的指示（绿=是，红=不是）。
+     以前是一个右上角小圆点，离 logo 太近又太小；现在改成包住它的一圈 2px 圆角外框。 -->
+<button class="iconbtn" id="brandBtn" :class="{bad: s.dot==='bad'}" aria-label="我的" @click="H.brandGo()"><img class="brand" src="/icon.png" alt=""></button>
 <div class="search" id="searchBox" :class="{has: s.has}">
   <span class="sico"><svg class="ic"><use href="#i-search"/></svg></span>
   <input id="q" type="search" :placeholder="s.placeholder" autocomplete="off" v-model="s.q" @input="H.searchInput(s.q)">

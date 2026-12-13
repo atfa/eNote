@@ -16,8 +16,11 @@
 /* logo 铺满按钮：UA 的 button{padding} 会把图挤小，露出一圈白底外框（R14）*/
 .iconbtn img.brand{width:100%;height:100%;object-fit:cover;border-radius:var(--r2);display:block}
 .iconbtn:active{transform:scale(.9)}
-.iconbtn .dot{position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.iconbtn .dot.bad{background:var(--bad)}
+/* 顶栏 logo 的外框 = 「自家键盘是不是系统默认键盘」：绿=是，红=不是。
+   用 2px 的彩色外框而不是右上角的小圆点：小点在 38px 的按钮里只有 7px，缩略之后基本看不见，
+   而外框正好包住 logo，一眼就能看出状态。颜色仍走 --ok / --bad 两个 token。 */
+.iconbtn#brandBtn{border-width:2px;border-color:var(--ok);box-sizing:border-box}
+.iconbtn#brandBtn.bad{border-color:var(--bad)}
 .iconbtn .ic{width:17px;height:17px}
 .search{flex:1;display:flex;align-items:center;gap:var(--s2);height:38px;padding:0 var(--s2);
   background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r3);box-shadow:var(--sh);

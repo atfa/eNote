@@ -16,6 +16,10 @@ import { statsNow } from './statsflow.js'
 import { searchNow } from './searchflow.js'
 import { tab, setTabTo, setQ, ST, render, showPane, paneBuilt, paneDirty,
          clearSeen, tabScroll } from './app.js'
+/* 顶栏 logo 的两条去处：默认键盘是自家时回「我的」；不是时进设置 → 权限（那里有「设为默认」）。
+   settingsflow 只被 app.js 与这里引用，与 tabflow 之间没有反向依赖。 */
+import { settingsSheet, permissionsSheet } from './settingsflow.js'
+import { imeSelected } from './imesetflow.js'
 
 var lastTab = 'notes';
 
@@ -87,7 +91,12 @@ function tabPick(t){
   if(tab === t){ window.scrollTo({top:0, behavior:'smooth'}); return; }
   setTabTo(t); setTab();
 }
-function brandGo(){ setTabTo('mine'); setTab(true) }
+/* 顶栏 logo：绿点时回「我的」；红点（自家键盘不是系统默认键盘）时直接进
+   设置 → 权限 —— 输入法三项里的「设为默认」就是那一页，不让用户自己找两次。 */
+function brandGo(){
+  if(imeSelected()){ setTabTo('mine'); setTab(true); return }
+  return settingsSheet().then(function(){ return permissionsSheet() });
+}
 function fabAct(event){
   if (shell.sheet.mounted) return;
   const action = (FABS[tab] || FABS.notes).fn;

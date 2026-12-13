@@ -28,7 +28,7 @@ function settingsSheet(){
   /* 步骤 11：只剩 Vue 一条路径（SettingsSheetView）。dataset.kind 是 CSS 钩子
      （css/views/settings.css 靠它定位设置页）；步骤 15 面板归 Vue 所有，钩子走状态。 */
   formFill();
-  pageSheetVue('settings', '设置', 'settings');
+  return pageSheetVue('settings', '设置', 'settings');
 }
 /* 只重绘设置页本身，并把滚动位置放回去（开关、权限回来后刷新用）*/
 function settingsRefresh(){
