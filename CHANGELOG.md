@@ -1,9 +1,17 @@
 # 更新日志
 
-版本按 `AndroidManifest.xml` 的 versionCode 递进，当前 **0.6（versionCode 14）**。
+版本按 `AndroidManifest.xml` 的 versionCode 递进，当前 **0.7（versionCode 15）**。
 这里只记用户可见的里程碑；逐阶段的工程过程细节已随仓库整理移除，完整历史用 `git log` 查。
 
-## 0.6（当前）
+## 0.7（当前）
+
+按时间倒序：
+
+* **「我的」页顶部显示当前版本号**。hero 区「分享即笔记」同一行靠右的 `v0.7`，位置在右上角
+  设置齿轮下方，优先读已装 APK 的 versionName（与「关于」页同一来源），没有桥时退回
+  build.json 的 version。
+
+## 0.6
 
 按时间倒序：
 

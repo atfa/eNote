@@ -29,6 +29,13 @@
 .hero .hlogo img{width:100%;height:100%;display:block;object-fit:cover}
 .hero h1{margin:0;font-size:var(--fs-xl);font-weight:800;letter-spacing:.5px}
 .hero p{margin:var(--s1) 0 0;font-size:var(--fs-sm);opacity:.85}
+.hero .hmain{flex:1;min-width:0}
+/* 标语行抵掉 .hrow 为齿轮留的右边距（--s6+--s5），整行铺到卡片内容右缘：
+   版本号因此落在齿轮正下方，与标语同一基线。 */
+.hero .hsub{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);
+  margin-right:calc(-1 * (var(--s6) + var(--s5)))}
+/* 版本号比标语再小一号、更淡：它是身份信息，不抢 h1 的位置 */
+.hero .hver{font-size:var(--fs-xs);opacity:.7;letter-spacing:.4px}
 .hero .hero-gear{position:absolute;top:calc(var(--s3) + var(--safe-t));right:var(--s3);z-index:2;
   width:40px;height:40px;
   display:flex;align-items:center;justify-content:center;border-radius:var(--r-pill);

@@ -10,7 +10,7 @@ const js = path.join(__dirname, '../go/ui/js');
 async function fixture(publishedDir) {
   let state = {state: 'idle'};
   let ocrState = {state: 'idle'};
-  const engineCalls = [];
+  let reloads = 0;
   const calls = [], timers = [];
   const dir = '/private/saf-import';
   const settings = {provider: 'local', localModelDir: dir};
@@ -23,43 +23,47 @@ async function fixture(publishedDir) {
       },
       pickOcrModelFolder(){ ocrState = {state: 'picking'}; },
       ocrModelImportState(){ return JSON.stringify(ocrState); },
-      setOcrEngine(name){ engineCalls.push(name); },
-      engineCalls
+      reloadOcrModel(){ reloads++; }
     }},
     setTimeout(fn){ timers.push(fn); }
   });
   const stub = (exports) => new vm.SyntheticModule(Object.keys(exports), function(){
     for (const [name, value] of Object.entries(exports)) this.setExport(name, value);
   }, {context});
-  const vue = stub({Vue: {reactive: x => x, computed: x => x, inject(){}, onMounted(){}, onUnmounted(){}}});
+  // V 是视图纪元号（blocks.js 的 computed 显式读 V.tick 才参与依赖跟踪），桩子必须导出它。
+  const vue = stub({Vue: {reactive: x => x, computed: x => x, inject(){}, onMounted(){}, onUnmounted(){}},
+    V: {tick: 0}});
   const app = stub({S});
-  const net = stub({api: async (url, body) => {
+  // toast 也要导出：localllmflow.js 从 netflow 拿的是 { api, toast }。
+  const net = stub({toast(){}, api: async (url, body) => {
     calls.push([url, body]);
-    // Go 那边 settingsPatch 会把改动并进 settings 再回给你；桩子必须照做，
-    // 否则 ocrflow 读回来还是旧引擎，「已经是 paddle 就不重复发」这条测不出来。
+    // Go 那边 settingsPatch 会把改动并进 settings 再回给你（回包带的是合并后的设置）。
     if (url === '/api/settings') Object.assign(settings, body);
     return {ok: true, settings, status: {available: true, modelName: 'lazytype-polish', prepared: true},
       reply: body?.action === 'test' ? '你好！' : undefined};
   }});
   const leaf = stub({Ico: {}, KvRow: {}, OcrReady: {}});
+  // 离线语音卡住在同一个文件里，blocks.js 因此 import 了 settingsflow.js。
+  const sf = stub({VOICEIMP: {busy: false, error: ''}, importVoiceModel(){}});
   const load = (file) => new vm.SourceTextModule(fs.readFileSync(path.join(js, file), 'utf8'), {context});
   const flow = load('localllmflow.js');
   // ocrflow 用真的（卡片里的开关/导入按钮都走它），只把 vue/app/net 换成桩。
   const ocrflow = load('ocrflow.js');
   const blocks = load('components/blocks.js');
-  // 先把 ocrflow 自己求值出来：测试要直接调它的 setOcrEngine/importOcrModel，
+  // 先把 ocrflow 自己求值出来：测试要直接调它的 importOcrModel，
   // 拿不到 namespace 就只能测卡片模板里的字符串了。
   await ocrflow.link(name => ({'./vue.js': vue, './app.js': app, './netflow.js': net})[name]);
   await ocrflow.evaluate();
   await blocks.link(name => ({'../vue.js': vue, './vue.js': vue, './app.js': app,
-    './netflow.js': net, '../localllmflow.js': flow, '../ocrflow.js': ocrflow, './leaf.js': leaf})[name]);
+    './netflow.js': net, '../localllmflow.js': flow, '../ocrflow.js': ocrflow, './leaf.js': leaf,
+    '../settingsflow.js': sf})[name]);
   await blocks.evaluate();
   const {setup, template} = blocks.namespace.SettingsLocalCard;
   const card = setup();
   // 「本地 OCR」卡是另一个组件：引擎开关/导入按钮在它身上，必须单独 setup 一份。
   const ocrCard = blocks.namespace.SettingsOcrCard.setup();
   const ocrapi = ocrflow.namespace;   // 模块对象上没有导出，导出在 namespace 里
-  return {card, ocrCard, template, calls, S, settings, ocr: ocrapi, engineCalls, async step(next){
+  return {card, ocrCard, template, calls, S, settings, ocr: ocrapi, reloads: () => reloads, async step(next){
     state = next;
     assert.ok(timers.length, 'polling is still active');
     timers.shift()();
@@ -81,7 +85,7 @@ test('card exposes import action, waits in the picker, then shows prepared statu
   assert.equal(f.card.local.busy, true);
   assert.equal(f.calls.length, 0);
   await f.step({state: 'copying', done: 10, total: 20});
-  assert.match(f.card.importText(), /50%/);
+  assert.match(f.card.importText(), /正在校验模型目录/);
   await f.step({state: 'done'});
   await pending;
   assert.deepEqual(f.calls.map(([url, body]) => [url, JSON.stringify(body)]),
@@ -119,25 +123,12 @@ test('an in-place model folder is passed to the backend instead of being copied 
   assert.equal(f.card.local.error, '');
 });
 
-// ---------------------------------------------------------------- OCR 引擎开关
+// ---------------------------------------------------------------- OCR 模型目录导入
 
-// 引擎开关要通知 Java 作废它的 settings.json 缓存，否则这一轮识别还用旧引擎：
-// 文件是 Go 写的、Java 读的是缓存，没人叫它一声它就看不见改动。
-test('switching the OCR engine saves the setting and tells Java to drop its cache', async () => {
-  const f = await fixture();
-  const ocrflow = f.ocr;
-  await ocrflow.setOcrEngine('paddle');
-  assert.deepEqual(f.calls.map(([url, body]) => [url, JSON.stringify(body)]),
-    [['/api/settings', '{"ocrEngine":"paddle"}']]);
-  assert.deepEqual(f.engineCalls, ['paddle']);
-  assert.equal(f.ocrCard.ocr.busy, false);
-  await ocrflow.setOcrEngine('paddle');   // 已经是 paddle：不再发请求
-  assert.equal(f.calls.length, 1);
-});
-
-// 导入完必须把目录和引擎一起写回：只写目录的话用户点了导入却还在用 vivo，
-// 现象是「导入了但没变快 / 没变准」，最难猜。
-test('importing a model directory switches the engine to paddle', async () => {
+// 引擎开关随 vivo 内置引擎一并删除（OcrRouter 只认 Paddle），ocrEngine 键留在配置里只作兼容，
+// 不再影响行为。现在导入唯一剩下的事：写回模型目录并叫 Java 重载模型。
+// 目录写进 settings.json 的是 Go，Java 读的是自己的缓存，没人叫它一声它看不见新目录。
+test('importing a model directory writes the dir back and makes Java reload the OCR model', async () => {
   const f = await fixture();
   const ocrflow = f.ocr;
   const pending = ocrflow.importOcrModel();
@@ -147,16 +138,18 @@ test('importing a model directory switches the engine to paddle', async () => {
   await f.stepOcr({state: 'done', dir: '/storage/emulated/0/Download/enote-ppocr-tiny'});
   await pending;
   assert.deepEqual(f.calls.map(([url, body]) => [url, JSON.stringify(body)]),
-    [['/api/settings', '{"ocrModelDir":"/storage/emulated/0/Download/enote-ppocr-tiny","ocrEngine":"paddle"}']]);
+    [['/api/settings', '{"ocrModelDir":"/storage/emulated/0/Download/enote-ppocr-tiny"}']]);
+  assert.equal(f.reloads(), 1);
   assert.equal(f.ocrCard.ocr.busy, false);
   assert.equal(f.ocrCard.ocr.error, '');
 });
 
-test('cancelling the model picker leaves the engine alone', async () => {
+test('cancelling the model picker saves nothing', async () => {
   const f = await fixture();
   const pending = f.ocr.importOcrModel();
   await f.stepOcr({state: 'cancelled'});
   await pending;
   assert.equal(f.calls.length, 0);
+  assert.equal(f.reloads(), 0);
   assert.equal(f.ocrCard.ocr.busy, false);
 });

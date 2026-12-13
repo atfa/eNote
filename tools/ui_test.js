@@ -1822,6 +1822,11 @@ if (SPLIT) {
   const mineGear = /class="hero-gear"[^>]*@click="H\.settingsSheet\(\)"/.test(blocksSrc)
     && !/settingsSheet/.test(mineView);
   sig('设置入口是我的页 hero 右上角的齿轮', mineGear);
+  /* 版本号与「分享即笔记」同一行、靠右落在齿轮下方：hero 里不再有单独一行的版本号。 */
+  const heroVer = /class="hsub">分享即笔记<span class="hver"[^>]*>v\{\{ ver \}\}/.test(blocksSrc)
+    && /callAndroid\('appVersion'\)/.test(blocksSrc)
+    && /\.hero \.hsub\{[^}]*justify-content:space-between/.test(read('go/ui/css/views/stats.css'));
+  sig('版本号与标语同行靠右，位于设置齿轮下方', heroVer);
   const backupView = read('go/ui/js/views/backup.js');
   const backupFiles = read('src/dev/xduo/enote/BackupFiles.java');
   const data = /function exportJSON\(\)/.test(src) && /function importJSON\(\)/.test(src)

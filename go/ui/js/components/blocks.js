@@ -15,19 +15,41 @@
 import { Vue , V } from '../vue.js'
 const { computed, inject, onMounted } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
-import { local, loadLocal, testLocal, importModelFolder, polishModelShared, polishModelBytes, removePolishModel } from '../localllmflow.js'
+import { local, loadLocal, testLocal, importModelFolder, polishModelShared, polishModelBytes } from '../localllmflow.js'
 import { VOICEIMP, importVoiceModel } from '../settingsflow.js'
 import { ocr, importOcrModel, modelDir as ocrModelDir } from '../ocrflow.js'
 
 /* 我的页顶部整块：logo + 一句话 + 右上角齿轮（.hero 这个壳也在组件里，消费方只写一个标签）。
    统计数字全部交给下面的统计卡（这一页叫「我的」，首页只讲「我是谁 / 我的数据」），
    设置入口是那颗齿轮：它开的是设置弹层，与顶栏搜索/排序同一套 pageSheetVue。 */
+/* 版本行：与「关于」页同源（Android 桥的 PackageInfo 优先，浏览器/测试环境退回 build.json）。
+   桥是同步调用，build.json 是独立 fetch，所以先出桥的值，fetch 回来再补一次重绘。 */
+function callAndroid(name){
+  try {
+    if (window.Android && typeof window.Android[name] === 'function') return window.Android[name]()
+  } catch {
+    return ''
+  }
+  return ''
+}
+
 export const StatsHero = {
   name: 'StatsHero',
   components: { Ico },
-  setup(){ const H = inject('H'); return { H, } },
+  setup(){
+    const H = inject('H');
+    const built = Vue.ref((window.__enote && window.__enote.build) || null);
+    const ver = computed(() => callAndroid('appVersion')
+      || (built.value && built.value.version) || '');
+    onMounted(() => {
+      const p = window.__enote && window.__enote.buildReady;
+      if (!p) return;
+      p.then(b => { built.value = b });
+    });
+    return { H, ver, }
+  },
   template: `
-<div class="hero"><button class="hero-gear" type="button" aria-label="设置" @click="H.settingsSheet()"><ico n="settings"/></button><div class="hrow"><div class="hlogo"><img src="/icon.png" alt=""></div><div><h1>懒得记</h1><p>分享即笔记</p></div></div></div>`
+<div class="hero"><button class="hero-gear" type="button" aria-label="设置" @click="H.settingsSheet()"><ico n="settings"/></button><div class="hrow"><div class="hlogo"><img src="/icon.png" alt=""></div><div class="hmain"><h1>懒得记</h1><p class="hsub">分享即笔记<span class="hver" v-if="ver">v{{ ver }}</span></p></div></div></div>`
 };
 
 /* 设置弹层里的功能入口行（左图标 + 标题/副标题 + 右箭头）。原来住在 views/stats.js，
