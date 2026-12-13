@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 键盘设置的外壳主题：底部抽屉。
+     与笔记侧弹层（WebView 的 .sheet）同一套视觉：窗口半透明、底部一块圆角面板、
+     上面是压暗的遮罩，面板从下往上弹入。
+     窗口背景必须透明，否则圆角外面会是一块不透明的白/黑，遮罩也压不住后面的页面。 -->
+<resources>
+    <style name="SettingsSheetTheme" parent="SettingsTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

@@ -125,12 +125,18 @@ final class SettingsUi {
     static Row switchRow(LinearLayout box, Activity activity, int iconRes, String title, String summary,
             boolean checked, Toggle onChange) {
         Row row = row(box, activity, iconRes, title, summary);
+        /* 尺寸与配色对齐 WebView 侧 van-switch 的映射表：46×26 胶囊、22dp 正圆白点、
+           开启色 acc2（青绿）。原来用系统 Switch 的默认外观——蓝色 jade、椭圆轨迹，
+           两边看起来不是一套控件。 */
         Switch toggle = new Switch(activity);
         toggle.setThumbResource(R.drawable.toggle_thumb);
         toggle.setTrackResource(R.drawable.toggle_track);
         toggle.setShowText(false);
-        toggle.setSwitchMinWidth(dp(activity, 44));
+        toggle.setSwitchMinWidth(dp(activity, 46));
+        toggle.setMinimumWidth(dp(activity, 46));
+        toggle.setMinimumHeight(dp(activity, 26));
         toggle.setPadding(0, 0, 0, 0);
+        toggle.setSplitTrack(false);
         toggle.setChecked(checked);
         toggle.setOnCheckedChangeListener((view, value) -> onChange.on(value));
         // 开关行不画 ›：开关本身就是「这里能改」的提示，两个符号并排会挤。

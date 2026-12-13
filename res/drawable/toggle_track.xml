@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 开关轨迹：46x26dp 胶囊，对齐 WebView 侧 van-switch 的 46px 宽与 26px 高。
+     开启色用 acc2（#0fae88 青绿），不是 jade（#2f6bFF 蓝）：笔记侧的开关一直是青绿，
+     键盘侧原来错用了 jade。关闭色用 grip（#c9d1de）。 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
         <shape android:shape="rectangle">
-            <size android:width="42dp" android:height="24dp" />
-            <corners android:radius="12dp" />
-            <solid android:color="@color/jade" />
+            <size android:width="46dp" android:height="26dp" />
+            <corners android:radius="13dp" />
+            <solid android:color="@color/jade_bright" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <size android:width="42dp" android:height="24dp" />
-            <corners android:radius="12dp" />
-            <solid android:color="@color/surface_sunken" />
+            <size android:width="46dp" android:height="26dp" />
+            <corners android:radius="13dp" />
+            <solid android:color="#FFC9D1DE" />
         </shape>
     </item>
 </selector>

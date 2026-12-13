@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 开关圆点：正圆 22dp，对齐 WebView 侧 van-switch 的 22px。
+     用 oval 而不是带圆角的矩形：圆角矩形在 22dp 上看起来也是圆的，
+     但按下态放大或将来改尺寸时就不再是正圆。 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="oval">
-            <size android:width="20dp" android:height="20dp" />
-            <solid android:color="#FFEAF4F0" />
+            <size android:width="22dp" android:height="22dp" />
+            <solid android:color="#FFF2F5FA" />
         </shape>
     </item>
     <item>
         <shape android:shape="oval">
-            <size android:width="20dp" android:height="20dp" />
+            <size android:width="22dp" android:height="22dp" />
             <solid android:color="#FFFFFFFF" />
-            <stroke android:width="1dp" android:color="#140C1917" />
         </shape>
     </item>
 </selector>

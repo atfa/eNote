@@ -193,7 +193,7 @@
         <activity
             android:name="io.github.atfa.lazytype.SettingsActivity"
             android:exported="true"
-            android:theme="@style/SettingsTheme"
+            android:theme="@style/SettingsSheetTheme"
             android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 
         <!-- 拼音键盘本体：半格错位 QWERTY + 内嵌语音面板 -->

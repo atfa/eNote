@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 抽屉面板：白底、上沿 24dp 圆角（对齐 WebView 的 r3），一条发线顶边。
+     底部不加圆角，因为面板贴底，圆角落在屏幕外。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/surface" />
+    <corners android:topLeftRadius="24dp" android:topRightRadius="24dp" />
+    <stroke android:width="1dp" android:color="@color/hairline" />
+</shape>

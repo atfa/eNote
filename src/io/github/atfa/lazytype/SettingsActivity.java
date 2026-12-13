@@ -53,6 +53,8 @@ public final class SettingsActivity extends Activity {
     private final List<SettingsPage> stack = new ArrayList<>();
     private LinearLayout headerSlot;
     private FrameLayout stage;
+    private View scrim;
+    private LinearLayout panel;
     private A11yLifecycle lifecycle;
     private ShizukuGrant grantAttempt;
     private SettingsPage folderPage;
@@ -63,6 +65,13 @@ public final class SettingsActivity extends Activity {
     private final A11yLifecycle.Listener stateListener = (state, retries) -> {
         for (SettingsPage page : stack) page.stateChanged(state, retries);
     };
+
+    /** 遮罩色：WebView 侧 .sheet-ovl 是 rgba(10,16,26,.42) + blur(6px)。
+     *  原生侧做不到跨版本一致的背景模糊（RenderEffect 要 API 31+，且只作用于自己绘制的层），
+     *  所以把不透明度提到 .58 来补那层模糊的视觉分离；API 31+ 再加真正的模糊。 */
+    private static final int SCRIM_COLOR = 0x940A101A;
+    /** 面板高度上限：对齐 .sheet .panel 的 max-height（88vh，留出上方一条能看到下层的边）。 */
+    private static final float PANEL_HEIGHT_RATIO = .88f;
 
     private static int settingsNight(android.content.Context context) {
         String saved = dev.xduo.enote.Theme.loadMode(context);
@@ -79,6 +88,12 @@ public final class SettingsActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        /* 遮罩由我们自己画（scrim View），系统那层 dim 关掉，否则会叠成两层暗。
+           windowDimAmount 不是样式属性，只能在窗口参数上设。 */
+        Window window = getWindow();
+        android.view.WindowManager.LayoutParams attrs = window.getAttributes();
+        attrs.dimAmount = 0f;
+        window.setAttributes(attrs);
         if ((getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES) {
             View decor = getWindow().getDecorView();
@@ -86,9 +101,36 @@ public final class SettingsActivity extends Activity {
                     & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
         }
         lifecycle = A11yLifecycle.get(this);
+        /* 底部抽屉外壳，对齐笔记侧弹层（WebView 的 .sheet）：
+             [遮罩 scrim]  压暗整个屏幕，点一下关闭（与点遮罩关面板同一行为）
+             [面板 panel]  贴底、上沿圆角 24dp、白底、发线顶边，从下往上弹入
+           窗口本身是透明的（SettingsSheetTheme），所以圆角外面看到的是被遮罩压暗的下层页面。 */
+        FrameLayout shell = new FrameLayout(this);
+        shell.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+
+        scrim = new View(this);
+        scrim.setBackgroundColor(SCRIM_COLOR);
+        scrim.setOnClickListener(view -> finish());
+        /* 毛玻璃只能由窗口来做：RenderEffect 只作用于自己绘制的内容，不会模糊背后那一层。
+           API 31+ 的窗口模糊（FLAG_BLUR_BEHIND + setBlurBehindRadius）才是 backdrop-filter
+           的对应能力；低版本没有，只靠更深的遮罩色区分层级。 */
+        if (Build.VERSION.SDK_INT >= 31) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            window.setBackgroundBlurRadius(dp(6));
+        }
+        shell.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundResource(R.drawable.app_bg);
+        root.setBackgroundResource(R.drawable.sheet_panel);
+        root.setElevation(dp(12));
+        root.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                float radius = dp(24);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + (int) radius, radius);
+            }
+        });
+        root.setClipToOutline(true);
         headerSlot = new LinearLayout(this);
         headerSlot.setOrientation(LinearLayout.VERTICAL);
         root.addView(headerSlot, new LinearLayout.LayoutParams(-1, -2));
@@ -98,12 +140,26 @@ public final class SettingsActivity extends Activity {
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(safe.left, safe.top, safe.right, 0);
+                view.setPadding(safe.left, 0, safe.right, 0);
                 stage.setPadding(0, 0, 0, safe.bottom);
                 return insets;
             });
         }
-        setContentView(root);
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(-1, 0,
+                android.view.Gravity.BOTTOM);
+        shell.addView(root, panelParams);
+        setContentView(shell);
+        panel = root;
+        /* 高度按屏高的 88% 收口，上方留一条能看到被压暗的下层页面（笔记侧 .panel 的 max-height:88vh）。
+           布局完成后再量，屏幕高度要等窗口 attach 才准。 */
+        shell.post(() -> {
+            int limit = Math.round(getResources().getDisplayMetrics().heightPixels * PANEL_HEIGHT_RATIO);
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            params.height = Math.min(limit, getResources().getDisplayMetrics().heightPixels
+                    - getWindow().getDecorView().getPaddingTop());
+            panel.setLayoutParams(params);
+            playEnter();
+        });
         push(new SettingsHome(this));
         if (state == null && getIntent() != null && getIntent().getBooleanExtra(EXTRA_VOICE_SETUP, false)) {
             push(new VoiceModelPage(this));
@@ -138,8 +194,125 @@ public final class SettingsActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (stack.size() > 1) pop();
-        else super.onBackPressed();
+        else closeSheet();
     }
+
+    /**
+     * 把手的拖拽：向上把面板拉到全屏，向下关闭。
+     *
+     * 状态机只有两档（88% 与 100%），拖动过程中只改高度、松手才吸附——中间高度没有意义，
+     * 因为内容区是 ScrollView，面板变高只是多露出几行，不需要为此重排。
+     * 判据用「位移 + 速度」：向下拖超过 96dp 或向下速度超过 900dp/s 就关；
+     * 向上拖超过 48dp 或向上速度超过 600dp/s 就展开到全屏；否则回弹到原高度。
+     */
+    private void attachGripDrag(View grip) {
+        final float[] start = new float[2];
+        final int[] startHeight = new int[1];
+        final boolean[] expanded = new boolean[1];
+        final int[] maxHeight = new int[1];
+        grip.setOnTouchListener(new View.OnTouchListener() {
+            private float downY, downT;
+
+            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        downY = event.getRawY();
+                        downT = event.getEventTime();
+                        startHeight[0] = panel.getHeight();
+                        expanded[0] = panel.getHeight() >= fullHeight() - dp(8);
+                        maxHeight[0] = fullHeight();
+                        return true;
+                    case android.view.MotionEvent.ACTION_MOVE: {
+                        float dy = event.getRawY() - downY;
+                        int height = Math.round(startHeight[0] - dy);
+                        int min = dp(240);
+                        panel.getLayoutParams().height = Math.max(min, Math.min(maxHeight[0], height));
+                        panel.requestLayout();
+                        // 面板跟着手指下移一点点，给出「正在拖」的手感；超过关闭阈值时遮罩同步变淡。
+                        float over = Math.max(0f, dy);
+                        panel.setTranslationY(over * .35f);
+                        if (over > 0) {
+                            scrim.setAlpha(Math.max(.25f, 1f - over / dp(240)));
+                        }
+                        return true;
+                    }
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL: {
+                        float dy = event.getRawY() - downY;
+                        float elapsed = Math.max(1f, event.getEventTime() - downT);
+                        float velocity = dy / elapsed * 1000f;
+                        panel.setTranslationY(0f);
+                        scrim.setAlpha(1f);
+                        /* 已展开到全屏时，向下拖是在「收回默认高度」与「关闭」之间选：
+                           超过 200dp 或速度够快才关，否则先收回 88%。这样全屏状态下的
+                           小幅回拖不会直接把面板关掉。 */
+                        float closeAt = expanded[0] ? dp(200) : dp(96);
+                        boolean close = dy > closeAt || velocity > 900f;
+                        boolean expand = dy < -dp(48) || velocity < -600f;
+                        if (close) { closeSheet(); return true; }
+                        int target = expand ? maxHeight[0]
+                                   : (expanded[0] && dy > dp(48)) ? defaultHeight()
+                                   : expanded[0] ? maxHeight[0] : defaultHeight();
+                        animateHeight(target);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
+    }
+
+    /** 面板可长到的最大高度：整个窗口高度（全屏）。 */
+    private int fullHeight() {
+        return getResources().getDisplayMetrics().heightPixels;
+    }
+
+    /** 默认高度：88% 屏高，上方留一条能看到被压暗的下层页面。 */
+    private int defaultHeight() {
+        return Math.round(getResources().getDisplayMetrics().heightPixels * PANEL_HEIGHT_RATIO);
+    }
+
+    /** 高度吸附动画：只改 LayoutParams.height，用 ValueAnimator 驱动重排。 */
+    private void animateHeight(int target) {
+        final android.view.ViewGroup.LayoutParams params = panel.getLayoutParams();
+        final int from = params.height;
+        if (from == target) return;
+        android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofInt(from, target);
+        animator.setDuration(200);
+        animator.setInterpolator(new android.view.animation.PathInterpolator(.2f, 1.08f, .28f, 1f));
+        animator.addUpdateListener(animation -> {
+            params.height = (int) animation.getAnimatedValue();
+            panel.setLayoutParams(params);
+        });
+        animator.start();
+    }
+
+    /** 面板弹入：位移 40dp + 透明度，曲线与 .sheet .panel 的 cubic-bezier(.2,1.08,.28,1) 同族。 */
+    private void playEnter() {
+        float distance = dp(40);
+        panel.setTranslationY(distance);
+        panel.setAlpha(.5f);
+        panel.animate().translationY(0f).alpha(1f)
+                .setDuration(220)
+                .setInterpolator(new android.view.animation.PathInterpolator(.2f, 1.08f, .28f, 1f))
+                .start();
+        scrim.setAlpha(0f);
+        scrim.animate().alpha(1f).setDuration(220).start();
+    }
+
+    /** 收场：面板下沉、遮罩淡出，动画跑完再真正结束 Activity（对齐 .sheet.closing）。 */
+    private void closeSheet() {
+        if (closing) return;
+        closing = true;
+        float distance = dp(30);
+        panel.animate().translationY(distance).alpha(0f)
+                .setDuration(140)
+                .setInterpolator(new android.view.animation.PathInterpolator(.2f, .8f, .2f, 1f))
+                .start();
+        scrim.animate().alpha(0f).setDuration(140).withEndAction(this::finish).start();
+    }
+
+    private boolean closing;
 
     /** The home page keeps its brand hero; every other page gets a back bar. */
     private void swapHeader() {
@@ -152,35 +325,67 @@ public final class SettingsActivity extends Activity {
             headerSlot.addView(custom, params);
             return;
         }
-        /* 顶栏对齐笔记侧设置弹层的 .phead：一颗圆形按钮（根页是关闭、子页是返回）+ 标题。
-           根页原来画的是渐变 hero，与笔记侧只有一行「设置」的顶栏不是一套东西。 */
+        /* 顶栏对齐笔记侧卡片弹层的结构（.grip + .pclose）：
+             ① 顶部居中的 38x4dp 把手（.grip）
+             ② 一行标题，右侧一颗圆形关闭按钮（.pclose，32dp 圆、card2 底、发线边）
+           根页与子页的差别只在左侧：子页多一颗返回箭头，根页没有（关闭按钮统一在右上）。
+           原来根页画的是渐变 hero，子页是「‹ + 标题」，两种都不是弹层的长相。 */
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        /* 把手不只是装饰：它是一条拖拽区（上下各扩 14dp 的触控热区，细条本身按不住）。
+           向上拖 → 面板长到全屏；向下拖 → 关闭面板。松手时按位移与速度决定吸附到哪一档。 */
+        View gripBar = new View(this);
+        gripBar.setBackground(Ui.round(this, getColor(R.color.muted), Ui.R_CHIP));
+        LinearLayout gripBox = new LinearLayout(this);
+        gripBox.setOrientation(LinearLayout.VERTICAL);
+        gripBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        gripBox.setPadding(0, dp(10), 0, dp(12));
+        gripBox.addView(gripBar, new LinearLayout.LayoutParams(dp(38), dp(4)));
+        column.addView(gripBox, new LinearLayout.LayoutParams(-1, -2));
+        attachGripDrag(gripBox);
+
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), dp(10), dp(16), dp(6));
+        bar.setPadding(dp(16), 0, dp(10), dp(8));
         boolean root = stack.size() <= 1;
-        Button back = new Button(this);
-        back.setText(root ? "⌄" : "‹");
-        back.setAllCaps(false);
-        Ui.text(back, root ? 20 : 26, getColor(R.color.ink), 1f);
-        Ui.medium(back);
-        back.setMinWidth(0); back.setMinimumWidth(0);
-        back.setMinimumHeight(0);
-        back.setPadding(0, 0, 0, 0);
-        back.setBackground(Ui.ripple(this, Ui.round(this, getColor(R.color.card), Ui.R_CHIP),
-                Ui.R_CHIP, 0x140F7A63));
-        back.setStateListAnimator(null);
-        back.setOnClickListener(view -> { if (root) finish(); else pop(); });
-        bar.addView(back, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        if (!root) {
+            Button back = new Button(this);
+            back.setText("‹");
+            back.setAllCaps(false);
+            Ui.text(back, 24, getColor(R.color.ink), 1f);
+            Ui.medium(back);
+            back.setMinWidth(0); back.setMinimumWidth(0);
+            back.setMinimumHeight(0);
+            back.setPadding(0, 0, dp(8), 0);
+            back.setBackgroundResource(0);
+            back.setStateListAnimator(null);
+            back.setOnClickListener(view -> pop());
+            bar.addView(back, new LinearLayout.LayoutParams(-2, dp(38)));
+        }
         TextView title = new TextView(this);
         title.setText(top.title());
         Ui.text(title, 20, getColor(R.color.ink), 1.2f);
         Ui.medium(title);
         title.setLetterSpacing(.02f);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
-        titleParams.setMarginStart(dp(12));
-        bar.addView(title, titleParams);
-        headerSlot.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button close = new Button(this);
+        close.setText("✕");
+        close.setAllCaps(false);
+        Ui.text(close, 13, getColor(R.color.muted), 1f);
+        close.setMinWidth(0); close.setMinimumWidth(0);
+        close.setMinimumHeight(0);
+        close.setPadding(0, 0, 0, 0);
+        close.setBackground(Ui.ripple(this, Ui.round(this, getColor(R.color.surface_alt), Ui.R_CHIP, 
+                getColor(R.color.hairline), 1), Ui.R_CHIP, 0x140F7A63));
+        close.setStateListAnimator(null);
+        close.setOnClickListener(view -> closeSheet());
+        bar.addView(close, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+
+        headerSlot.addView(column, new LinearLayout.LayoutParams(-1, -2));
     }
 
     /** Push a refresh onto every live page (resume, focus gain, state changes). */
