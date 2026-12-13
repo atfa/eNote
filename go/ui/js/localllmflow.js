@@ -1,7 +1,7 @@
 /* 设置页本机模型：系统文件夹授权、导入进度与试运行。 */
-import { Vue } from './vue.js'
+import { Vue, V } from './vue.js'
 import { S } from './app.js'
-import { api } from './netflow.js'
+import { api, toast } from './netflow.js'
 
 export const local = Vue.reactive({
   status: null,
@@ -71,3 +71,24 @@ export async function importModelFolder(){
   } catch(e){ local.error = e.message }
   finally { local.busy = false; local.importState = null }
 }
+
+/* 润色模型的私有副本：与本机大模型共用同一份权重时（usingShared）不允许删除。
+   eNote 里润色模型优先用 files/polish 私有副本，没有才用笔记侧的 localModelDir。 */
+function polishModelShared() {
+  try { return !!(window.Android && Android.polishModelShared && Android.polishModelShared()); }
+  catch { return false; }
+}
+
+function polishModelBytes() {
+  try { return Number((window.Android && Android.polishModelBytes && Android.polishModelBytes()) || 0); }
+  catch { return 0; }
+}
+
+function removePolishModel() {
+  if (!(window.Android && Android.removePolishModel)) return;
+  const ok = Android.removePolishModel();
+  toast(ok ? '已删除应用内的润色模型副本' : '这份模型与笔记侧共用，不能在这里删除');
+  V.tick++;
+}
+
+export { polishModelShared, polishModelBytes, removePolishModel };

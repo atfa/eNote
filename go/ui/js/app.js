@@ -103,7 +103,7 @@ import { imeAction, imePickTarget, toggleReturn, openA11ySettings,
          row0OpenPicker, row0Choose, row0ResetPicked, row0ResetAll,
          symbolOpenPicker, symbolChoose, symbolRemove, symbolResetPicked,
          returnStateText } from './keyboardflow.js'
-import { testLocal, importModelFolder } from './localllmflow.js'
+import { testLocal, importModelFolder, removePolishModel } from './localllmflow.js'
 /* 设置页「本地 OCR」卡（ocrflow.js）：模型导入。它必须进 window.__enoteActions ——
    blocks.js 里的导入按钮是裸名调用，闸门⑮/① 按导出表解析。 */
 import { importOcrModel } from './ocrflow.js'
@@ -292,6 +292,7 @@ var HOST = setHost({
   quickOpenPicker: quickOpenPicker, quickChoose: quickChoose, quickResetPicked: quickResetPicked,
   setKeyboardFlag: setKeyboardFlag, promptOpen: promptOpen, promptDraft: promptDraft,
   promptSave: promptSave, promptReset: promptReset, askMic: askMic,
+  removePolishModel: removePolishModel,
   dictAdd: dictAdd, dictDelete: dictDelete, dictClear: dictClear,
   clearLearnedWords: clearLearnedWords,
   row0OpenPicker: row0OpenPicker, row0Choose: row0Choose, row0ResetPicked: row0ResetPicked,
@@ -377,7 +378,7 @@ var HOST_KEYS = {
     'setKeyboardFlag'],
   /* sheet:ai 组件根 AiSettingsView（引擎与模型域：大语言模型 / 语音 / OCR），
      含 blocks 闭包里 SettingsSttCard 的 sttDownload / sttRedownload / sttCancel */
-  'sheet:ai': ['S', 'SFORM', 'formInput', 'llmTest', 'saveSettings',
+  'sheet:ai': ['S', 'SFORM', 'formInput', 'llmTest', 'removePolishModel', 'saveSettings',
     'sttCancel', 'sttDownload', 'testLLM', 'toggleAI'],
   /* sheet:featnote 组件根 NoteFeatSheetView（记事本：外观 / 提醒 / 后台 / 采集截图 / 备份 / 用法），
      24 个 key。原 bg.js 与 general.js 并进来后，主题与常驻后台的 key 也住在这里。 */

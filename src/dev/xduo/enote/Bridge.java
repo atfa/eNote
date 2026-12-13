@@ -958,6 +958,27 @@ public class Bridge {
         catch (Throwable t) { Log.w(TAG, "keyboardPalette: " + t); return "[]"; }
     }
 
+    /* ---- 润色模型 ---- */
+
+    @JavascriptInterface
+    public boolean polishModelShared() {
+        try { return io.github.atfa.lazytype.SettingsActivity.polishModelShared(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "polishModelShared: " + t); return false; }
+    }
+
+    @JavascriptInterface
+    public long polishModelBytes() {
+        try { return io.github.atfa.lazytype.SettingsActivity.polishModelBytes(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "polishModelBytes: " + t); return 0; }
+    }
+
+    @JavascriptInterface
+    public boolean removePolishModel() {
+        Log.i(TAG, "js removePolishModel");
+        try { return io.github.atfa.lazytype.SettingsActivity.removePolishModel(EnoteApp.app); }
+        catch (Throwable t) { Log.w(TAG, "removePolishModel: " + t); return false; }
+    }
+
     /* ---- 个人词典 ---- */
 
     @JavascriptInterface

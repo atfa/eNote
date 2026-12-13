@@ -1154,6 +1154,23 @@ public final class SettingsActivity extends Activity {
         if (ime != null) ime.rebuildKeyboard();
     }
 
+    /** 润色模型当前是否用的是笔记侧那份（共用时不允许删除）。 */
+    public static boolean polishModelShared(Context context) {
+        return io.github.atfa.lazytype.PolishModel.usingShared(context);
+    }
+
+    /** 润色模型占用字节数。 */
+    public static long polishModelBytes(Context context) {
+        return io.github.atfa.lazytype.PolishModel.bytes(context);
+    }
+
+    /** 删除应用内的润色模型私有副本；共用笔记侧那份时不动。 */
+    public static boolean removePolishModel(Context context) {
+        if (io.github.atfa.lazytype.PolishModel.usingShared(context)) return false;
+        io.github.atfa.lazytype.PolishModel.remove(context);
+        return true;
+    }
+
     /* ---- 第零排与字母键符号：给 Bridge 用的公开静态入口 ---- */
 
     /** 第零排 10 个槽位，JSON：[{slot,glyph,label,id,custom}]。 */

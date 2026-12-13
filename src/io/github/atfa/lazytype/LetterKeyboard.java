@@ -391,7 +391,9 @@ final class LetterKeyboard extends LinearLayout {
             englishLetter(text.charAt(0));
             return;
         }
-        if (!composition.isEmpty() && !commitRawSpelling()) return;
+        /* 与标点键同一套语义：先把拼音按首选候选提交，再输入这个字符。
+           原来这里是 commitRawSpelling()，从气泡里选一个符号会得到 "nihao「" 这种拼音原文。 */
+        if (!composition.isEmpty()) commitComposition();
         if (englishWord.length() > 0) finishEnglishWord();
         String closing = closesAsPair(text);
         if (closing != null) {
@@ -1155,7 +1157,15 @@ final class LetterKeyboard extends LinearLayout {
             commitRawSpelling();
             return true;
         }
-        return action.text != null && !commitRawSpelling();
+        /* 标点键：与空格同一套语义 —— 先把拼音按首选候选提交，再输出标点。
+           旧实现对任何带文字的键都调 commitRawSpelling()，于是打 nihao 按逗号会输出
+           "nihao，"（拼音原文），用户必须记得先按空格再按逗号。中文输入法里逗号句号
+           是最常按的两个键，这个顺序不该让用户记。 */
+        if (action.text != null) {
+            commitComposition();
+            return false;
+        }
+        return false;
     }
 
     /** One character back: the composed word first, then a pending English prefix, then the editor. */

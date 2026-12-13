@@ -207,5 +207,14 @@ final class PolishModel {
         return names;
     }
 
+    /** 删除应用内的模型副本。共用目录（与笔记侧共享的那份）不动，只删私有副本。 */
+    static void remove(Context context) {
+        if (usingShared(context)) return;
+        File dir = dir(context);
+        File[] files = dir.listFiles();
+        if (files != null) for (File file : files) file.delete();
+        dir.delete();
+    }
+
     private PolishModel() {}
 }

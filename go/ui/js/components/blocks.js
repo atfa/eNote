@@ -12,10 +12,10 @@
    这行注释里；运行时每个组件仍各自注册自己模板里用到的那些。
    components: { Ico, KvRow, OcrReady, StatsHero, StatsLi, StatsNotesCard, StatsRunCard,
                  SettingsOcrCard, SettingsSttCard, SettingsLocalCard } */
-import { Vue } from '../vue.js'
+import { Vue , V } from '../vue.js'
 const { computed, inject, onMounted } = Vue
 import { Ico, KvRow, OcrReady } from './leaf.js'
-import { local, loadLocal, testLocal, importModelFolder } from '../localllmflow.js'
+import { local, loadLocal, testLocal, importModelFolder, polishModelShared, polishModelBytes, removePolishModel } from '../localllmflow.js'
 import { VOICEIMP, importVoiceModel } from '../settingsflow.js'
 import { ocr, importOcrModel, modelDir as ocrModelDir } from '../ocrflow.js'
 
@@ -143,6 +143,9 @@ export const SettingsLocalCard = {
   name: 'SettingsLocalCard',
   components: { KvRow },
   setup(){
+    /* 写操作走宿主 H（闸门①b 认的是 window 上的名字，直接 import 的函数在模板里点得到
+       但闸门看不到）。读操作仍走本模块的 flow 函数。 */
+    const H = inject('H');
     onMounted(loadLocal);
     const st = computed(() => local.status || {});
     const modelText = computed(() => {
@@ -156,7 +159,13 @@ export const SettingsLocalCard = {
       if (s?.state === 'done') return '正在准备模型…';
       return '';
     });
-    return { local, st, modelText, importText, testLocal, importModelFolder };
+    /* 润色模型的私有副本：只有不共用笔记侧那份时才能删。
+       桥是「拉」式接口，computed 里显式读 V.tick 才会在删除后重算。 */
+    const nat = () => V.tick;
+    const polishBytes = computed(() => { nat(); return polishModelBytes(); });
+    const polishShared = computed(() => { nat(); return polishModelShared(); });
+    return { H, local, st, modelText, importText, testLocal, importModelFolder,
+             polishBytes, polishShared };
   },
   template: `
 <kv-row k="本机模型">{{ modelText }}</kv-row>
@@ -164,6 +173,12 @@ export const SettingsLocalCard = {
 <div class="acts">
   <button class="btn pri" type="button" @click="importModelFolder()" :disabled="local.busy">选择模型文件夹</button>
   <button class="btn" type="button" @click="testLocal()" :disabled="local.busy || !st.prepared || !st.available">测试本机回答</button>
+</div>
+<div class="row between" v-if="polishBytes > 0" style="margin-top:var(--s3)">
+  <div style="flex:1;min-width:0"><b>润色模型副本</b>
+    <div class="fhint">{{ polishShared ? '与笔记侧共用同一份，删除请到本机模型目录' : Math.round(polishBytes / 1048576) + ' MB · 键盘的离线润色使用它' }}</div>
+  </div>
+  <button class="btn sm gh" v-if="!polishShared" type="button" @click="H.removePolishModel()">删除</button>
 </div>
 <div class="body" role="status" v-if="local.busy">{{ importText || '正在处理…' }}</div>
 <div class="body" role="status" v-if="local.error || st.error">{{ local.error ? '操作失败：' + local.error : st.error }}</div>
