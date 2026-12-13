@@ -11,7 +11,7 @@ import { relTime } from './timeflow.js'
 /* 步骤 17e：整包赋值的响应式写法。`X = {...}` 对 reactive 对象是换引用，Vue 追踪不到
    （症状：数据换了界面不动）。reassign 在同一个 proxy 上先删键再写键，读侧一个字不用改
    —— reassign 本身留在 app.js，clipflow 里的调用方读的是 app.js 那份。 */
-var CLIP = Vue.reactive({ sel: {}, list: [], loading: false, error: '' });
+var CLIP = Vue.reactive({ sel: {}, picked: {}, autoId: '', list: [], loading: false, error: '' });
 
 function openClip(){ clipSheet(); }
 /** 顶栏 📋：手动把当前剪贴板收进暂存队列（此刻窗口有焦点，系统允许读）。 */
@@ -51,9 +51,20 @@ async function loadClips(){
     var r = await api('/api/clip/list');
     CLIP.list = (r && r.clips) || [];
     S.info.clip = CLIP.list.length;
-    // CLIP.sel 是全局的，只增不减的话「已选 N 条」会把早就处掉的旧 id 也算进去
-    var keep = {};
-    CLIP.list.forEach(function(c){ keep[c.id] = CLIP.sel[c.id] !== undefined ? CLIP.sel[c.id] : true });
+    // CLIP.sel 是全局的，只增不减的话「已选 N 条」会把早就处掉的旧 id 也算进去。
+    // 没见过的条目只勾最近那一条（列表已是 createdAt 倒序，第 0 条即最近一条）：
+    // 用户要逐条挑，整页全选等于替他做完了决定。
+    var keep = {}, auto = '';
+    CLIP.list.forEach(function(c, i){
+      if(CLIP.sel[c.id] !== undefined){ keep[c.id] = CLIP.sel[c.id]; return }
+      keep[c.id] = i === 0;
+      if(i === 0) auto = c.id;
+    });
+    // 页开着的时候又来了新内容：上一条自动勾上、用户没动过的让位给新的最近一条，
+    // 否则会变成两条同时勾着（用户手动勾的那些一律不动）。
+    if(auto && CLIP.autoId && CLIP.autoId !== auto
+       && keep[CLIP.autoId] && !CLIP.picked[CLIP.autoId]) keep[CLIP.autoId] = false;
+    CLIP.autoId = auto;
     CLIP.sel = keep;
     CLIP.loading = false; CLIP.error = '';
     // 步骤 17b：CLIP 是 reactive 的，赋值即重画，不再 sheetPaint() bump tick。
@@ -70,13 +81,15 @@ async function loadClips(){
     return Promise.resolve();
   }
 }
-function clipPick(id, el){
+function clipPick(id){
   // 步骤 17b：这一行就是全部。CLIP 是 reactive 的，勾选一条只重画那一条与底部计数，
   // 不用 sheetPaint() 把整个弹层的所有 computed 全失效一遍（那正是 live() 时代的做法）。
+  CLIP.picked[id] = true;
   CLIP.sel[id] = !CLIP.sel[id];
 }
 function clipSelAll(v){
-  Object.keys(CLIP.sel).forEach(function(k){ CLIP.sel[k]=v; });
+  Object.keys(CLIP.sel).forEach(function(k){ CLIP.picked[k] = true; CLIP.sel[k]=v });
+  CLIP.autoId = '';
   // 计数与按钮文案都是 computed，读的是同一个 reactive 对象，赋值即更新
 }
 function clipSelected(){
@@ -95,12 +108,12 @@ async function clipRemove(ids){
   try{
     var r = await api('/api/clip/remove', {ids:ids});
     if(r && r.ok === false) return toast('删除失败: '+(r.error||''));
-    ids.forEach(function(id){ delete CLIP.sel[id]; });
+    ids.forEach(function(id){ delete CLIP.sel[id]; delete CLIP.picked[id]; if(CLIP.autoId === id) CLIP.autoId = ''; });
     toast('已删除 '+ids.length+' 条');
     if(window.Android && Android.clipSync) Android.clipSync();
     loadClips();
     refresh(true);
-  }catch(e){ toast('删除失败'); }
+  }catch(e){ toast('删除失败' + (e && e.message ? '：' + e.message : '')); }
 }
 /* mode: merge = 合并一条送 LLM；split = 各存一条送 LLM；raw = 各存一条原样不调 LLM。
    #clipParseBtn 沿用 split 语义（真机夹具按这个 id 验「已入队解析 N 条」），
@@ -123,7 +136,7 @@ async function clipParse(mode){
     return;
   }
   toast(mode === 'raw' ? '已存 '+r.parsed+' 条笔记' : '已入队解析 '+r.parsed+' 条');
-  CLIP.sel = {};
+  CLIP.sel = {}; CLIP.picked = {}; CLIP.autoId = '';
   if(window.Android && Android.clipSync) Android.clipSync();
   closeSheet();
   refresh();

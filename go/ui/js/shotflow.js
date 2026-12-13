@@ -13,7 +13,7 @@ import { Vue } from './vue.js'   /* 步骤 30：CLIP 搬去 clipflow.js；遗留
    截图和笔记附件在应用内都是「一张图」，没必要两套渲染器。
    直接从 sheetflow.js 拿 subSheetVue（同 filesflow.js 拿 pageSheetVue 的做法），
    不绕 app.js：循环依赖契约要求本模块只在函数体里读 app.js，这里走的是它自己的模块。 */
-import { subSheetVue } from './sheetflow.js'
+import { subSheetVue, closeSubSheet } from './sheetflow.js'
 import { attachmentPreview } from './filesflow.js'
 import { S, tab, dialog, closeSheet, pageSheetVue, setTab, refresh, paneDirty, statsNow } from './app.js'
 import { esc } from './domutil.js'
@@ -24,7 +24,10 @@ var SHOTFLAGS = Vue.reactive({ v: null });    // {enabled, granted, folders:n, w
 /* 步骤 17d：截图页的四份状态收进一个 reactive 对象（同 17b CLIP / 17c FOLD）。
    SHOTFLAGS.v 不进来：它是 Android.shotFlags() 的整包返回，读它的是「我的」页（还没迁），
    整对象 reactive 化要连 shotFlags() 的回调一起动，留到 stats 那片。 */
-var SHOTS = Vue.reactive({ sel: {}, list: [], loading: false, error: '' });
+var SHOTS = Vue.reactive({ sel: {}, picked: {}, autoId: '', list: [], loading: false, error: '' });
+/* 预览层「删除」的两步确认：存待确认那张的 id（空串 = 没在确认）。
+   放在模块状态而不是组件里：翻页/换图要能把它作废，而且真机用例要能读到它。 */
+var SHOTDEL = Vue.reactive({ id: '' });
 // 暂存区里被勾选的截图 id / /api/shots/list 的结果（sheet 用）
 /* 步骤 17c：文件夹页的三份状态收进一个 reactive 对象（同 17b 的 CLIP）。
    勾中集合是「整体替换 + 逐键改」两种写法都有，所以整对象 reactive，逐键改也能被追踪。 */
@@ -96,8 +99,19 @@ async function loadShots(){
     var r = await api('/api/shots/list');
     SHOTS.list = (r && r.shots) || [];
     if(S.info) S.info.shot = SHOTS.list.length;
-    var keep = {};
-    SHOTS.list.forEach(function(x){ keep[x.id] = SHOTS.sel[x.id] !== undefined ? SHOTS.sel[x.id] : true });
+    // 没见过的条目只勾最新那一条（列表已是 DateAdded 倒序，第 0 条即最新）：
+    // 用户要逐张挑，整页全选等于替他做完了决定。
+    var keep = {}, auto = '';
+    SHOTS.list.forEach(function(x, i){
+      if(SHOTS.sel[x.id] !== undefined){ keep[x.id] = SHOTS.sel[x.id]; return }
+      keep[x.id] = i === 0;
+      if(i === 0) auto = x.id;
+    });
+    // 页开着时又来了新截图：上一条自动勾上、用户没动过的让位给新的最新一张，
+    // 否则会变成两张同时勾着（用户手动勾的那些一律不动）。
+    if(auto && SHOTS.autoId && SHOTS.autoId !== auto
+       && keep[SHOTS.autoId] && !SHOTS.picked[SHOTS.autoId]) keep[SHOTS.autoId] = false;
+    SHOTS.autoId = auto;
     SHOTS.sel = keep;
     SHOTS.loading = false; SHOTS.error = '';
     return Promise.resolve();   /* 步骤 17d：SHOTS 是 reactive，Vue 自己重画 */
@@ -114,23 +128,89 @@ function fmtClock(sec){
 /* 勾选只认右下角那个圆勾（.shotck 上的 @click.stop）；缩略图本体归预览。
    以前整张卡片都是「切选中」，想看清一张图只能先勾上再猜，现在两个动作各回各位。 */
 function shotPick(id){
+  SHOTS.picked[id] = true;
   SHOTS.sel[id] = !SHOTS.sel[id];   /* 步骤 17d：class 由 computed 重算，不用 bump tick */
 }
 /* 点缩略图 = 预览这张截图。开在第二层弹层（subSheetVue）而不是主层：主层的截图列表
    不拆不重建，关掉预览停在原来的滚动位置，也不会因为重新 loadShots() 闪一次「加载中…」。
    （主层那条路是笔记附件预览在用的，它需要 onBack 把返回接回详情页；这里用不着。） */
 function shotPreview(id){
-  var x = SHOTS.list.filter(function(v){ return v.id === id })[0];
-  if(!x) return toast('截图已不在暂存区');
-  attachmentPreview.value = {
-    kind: 'image', id: id, mime: x.mime || 'image/jpeg',
-    name: x.name || '截图', role: '', typeLabel: '图片', sizeLabel: '',
-    src: '/shotimg?id=' + encodeURIComponent(id), native: false
-  };
+  if(shotPreviewIndexOfId(id) < 0) return toast('截图已不在暂存区');
+  setShotPreview(shotPreviewIndexOfId(id));
   return subSheetVue('attachmentPreview', true, 'attachment-preview');
 }
+function shotPreviewIndexOfId(id){
+  for(var i = 0; i < SHOTS.list.length; i++) if(SHOTS.list[i].id === id) return i;
+  return -1;
+}
+/* 预览层当前这张的展示数据。shot:true 是「这一层要额外画出翻页与三个操作按钮」的标记，
+   笔记附件的预览不带它，两处共用一个组件也不会多出截图专属的按钮。
+   prevSrc / nextSrc 给 ImagePager 画相邻两张：列表最新在前，所以 prev 是更新的一张、
+   next 是更旧的一张。没有邻居就是空串，轨道那一侧不渲染、拖动时带阻尼回弹。 */
+function shotSrc(id){ return '/shotimg?id=' + encodeURIComponent(id) }
+function setShotPreview(index){
+  var list = SHOTS.list;
+  var x = list[index];
+  if(!x) return false;
+  SHOTDEL.id = '';          // 换了图，上一张的删除待确认作废
+  attachmentPreview.value = {
+    kind: 'image', id: x.id, mime: x.mime || 'image/jpeg',
+    name: x.name || '截图', role: '', typeLabel: '图片', sizeLabel: '',
+    src: shotSrc(x.id), native: false, shot: true,
+    prevSrc: index > 0 ? shotSrc(list[index - 1].id) : '',
+    nextSrc: index + 1 < list.length ? shotSrc(list[index + 1].id) : ''
+  };
+  return true;
+}
+function shotPreviewIndex(){
+  var cur = attachmentPreview.value;
+  if(!cur || !cur.shot) return -1;
+  return shotPreviewIndexOfId(cur.id);
+}
+/* 左右滑动的落点：列表已是「最新在前」，dir=1 是往左滑（看下一张 = 更旧的一张）。
+   到底了就给一句话，不然用户会以为是手势没识别。 */
+function shotPreviewNav(dir){
+  var i = shotPreviewIndex();
+  if(i < 0) return;
+  var j = i + (dir < 0 ? -1 : 1);
+  if(j < 0) return toast('已经是第一张');
+  if(j >= SHOTS.list.length) return toast('已经是最后一张');
+  setShotPreview(j);
+}
+function shotPreviewPick(on){
+  var cur = attachmentPreview.value;
+  if(!cur || !cur.shot) return;
+  SHOTS.picked[cur.id] = true;
+  SHOTS.sel[cur.id] = !!on;
+}
+/* 待确认的取消：点「确认」以外任何地方都回到「删除」。
+   views/attachment-preview.js 在 armed 期间挂一个 document 级 pointerdown 来调它。 */
+function shotPreviewDisarm(){ SHOTDEL.id = '' }
+/* 预览层的「删除」是两步：第一下只把这张标成待删（按钮变成确认），
+   第二下才真删 —— 这一步不可恢复，而按钮就在原来手指的位置上，
+   一下点就把图删了太容易误触。删完把预览停到原位置的邻居上；删光了就关掉预览层。 */
+async function shotPreviewDelete(){
+  var cur = attachmentPreview.value;
+  if(!cur || !cur.shot) return;
+  if(SHOTDEL.id !== cur.id){ SHOTDEL.id = cur.id; return }
+  SHOTDEL.id = '';
+  var i = shotPreviewIndex(), id = cur.id;
+  try{
+    var r = await api('/api/shots/remove', {ids: [id]});
+    if(r && r.ok === false) return toast('删除失败: ' + (r.error || ''));
+  }catch(e){ return toast('删除失败' + (e && e.message ? '：' + e.message : '')) }
+  delete SHOTS.sel[id];
+  delete SHOTS.picked[id];
+  if(SHOTS.autoId === id) SHOTS.autoId = '';
+  await loadShots();
+  refresh(true);
+  toast('已删除');
+  if(!SHOTS.list.length){ closeSubSheet(); return }
+  setShotPreview(Math.min(i, SHOTS.list.length - 1));
+}
 function shotSelAll(on){
-  SHOTS.list.forEach(function(x){ SHOTS.sel[x.id] = !!on });
+  SHOTS.list.forEach(function(x){ SHOTS.picked[x.id] = true; SHOTS.sel[x.id] = !!on });
+  SHOTS.autoId = '';
 }
 /* 步骤 22 删掉 syncShotBtns(n)：它是字符串渲染器时代「命令式改按钮」的那笔 ——
    一张时只留「创建笔记」（用户反馈：一张时「合并」与「各存」是同一件事）。
@@ -206,7 +286,7 @@ window.shotsImported = function(res){
     return;
   }
   var staged = shotPicked().map(function(x){ return x.id });
-  SHOTS.sel = {};
+  SHOTS.sel = {}; SHOTS.picked = {}; SHOTS.autoId = '';
   Promise.resolve(staged.length ? api('/api/shots/remove', {ids: staged}) : null)
     .catch(function(){}).then(function(){
       closeSheet();
@@ -255,7 +335,7 @@ async function shotIgnoreSel(){
   if(!picks.length) return toast('先勾选要忽略的截图');
   var ids = picks.map(function(x){ return x.id });
   await api('/api/shots/ignore', {ids: ids});
-  SHOTS.sel = {};
+  SHOTS.sel = {}; SHOTS.picked = {}; SHOTS.autoId = '';
   loadShots();
   refresh();
   toast('已忽略 ' + ids.length + ' 张，以后不再提醒');
@@ -387,7 +467,7 @@ async function clearShots(){
       api('/api/shots/list').then(function(r){
         var ids = ((r && r.shots) || []).map(function(x){ return x.id });
         return api('/api/shots/remove', {ids: ids});
-      }).then(function(){ SHOTS.sel = {}; refresh(); toast('已清空截图暂存') });
+      }).then(function(){ SHOTS.sel = {}; SHOTS.picked = {}; SHOTS.autoId = ''; refresh(); toast('已清空截图暂存') });
     }
   });
 }
@@ -395,8 +475,10 @@ async function clearShots(){
 /* 步骤 29：app.js 把下面这些名字挂进 HOST / HOST_KEYS / 探针缝，views 通过 H.xxx 读它们。
    模块内部互相调用的（shotTimer / shotPicked / runImportShots / waitShotsDone /
    keepShotsLight / loadFolders）也一并导出，闸门⑩ 的「定义了没人用」才看得见引用侧。 */
-export { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, shotFlags, shotGo, shotSetup, askShotPerm,
-  shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, shotPicked, doImportShots, runImportShots,
+export { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, SHOTDEL, shotFlags, shotGo, shotSetup, askShotPerm,
+  shotSheet, fmtClock, shotPick, shotPreview, shotPreviewNav, shotPreviewPick, shotPreviewDelete,
+  shotPreviewDisarm,
+  shotSelAll, shotPicked, doImportShots, runImportShots,
   shotOverlay, shotOvlSub, waitShotsDone, keepShotsLight, folderSheet, loadFolders,
   folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter, folderSave,
   shotIntroOnce, scanShotsNow, rescanShots,

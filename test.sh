@@ -779,6 +779,19 @@ else
   say "  跳过（没有 node）"
 fi
 
+step "ui: 整理页默认勾选与截图预览翻页的动态门禁"
+# 静态闸门㉙ 只看得到「load 里写了 newest 游标」；列表顺序、已存在勾选的沿用、空列表这几种
+# 输入算出来的 sel 是什么，只有真跑一遍 loadClips / loadShots 才知道。同理，左右滑动
+# 到底给出 +1 还是 -1、位移太小时算不算翻页，只有真喂 pointer 事件才知道。
+if command -v node >/dev/null 2>&1; then
+  node --experimental-vm-modules --test "$HERE/tools/selection_test.js" 2>&1 | sed 's/^/  /' \
+    || fail "整理页默认勾选动态门禁失败"
+  node --experimental-vm-modules --test "$HERE/tools/preview_swipe_test.js" 2>&1 | sed 's/^/  /' \
+    || fail "截图预览翻页与三按钮动态门禁失败"
+else
+  say "  跳过（没有 node）"
+fi
+
 step "P6.5 常驻后台（前台服务 + 标准电池优化）"
 am_start "$ACTIVITY" "--es hook keepalive --es arg on"
 n=0
@@ -1667,15 +1680,17 @@ NT=$(readtlog | wc -l)
   var tList=await poll(function(){ return (__enote.state.shotList||[]).length>0 && document.querySelectorAll(".shotitem").length>0 },40,250);
   L("tList="+tList);
   await (async function(){
-    __enote.state.shotSel={};
+    // 不在这里清 shotSel：开页默认勾选就是本用例要断言的东西（只勾最新那一张）。
     // 步骤 8：正向断言截图页真的由 Vue 挂载（同文件夹页：只看 DOM 分不出谁画的）
     L("isvue="+(__enote.vue.isVueSheet("shots")?1:0));
     L("mounted="+(__enote.vue.sheets.shots?1:0));
     L("n1_go="+(q("#shotGo")?q("#shotGo").textContent:"?"));
     L("n1_split="+(q("#shotSplit")?getComputedStyle(q("#shotSplit")).display:"?"));
     L("n1_raw="+(q("#shotRaw")?getComputedStyle(q("#shotRaw")).display:"?"));
-    // shotPick 在 Vue 路径返回 sheetPaint() 的 Promise：不 await 就读，读到的是上一帧
-    await shotPick(__enote.state.shotList[0].id);
+    // 开页默认只勾最新一张：只有一张时它就是那张，所以这里已经勾着（1 张已选）。
+    L("n1_on="+document.querySelectorAll(".shotitem.on").length);
+    L("n1_foot="+(q("#shotFoot")?q("#shotFoot").textContent.replace(/\s+/g," "):"?"));
+    await shotPick(__enote.state.shotList[0].id);   // 点它 = 取消那唯一的勾选
     L("n2_go="+(q("#shotGo")?q("#shotGo").textContent:"?"));
     L("n2_on="+document.querySelectorAll(".shotitem.on").length);
     L("n2_foot="+(q("#shotFoot")?q("#shotFoot").textContent.replace(/\s+/g," "):"?"));
@@ -1704,9 +1719,14 @@ assert val("n1_raw") == "none", "一张时不该出现「原样存」"
 # 而签名测试与静态闸门全绿。
 assert val("isvue") == "1", "截图页没走 Vue 路径（isVueSheet(shots) 为假）"
 assert val("mounted") == "1", "截图页的 Vue 应用没挂载（__enote.vue.sheets.shots 为空）"
-assert val("n2_on") == "1", "勾选之后 .shotitem.on 没变（响应式链断了）"
-assert re.match(r"^1 张已选 · 共 \d+ 张$", val("n2_foot")), "勾选后计数条没实时更新: %r" % val("n2_foot")
-print("  ok (一张只有「创建笔记」，勾选后文案不变；Vue 挂载、勾选与计数实时生效)")
+# 默认只勾最新一张：只有一张时开页就是 1 张已选（以前默认全选，只有一张时也看不出区别，
+# 所以这条只钉住「勾选与计数联动」，全选/让位的语义在剪贴板页那一段与
+# tools/selection_test.js 里钉）。
+assert val("n1_on") == "1", "开页没勾上那唯一一张（n1_on=%s）" % val("n1_on")
+assert re.match(r"^1 张已选 · 共 \d+ 张$", val("n1_foot")), "开页计数条不对: %r" % val("n1_foot")
+assert val("n2_on") == "0", "取消勾选之后 .shotitem.on 没变（响应式链断了）"
+assert re.match(r"^0 张已选 · 共 \d+ 张$", val("n2_foot")), "取消勾选后计数条没实时更新: %r" % val("n2_foot")
+print("  ok (一张只有「创建笔记」，开页默认勾上、取消后计数归零；Vue 挂载与勾选联动生效)")
 PYONE
 api_post shots/remove "{\"ids\":$(api_get shots/list | "$PY" -c 'import json,sys; print(json.dumps([x["id"] for x in json.load(sys.stdin)["shots"] if x["name"]=="one-shot.png"]))')}" >/dev/null
 asroot_global "rm -f '$EXT/one-shot.png' '$DATA/enote/.devmode'"
@@ -1787,8 +1807,8 @@ js = r'''(async function(){
     L("n="+q().length);
     // 夹具没到位（列表空）→ 断言全空跑，python 侧判红
     if(!q().length){ L("skip=no-items"); L("done=1"); return }
-    // 冻结语义：clipSel 首次见到某 id 默认**选中**（keep[id] = clipSel[id] !== undefined
-    // ? clipSel[id] : true），所以刚开页是全选，不是全不选。
+    // 默认只勾最近一条：clipSel 首次见到某 id 时只给列表第 0 条（服务端已倒序）置 true，
+    // 其余置 false，所以刚开页是「已选 1 条」，不是全选。
     var on0=on();
     L("on0="+on0); L("foot0="+foot()); L("pri0="+pri());
     /* 显式字段断言（§9.17 审计「不要只断言数量」，步骤 14 收 kind 这一半）：
@@ -1814,11 +1834,12 @@ js = r'''(async function(){
     L("fbtnWrap="+(fbtns.length?getComputedStyle(fbtns[0].parentNode).flexWrap:""));
     L("fbtnText="+fbtns.map(function(b){ return (b.textContent||"").replace(/\s+/g,"") }).join("|"));
     panel.style.width=pw0;
-    item(0).click();                      // 真点击一条：勾选 + 计数 + 按钮文案三处同步动
+    item(0).click();                      // 真点击最近那一条：取消它 → 计数归零、按钮文案收敛
     // 目标状态：勾选数真的离开初始值（@click 落到 clipPick 且重绘了）。
     var tPick=await poll(function(){ return on()!==on0 },30,200);
     L("tPick="+tPick); L("on1="+on());
  L("foot1="+foot()); L("pri1="+pri());
+    item(0).click();                      // 再点回来：恢复「只有最近一条被勾选」这个初始态
     top()[1].click();                     // 全不选
     // 目标状态：勾选数归零。
     var tNone=await poll(function(){ return on()===0 },30,200);
@@ -1911,10 +1932,10 @@ assert d.get("isvue") == "1" and d.get("mounted") == "1", \
   "剪贴板页没走 Vue（isvue=%s mounted=%s）：这一遍比的是遗留路径" % (d.get("isvue"), d.get("mounted"))
 n = int(d.get("n", 0))
 assert n >= 2, "剪贴板页没条目（n=%s）：夹具没到位，这一遍是空跑" % d.get("n")
-assert int(d.get("on0", 0)) == n, "开页应默认全选中（on0=%s n=%s）：clipSel 的「首次见到默认选中」是冻结语义" % (d.get("on0"), n)
-assert d.get("foot0") == "%s条已选·共%s条" % (n, n), "开页计数条不对（实际 %r）" % d.get("foot0")
-assert d.get("pri0") == ("合并成一条笔记" if n > 1 else "创建笔记"), \
-  "开页主按钮文案不对（实际 %r，n=%s）" % (d.get("pri0"), n)
+assert int(d.get("on0", -1)) == 1, "开页应只默认勾选最近一条（on0=%s n=%s）：全选等于替用户做完决定" % (d.get("on0"), n)
+assert d.get("foot0") == "1条已选·共%s条" % n, "开页计数条不对（实际 %r）" % d.get("foot0")
+assert d.get("pri0") == "创建笔记", \
+  "开页只选 1 条时主按钮应是「创建笔记」（实际 %r）" % d.get("pri0")
 # 显式字段断言（步骤 14 收 §9.17 审计的 kind 那一半）：kind 决定画的是文本预览
 # （.cliprev）还是缩略图（.climthumb），meta 里必须带来源 app。只数 .clipitem 条数时
 # 三条夹具全画成缩略图也照样绿。
@@ -1937,10 +1958,9 @@ assert "1" not in (d.get("fbtnClip") or "1,1,1").split(","), \
   "260px 面板下底部按钮文字被裁（scrollWidth > clientWidth，实际 %s）：按钮不许缩到比自己的文字还窄" % d.get("fbtnClip")
 assert d.get("fbtnWrap") == "wrap", \
   "底部按钮行没允许换行（flex-wrap=%r）：挤不下时只能裁字" % d.get("fbtnWrap")
-assert int(d.get("on1", -1)) == n - 1, "点一条应取消那一条（on1=%s n=%s）：响应式链断了" % (d.get("on1"), n)
-assert d.get("foot1") == "%s条已选·共%s条" % (n - 1, n), "点一条后计数没动（实际 %r）" % d.get("foot1")
-assert d.get("pri1") == ("合并成一条笔记" if n - 1 > 1 else "创建笔记"), \
-  "选 %s 条时主按钮文案不对（实际 %r）" % (n - 1, d.get("pri1"))
+assert int(d.get("on1", -1)) == 0, "点唯一勾选的那条应取消它（on1=%s）：响应式链断了" % d.get("on1")
+assert d.get("foot1") == "0条已选·共%s条" % n, "点一条后计数没动（实际 %r）" % d.get("foot1")
+assert d.get("pri1") == "创建笔记", "只选 0 条时主按钮应是「创建笔记」（实际 %r）" % d.get("pri1")
 assert d.get("on2") == "0", "全不选后应一个不剩（on2=%s）" % d.get("on2")
 assert d.get("foot2") == "0条已选·共%s条" % n, "全不选后计数条不对（实际 %r）" % d.get("foot2")
 assert d.get("pri2") == "创建笔记", "只选 0 条时主按钮应是「创建笔记」（实际 %r）" % d.get("pri2")
@@ -2053,7 +2073,7 @@ js = r'''(async function(){
     L("n="+q().length);
     if(!q().length){ L("skip=no-items"); L("done=1"); return }
     document.querySelector("#sheet #clipSelAll").click();
-    // 目标状态：全选到位（clipSel 首次见到默认选中，这条把语义钉住）。
+    // 全选到位（clipSel 默认只勾最近一条，所以这一步是显式动作，不是开页白送的）。
     var tAll=await poll(function(){ var n=q().length; return n>0 && on()===n },30,200);
     L("tAll="+tAll); L("on="+on());
     L("notes0="+had0.length);
@@ -2550,20 +2570,93 @@ js = r'''(async function(){
     if(!q().length){ L("skip=no-items"); L("done=1"); return }
     L("item0="+(sitem(0)?"found":"no"));
     L("id0="+((E.state.shotList[0]||{}).id||""));
-    L("on0="+on()); L("foot0="+foot());
+    // 开页只默认勾最新一张（第 0 张）：先断言这个初始态，再拿它当后续点击的基准。
+    var on0=on();
+    L("on0="+on0); L("foot0="+foot());
     // 1) 点缩略图本体 → 开预览层，且一个勾选都不许动。
     simg(0).click();
-    var tPrev=await poll(function(){ return !!document.querySelector("#subsheet .attachment-preview img") },30,200);
+    // 当前那张要看 .imgslide.cur 里的 img：翻页之后轨道上还有邻居的 img，
+    // 直接用 .attachment-preview img 会读到前一张（那是滑出去的那张）。
+    var curImg=function(){ var e=document.querySelector("#subsheet .imgslide.cur img");
+      return e?e.getAttribute("src"):"" };
+    var tPrev=await poll(function(){ return !!curImg() },30,200);
     L("tPrev="+tPrev);
-    L("prevSrc="+((document.querySelector("#subsheet .attachment-preview img")||{}).getAttribute("src")||""));
+    L("prevSrc="+curImg());
     L("onAfterPrev="+on());
+    /* 预览层底部的三按钮（左到右：删除 / 选择 / 不选）：id 与顺序都要在，
+       顺序反了用户会误点删除。 */
+    var acts=document.querySelectorAll("#subsheet .attachment-preview .shotacts .sa");
+    L("actN="+acts.length);
+    L("actIds="+[].map.call(acts, function(b){ return b.id }).join(","));
+    L("actText="+[].map.call(acts, function(b){ return (b.textContent||"").replace(/\s+/g,"") }).join(","));
+    L("actPick="+(acts[1]?acts[1].className:""));
+    // 闭页前当前这张是开页自动勾上的，右上角应带绿色角标。
+    var curId=((E.state.shotList||[])[0]||{}).id||"";
+    L("badge0="+(document.querySelector("#subsheet .attachment-preview .shotpick")?1:0));
+    // 中间按钮点一次：已选 → 取消（双向切换），角标跟着消失。
+    document.querySelector("#subsheet #shotPrevPick").click();
+    var tToggleOff=await poll(function(){ return !E.state.shotSel[curId] },30,200);
+    L("tToggleOff="+tToggleOff);
+    L("selAfterToggleOff="+(E.state.shotSel[curId]?1:0));
+    L("badgeOff="+(document.querySelector("#subsheet .attachment-preview .shotpick")?1:0));
+    // 再点一次：未选 → 选中。
+    document.querySelector("#subsheet #shotPrevPick").click();
+    var tToggleOn=await poll(function(){ return !!E.state.shotSel[curId] },30,200);
+    L("tToggleOn="+tToggleOn);
+    L("selAfterToggleOn="+(E.state.shotSel[curId]?1:0));
+    L("badgeOn="+(document.querySelector("#subsheet .attachment-preview .shotpick")?1:0));
+    // 「不选」显式取消，角标同样要消失。
+    document.querySelector("#subsheet #shotPrevNone").click();
+    var tNone=await poll(function(){ return !E.state.shotSel[curId] },30,200);
+    L("tPrevNone="+tNone);
+    L("prevNoneSel="+(E.state.shotSel[curId]?1:0));
+    L("badgeNone="+(document.querySelector("#subsheet .attachment-preview .shotpick")?1:0));
+    // 恢复成选中（直接调函数：这一支同时验「入口挂得住」，真点击已在上面两条验过）。
+    shotPreviewPick(true);
+    // 删除入口也要挂得住：这里只验函数存在（真删会把夹具删掉，后面的计数断言就没对象了）。
+    L("delFn="+(typeof shotPreviewDelete));
+    // 删除按钮的两步确认：第一下只变成「确认」，不真删。
+    var delBtn=document.querySelector("#subsheet #shotPrevDel");
+    L("delText0="+(delBtn.textContent||"").replace(/\s+/g,""));
+    delBtn.click();
+    var tArm=await poll(function(){ return (delBtn.textContent||"").indexOf("确认")>=0 },30,200);
+    L("tArm="+tArm);
+    L("delTextArm="+(delBtn.textContent||"").replace(/\s+/g,""));
+    L("delArmedCls="+(delBtn.className||""));
+    L("stillThere="+(E.state.shotList||[]).some(function(x){ return x.id===curId })?1:0);
+    L("nAfterArm="+(E.state.shotList||[]).length);
+    // 点「确认」以外的地方（这里点「不选」）要撤回成「删除」，不能用一次点击删掉。
+    document.querySelector("#subsheet #shotPrevNone").click();
+    var tOff=await poll(function(){ return (document.querySelector("#subsheet #shotPrevDel").textContent||"").indexOf("确认")<0 },30,200);
+    L("tDisarm="+tOff);
+    L("delTextAfterOutside="+(document.querySelector("#subsheet #shotPrevDel").textContent||"").replace(/\s+/g,""));
+    L("stillThere2="+(E.state.shotList||[]).some(function(x){ return x.id===curId })?1:0);
+    // 作废：翻到下一张再回来，按钮应回到「删除」，不残留待确认。
+    document.querySelector("#subsheet #shotPrevDel").click();
+    await poll(function(){ return (document.querySelector("#subsheet #shotPrevDel").textContent||"").indexOf("确认")>=0 },30,200);
+    shotPreviewNav(1);
+    await sleep(300);
+    shotPreviewNav(-1);
+    await sleep(300);
+    L("delTextAfterNav="+(document.querySelector("#subsheet #shotPrevDel").textContent||"").replace(/\s+/g,""));
+    var tPick=await poll(function(){ return !!E.state.shotSel[curId] },30,200);
+    L("tPrevPick="+tPick);
+    L("prevPickSel="+(E.state.shotSel[curId]?1:0));
+    // 翻页：往左滑 → 看下一张（更旧的一张），当前那张的 src 必须真的变。
+    var src0=curImg();
+    shotPreviewNav(1);
+    var tNav=await poll(function(){ var s=curImg(); return s && s!==src0 },30,200);
+    L("tNav="+tNav);
+    L("navChanged="+(curImg()!==src0?1:0));
+    shotPreviewNav(-1);
+    await sleep(300);
     document.querySelector("#subsheet .pclose").click();               // 真点关闭，不直接调函数
     var tPrevGone=await poll(function(){ return !document.querySelector("#subsheet") },30,200);
     L("tPrevGone="+tPrevGone);
-    // 2) 点右下角圆勾 → 只改选中，不开预览。
+    // 2) 点右下角圆勾 → 只改选中，不开预览。开页已经勾着最新一张，这一下是取消它。
     sck(0).click();                      // 真点击：证明 @click.stop 真的绑上了
-    // 目标状态：至少一行带 on（点击真的落到 shotPick 并重绘）。
-    var tPick=await poll(function(){ return on()>=1 },30,200);
+    // 目标状态：勾选数真的离开初始值（点击落到 shotPick 并重绘了）。
+    var tPick=await poll(function(){ return on()!==on0 },30,200);
     L("tPick="+tPick); L("on1="+on());
     L("prevAfterPick="+(document.querySelector("#subsheet")?1:0));
  L("foot1="+foot());
@@ -2575,7 +2668,7 @@ js = r'''(async function(){
     var tNone=await poll(function(){ return on()===0 },30,200);
     L("tNone="+tNone); L("on3="+on());
  L("foot3="+foot());
-    sck(0).click();                       // 只选 1 张：三个导入按钮塌成
+    sck(0).click();                       // 再勾回最新那一张（开页默认只勾它）
     // 目标状态：勾选数恰好 1（按钮收敛这条断言的前提）。
     var tOne=await poll(function(){ return on()===1 },30,200);
     L("tOne="+tOne);
@@ -2658,15 +2751,55 @@ assert n >= 2, "截图页没卡片（n=%s）：夹具没到位，这一遍是空
 # 稳定 id 定位（步骤 14）：找不到 shotitem-<id> 就是模板的 :id 断了，本用例在点空气。
 assert d.get("item0") == "found", \
   "稳定 id shotitem-<id> 找不到那一张（id0=%s）：模板的 :id 断了，本用例在点空气" % d.get("id0")
+assert d.get("on0") == "1", "开页应只默认勾最新一张（on0=%s n=%s）：全选等于替用户做完决定" % (d.get("on0"), d.get("n"))
+assert d.get("foot0") == "1张已选·共%s张" % d.get("n"), "开页计数条不对（实际 %r）" % d.get("foot0")
 assert d.get("tPrev") != "-1", "点缩略图没开出预览层：@click 没绑上 shotPreview，或预览没落在 #subsheet 里"
 assert d.get("prevSrc") == "/shotimg?id=" + d.get("id0"), \
   "预览层显示的不是点的那一张（src=%r，期望 /shotimg?id=%s）" % (d.get("prevSrc"), d.get("id0"))
 assert d.get("onAfterPrev") == d.get("on0"), \
   "点缩略图预览时顺手改了勾选数（%s → %s）：预览应当不碰选中态" % (d.get("on0"), d.get("onAfterPrev"))
 assert d.get("tPrevGone") != "-1", "预览层的 ✕ 没关掉它（#subsheet 一直在）"
-assert d.get("on1") != d.get("on0"), "点圆勾后勾选数没变（%s → %s）：响应式链断了" % (d.get("on0"), d.get("on1"))
+# 预览层底部的三按钮（左到右）：删除 / 选择 / 不选。id 与顺序都是契约：
+# 顺序反了用户会误点删除，id 换了就是端到端夹具与 CSS 静默失联。
+assert d.get("actN") == "3", "预览层底部不是三个按钮（actN=%s）" % d.get("actN")
+assert d.get("actIds") == "shotPrevDel,shotPrevPick,shotPrevNone", \
+  "预览层底部按钮的顺序不对（实际 %r，应为删除/选择/不选）" % d.get("actIds")
+assert d.get("actText") == "删除,取消选择,不选", \
+  "预览层底部按钮的文案不对（实际 %r）：开页那张默认已选，中间按钮应是「取消选择」" % d.get("actText")
+assert "on" in (d.get("actPick") or ""), \
+  "开页时中间按钮没进入选中态（class=%r）" % d.get("actPick")
+assert d.get("badge0") == "1", "已选中的那张右上角没有绿色角标"
+assert int(d.get("tToggleOff", -1)) >= 0, "已选中的那张再点中间按钮没取消（tToggleOff=%s）" % d.get("tToggleOff")
+assert d.get("selAfterToggleOff") == "0", "再点一次没取消选择（selAfterToggleOff=%s）" % d.get("selAfterToggleOff")
+assert d.get("badgeOff") == "0", "取消选择之后角标还在"
+assert int(d.get("tToggleOn", -1)) >= 0, "未选中的那张点中间按钮没选中（tToggleOn=%s）" % d.get("tToggleOn")
+assert d.get("selAfterToggleOn") == "1", "再点一次没重新选中（selAfterToggleOn=%s）" % d.get("selAfterToggleOn")
+assert d.get("badgeOn") == "1", "选中之后右上角没出现绿色角标"
+assert int(d.get("tPrevNone", -1)) >= 0, "预览层的「不选」没取消当前这张（tPrevNone=%s）" % d.get("tPrevNone")
+assert d.get("prevNoneSel") == "0", "点了「不选」但当前这张还勾着（prevNoneSel=%s）" % d.get("prevNoneSel")
+assert d.get("badgeNone") == "0", "点了「不选」之后角标还在"
+assert int(d.get("tPrevPick", -1)) >= 0, "预览层的「选择」没勾上当前这张（tPrevPick=%s）" % d.get("tPrevPick")
+assert d.get("prevPickSel") == "1", "点了「选择」但当前这张没勾上（prevPickSel=%s）" % d.get("prevPickSel")
+assert d.get("delFn") == "function", "预览层的删除入口没挂住（typeof shotPreviewDelete=%r）" % d.get("delFn")
+# 删除是两步：第一下只把按钮变成「确认」，图片不能被删。
+assert d.get("delText0") == "删除", "删除按钮初始文案不对（实际 %r）" % d.get("delText0")
+assert int(d.get("tArm", -1)) >= 0, "点一下删除按钮没变成确认（tArm=%s）：一步就把图删了" % d.get("tArm")
+assert d.get("delTextArm") == "确认", "待确认时按钮文案应是「确认」（实际 %r）" % d.get("delTextArm")
+assert "armed" in (d.get("delArmedCls") or ""), \
+  "待确认时按钮没进入 armed 态（class=%r）" % d.get("delArmedCls")
+assert d.get("stillThere") == "1", "点第一下就把图删了：两步确认没拦住"
+assert int(d.get("tDisarm", -1)) >= 0, \
+  "点了「不选」（确认以外的地方）没撤回待确认（tDisarm=%s）" % d.get("tDisarm")
+assert d.get("delTextAfterOutside") == "删除", \
+  "点确认以外的地方之后按钮应是「删除」（实际 %r）" % d.get("delTextAfterOutside")
+assert d.get("stillThere2") == "1", "点别处把图删了：撤回逻辑没拦住"
+assert d.get("delTextAfterNav") == "删除", \
+  "翻页回来删除按钮还停在「确认」（实际 %r）：待确认状态没随换图作废" % d.get("delTextAfterNav")
+assert int(d.get("tNav", -1)) >= 0, "预览层翻页后大图没换（tNav=%s）：轨道报的 nav 没接上" % d.get("tNav")
+assert d.get("navChanged") == "1", "翻页后大图 src 没变（navChanged=%s）" % d.get("navChanged")
+assert d.get("on1") == "0", "点圆勾应取消那唯一一张（on1=%s）：响应式链断了" % d.get("on1")
 assert d.get("prevAfterPick") == "0", "点圆勾时顺手把预览弹出来了（#subsheet 还在）：.shotck 上的 @click.stop 丢了"
-assert d.get("foot1") != d.get("foot0"), "点一张卡片后计数文案没变（%s → %s）" % (d.get("foot0"), d.get("foot1"))
+assert d.get("foot1") == "0张已选·共%s张" % d.get("n"), "点一张卡片后计数文案不对（%s → %s）" % (d.get("foot0"), d.get("foot1"))
 assert d.get("on2") == d.get("n"), "全选后应全部勾中（on2=%s n=%s）" % (d.get("on2"), d.get("n"))
 assert d.get("on3") == "0", "全不选后应一个不剩（on3=%s）" % d.get("on3")
 assert d.get("btnSplit") == "0" and d.get("btnRaw") == "0" and d.get("btnGo") == "1", \

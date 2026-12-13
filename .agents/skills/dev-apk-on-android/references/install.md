@@ -76,6 +76,28 @@ it to the failure. So `install.sh` does not try: with `rish` (no `real_root`) it
 to `termux-open` - one tap. `--bg` requires `real_root` (`su`/`sudo`); with `rish` it warns and
 installs normally.
 
+What `Success` means there: the shell's `pm install` **raises the system installer dialog and
+blocks on it**. It prints `Success` only after somebody taps Install; with nobody at the screen
+the dialog eventually goes away and the same command ends as `INSTALL_FAILED_ABORTED: User
+rejected permissions`. A stream of `Success` lines therefore proves a human was tapping, not
+that unattended installs work - do not read `lastUpdateTime` changing as evidence to the
+contrary. Two consequences for an agent:
+
+* never report a `rish` install as "silent" or unattended; the tap is the approval step,
+* a blocked/timed-out `pm install` leaves a live install session behind - `pm install-abandon
+  <id>` (or let it expire) before retrying, otherwise the next attempt reuses the dialog.
+
+So the install sequence on a Shizuku-only device is three steps, in this order:
+
+1. **Notify first** (`termuxtation notify --title ... --key install.<pkg>.<version>`) and say in
+   chat what will be installed (package, version, digest) and what it is for.
+2. **Wait for the human to say go** - an explicit "now you can start it". Starting the installer
+   before that leaves a dialog nobody is watching: the shell blocks, the session times out, and
+   the run dies as `User rejected permissions` after several minutes of nothing.
+3. Only then run `pm install -r -g` with a bounded `timeout` (2-3 min covers a human tap), and
+   confirm afterwards by reading `versionName`/`versionCode` plus the signer from the installed
+   package - not from the exit code alone.
+
 ## Launching
 
 ```sh

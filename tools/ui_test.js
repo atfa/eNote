@@ -482,6 +482,9 @@ const CLOSED_FN = ['api', 'refresh', 'render', 'missedDismiss', 'missedSheet', '
   'folderSave', 'folderSheet', 'shotPick', 'shotSheet', 'folderFilter', 'closeSheet',
   // 步骤 8：进度层的入口/出口（测试直接调它们，比等一次真 AI 导入稳定）
   'shotOverlay', 'shotOvlSub',
+  // 截图预览层：翻页与三按钮的入口（真手势在 tools/preview_swipe_test.js 里跑；
+  // 端到端用例要点这两个来验「翻页真的换了图」「选择是双向开关」）。
+  'shotPreviewNav', 'shotPreviewPick', 'shotPreviewDelete',
   // 步骤 9：剪贴板页交互用例的入口（其余动作靠真点击 .clipitem / 按钮，不调函数）
   'clipSheet',
   // 步骤 13：待办页筛选三态用例。sortSheet 是排序筛选面板的入口（seg 按钮在面板里，
@@ -2680,7 +2683,7 @@ if (SPLIT) {
   if (!/previewAttachment: previewAttachment/.test(app)
       || !/openAttachmentNative: openAttachmentNative/.test(app)
       || !/'sheet:noteDetail':[\s\S]*?'delAttach'[\s\S]*?'previewAttachment'/.test(app)
-      || !/'sheet:attachmentPreview': \['openAttachmentNative'\]/.test(app))
+      || !/'sheet:attachmentPreview': \['openAttachmentNative',[^\]]*'shotPreviewDelete'[^\]]*\]/.test(app))
     d.push('预览/删除函数没挂进宿主或窄表');
   if (!/\.att-grid\{/.test(ncss) || !/data-kind=doc/.test(ncss)
       || !/\.att-add\{/.test(ncss) || !/\.att-del\{/.test(ncss))
@@ -2735,6 +2738,107 @@ if (SPLIT) {
     d.push('服务端没有剪贴板合并入队链路');
   if (d.length) bad('闸门㉘ 截图倒序与剪贴板同版式三种动作', d.join('；'));
   else ok('闸门㉘ 截图最新在前，剪贴板同版式且支持合并/各存/原样');
+}
+
+/* ---------- 闸门㉙：两个整理页只默认勾选最近一条 ----------
+   开页默认全选等于替用户把「要处理哪些」这个决定做完了：用户进来第一件事往往是取消
+   大部分勾选。两个 load 函数的「首次见到某 id」分支只给列表第 0 条（服务端已倒序）
+   置 true，其余置 false；已存在勾选仍然沿用，不能把用户手动改过的状态冲掉。
+   页开着时又来了新条目，上一条自动勾的（用户没动过）让位给新的最近一条，否则会变成
+   两条同时勾着；用户手动动过的（picked）一律不让位。行为本身由
+   tools/selection_test.js 的真跑用例盯，这里只固定代码结构在。 */
+{
+  const clipflow = read('go/ui/js/clipflow.js');
+  const shotflow = read('go/ui/js/shotflow.js');
+  const d = [];
+  for (const [name, src, sel, id] of [
+    ['剪贴板页', clipflow, 'CLIP.sel', 'c.id'],
+    ['截图页', shotflow, 'SHOTS.sel', 'x.id']]) {
+    const k = id.replace('.', '\\.');
+    if (!/var keep = \{\}, auto = '';/.test(src))
+      d.push(name + '的 load 没有「只有最近一条默认选中」的游标');
+    if (!new RegExp(sel.replace('.', '\\.') + '\\[' + k + '\\] !== undefined').test(src))
+      d.push(name + '丢了「已有勾选沿用」那一支（用户手动改过的状态会被冲掉）');
+    if (!new RegExp('keep\\[' + k + '\\] = i === 0').test(src))
+      d.push(name + '的首次见到分支没按列表位置置位');
+    if (new RegExp('keep\\[' + k + '\\] = .*: true').test(src))
+      d.push(name + '仍在首次见到时默认全选');
+    if (!new RegExp('keep\\[' + sel.split('.')[0] + '\\.autoId\\] = false').test(src))
+      d.push(name + '没有「自动勾的那条让位给新的最近一条」');
+    if (!new RegExp('!' + sel.split('.')[0] + '\\.picked\\[' + sel.split('.')[0] + '\\.autoId\\]').test(src))
+      d.push(name + '让位时没检查用户是否手动动过（会把用户的勾选吞掉）');
+  }
+  if (d.length) bad('闸门㉙ 整理页默认只勾最近一条', d.join('；'));
+  else ok('闸门㉙ 剪贴板页与截图页开页只默认勾选最近一条，已勾选沿用，新条目让位');
+}
+
+/* ---------- 闸门㉚：截图预览左右翻页 + 底部三按钮（删除 / 选择 / 不选） ----------
+   预览层是两处共用的组件（笔记附件与截图），截图专属的东西必须带条件（preview.shot），
+   否则笔记附件预览会多出三个没意义的按钮。行为（手势判定、翻页落点、三按钮语义、
+   轨道位移与回弹）由 tools/preview_swipe_test.js 真跑盯，这里只固定结构与连线在。 */
+{
+  const ap = read('go/ui/js/views/attachment-preview.js');
+  const zoom = read('go/ui/js/components/image-zoom.js');
+  const pager = read('go/ui/js/components/image-pager.js');
+  const shotflow = read('go/ui/js/shotflow.js');
+  const app = read('go/ui/js/app.js');
+  const fcss = read('go/ui/css/views/files.css');
+  const d = [];
+  if (!/emits: \['error', 'swipe', 'drag'\]/.test(zoom)
+      || !/emit\('drag', e\.clientX - base\.px\)/.test(zoom))
+    d.push('ImageZoom 没把拖动位移向上报（翻页没有跟手位移，图不会跟手指走）');
+  if (!/emit\('swipe', dx < 0 \? 1 : -1\)/.test(zoom) || !/emit\('swipe', 0\)/.test(zoom))
+    d.push('ImageZoom 的 swipe 只报了翻页、没报回弹（没过阈值时轨道会停在半截）');
+  if (!/@pointercancel="onCancel"/.test(zoom) || !/function onCancel/.test(zoom))
+    d.push('pointercancel 没接住：被系统抢走手势时会误判成翻页');
+  if (!/view\.s > 1\.01\) return/.test(zoom) || !/view\.s <= 1\.01\)\{ emit\('drag'/.test(zoom))
+    d.push('放大后仍会把单指拖动当翻页（那时应该是平移图片）');
+  if (!/name: 'ImagePager'/.test(pager) || !/@drag="onDrag"/.test(pager) || !/@swipe="onSwipe"/.test(pager))
+    d.push('翻页器没把 drag/swipe 接成轨道位移与翻页');
+  if (!/imgslide prev/.test(pager) || !/imgslide next/.test(pager) || !/imgslide cur/.test(pager))
+    d.push('翻页器没有「前一张 / 当前 / 后一张」的轨道结构（邻居不会跟着滑入）');
+  if (!/@nav="nav"/.test(ap) || !/image-pager/.test(ap))
+    d.push('预览层没接翻页器（滑动只会换 src，没有滑动动画）');
+  if (!/prevSrc: index > 0/.test(shotflow) || !/nextSrc: index \+ 1 < list\.length/.test(shotflow))
+    d.push('shotflow 没给相邻两张的 src（轨道推出去只有空白）');
+  const acts = ap.slice(ap.indexOf('class="shotacts"'), ap.indexOf('</div>', ap.indexOf('class="shotacts"')));
+  const order = ['shotPrevDel', 'shotPrevPick', 'shotPrevNone'].map(id => acts.indexOf(id));
+  if (order.some(i => i < 0) || order[0] > order[1] || order[1] > order[2])
+    d.push('底部三按钮不是「删除 / 选择 / 不选」这个顺序');
+  if (!/v-if="shotMode"/.test(ap))
+    d.push('三按钮没带截图专属条件（笔记附件预览会多出三个按钮）');
+  if (!/H\.shotPreviewDelete\(\)/.test(acts) || !/toggle\(\)/.test(acts)
+      || !/H\.shotPreviewPick\(false\)/.test(acts))
+    d.push('三按钮没接到删除 / 选择切换 / 不选');
+  if (!/picked \? '取消选择' : '选择'/.test(acts))
+    d.push('中间按钮没做成双向切换（已选中的那张再点一下要能取消）');
+  if (!/delArmed \? '确认' : '删除'/.test(acts) || !/\{armed: delArmed\}/.test(acts))
+    d.push('删除按钮没做成两步确认（第一下应变成「确认」而不是直接删）');
+  if (!/SHOTDEL\.id !== cur\.id\)\{ SHOTDEL\.id = cur\.id; return \}/.test(shotflow))
+    d.push('shotflow 的删除没拦在「第一下只进入待确认」上');
+  if (!/SHOTDEL\.id = '';\s*\/\/ 换了图/.test(shotflow) && !/SHOTDEL\.id = ''/.test(shotflow.slice(shotflow.indexOf('function setShotPreview'), shotflow.indexOf('function shotPreviewIndex'))))
+    d.push('换图时没作废待确认的删除（翻页回来点一下就真删了）');
+  if (!/shotDelId/.test(app))
+    d.push('待确认那张的 id 没挂进宿主（按钮永远显示「删除」）');
+  if (!/function shotPreviewDisarm/.test(shotflow) || !/shotPreviewDisarm: shotPreviewDisarm/.test(app))
+    d.push('没有「点确认以外的地方撤回待确认」的入口');
+  if (!/watch\(delArmed, function\(on\)\{/.test(ap)
+      || !/document\.addEventListener\('pointerdown', onOutside, true\)/.test(ap))
+    d.push('待确认期间没挂 document 级 pointerdown（点别处撤不回来）');
+  if (!/btn === e\.target/.test(ap) || !/btn\.contains\(e\.target\)/.test(ap))
+    d.push('「确认」按钮上的那一下也被当成外面点了（确认永远落不下去）');
+  if (!/onBeforeUnmount\(function\(\)\{[\s\S]{0,120}removeEventListener\('pointerdown', onOutside, true\)/.test(ap))
+    d.push('卸载时没摘掉 document 监听（关掉预览后还会在后台撤回）');
+  if (!/class="shotpick"/.test(ap) || !/v-if="shotMode && picked"/.test(ap))
+    d.push('图片右上角没有「已选中」绿色角标');
+  if (!/shotPreviewNav: shotPreviewNav/.test(app) || !/shotPreviewDelete: shotPreviewDelete/.test(app))
+    d.push('翻页/删除没挂进宿主（模板里 H.xxx 会是 undefined）');
+  if (!/\.attachment-preview \.imgpager\{/.test(fcss) || !/\.attachment-preview \.imgtrack\{/.test(fcss))
+    d.push('翻页轨道样式断了（三张幻灯片会堆在一起）');
+  if (!/\.attachment-preview \.shotpick\{/.test(fcss) || !/var\(--ok\)/.test(fcss))
+    d.push('选中角标样式断了，或没用 --ok 这个绿色 token');
+  if (d.length) bad('闸门㉚ 截图预览翻页与三按钮', d.join('；'));
+  else ok('闸门㉚ 截图预览左右翻页（跟手位移 + 邻张滑入），底部三按钮删除（两步确认）/ 选择切换 / 不选，右上角绿色选中角标');
 }
 
 // ---------- 输出 ----------

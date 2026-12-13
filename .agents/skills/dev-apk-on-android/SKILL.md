@@ -90,7 +90,9 @@ su --mount-master -c "cat /data/data/com.example.myapp/files/testlog.txt"
 
 Drive the app through hooks instead of taps: `am start ... --es hook ping` for cold starts and
 a `files/testhook` file for a warm app (Android 14+ drops the extras when the activity is
-already on top). Details and the fail-modes of this harness: `references/testing.md`.
+already on top). On a Shizuku-only device (no `su`) read the app's log and drive its WebView
+with `run-as <pkg> ...` instead of root - the full recipe, including the `jseval` hook and the
+failure modes that look like app bugs, is in `references/testing.md`.
 
 ## Debug it on a display nobody can see (root)
 
@@ -169,8 +171,12 @@ in `timeout` flips it to the failure. Real root keeps the silent path (one bound
 then the installer). `--bg` needs `real_root`; it says so and installs normally otherwise.
 
 Every script degrades with a message instead of failing: `test.sh` exits 3 ("skipped") when
-there is no root, so a CI-ish loop can tell "not verified" from "failed". `APK_NO_ROOT=1`
-forces the fallback path for testing.
+there is no root at all, so a CI-ish loop can tell "not verified" from "failed". It does **not**
+degrade on a Shizuku-only device: `detect_root` reports `rish`, `have_root` and `real_root`
+disagree, and the run dies at the first `readlog` with "the go http server never came up" -
+minutes spent for no signal. Check `detect_root` first and verify through `run-as` instead
+(`references/testing.md`, "Shizuku shell only"). `APK_NO_ROOT=1` forces the fallback path for
+testing.
 
 ## A scaffolded project
 

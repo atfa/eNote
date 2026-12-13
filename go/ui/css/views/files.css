@@ -2,7 +2,7 @@
    S1a 建的是空文件：规则还在 css/views.css 里，S2 才按视图搬进来。
    搬动时保持层叠顺序：tokens → base → components → views/* 的加载顺序（见 index.html）。 */
 
-.attachment-preview{display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0}
+.attachment-preview{position:relative;display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0}
 .attachment-preview img{display:block;max-width:100%;max-height:78vh;object-fit:contain}
 .attachment-preview audio{width:100%;max-width:32rem}
 .attachment-preview video{display:block;width:100%;max-width:32rem;max-height:70vh;border-radius:var(--r2);background:var(--mask-opaque)}
@@ -12,3 +12,49 @@
 .attachment-preview .anative b{color:var(--fg);font-size:var(--fs-md);overflow-wrap:anywhere}
 .attachment-preview .anative span{max-width:32rem;overflow-wrap:anywhere}
 .panel[data-kind="attachment-preview"] .phead>div{min-width:0;overflow-wrap:anywhere}
+
+/* 截图预览底部的三按钮（左到右）：删除 / 选择 / 不选。
+   造型：一条毛玻璃底栏 + 三个等宽的「图标在上、文字在下」按钮。以前是三个满宽的
+   实心色块，按钮的占地比要做的决定还显眼，和图片抢视觉重心。现在底色透明、
+   只有图标与文字，选中态用绿色（--ok）而不是整块填色。
+   sticky 是为了让图片比屏幕高时按钮也一直在底部；touch-action 只属于图片手势层。 */
+.attachment-preview .shotacts{position:sticky;bottom:0;z-index:2;display:flex;gap:var(--s1);
+  width:100%;margin-top:var(--s2);padding:var(--s1) 0 calc(var(--s2) + env(safe-area-inset-bottom));
+  background:var(--header-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-top:var(--hair) solid var(--line)}
+.attachment-preview .shotacts .sa{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--s0);
+  border:0;background:none;padding:var(--s1) var(--s2);border-radius:var(--r2);
+  color:var(--dim);font-size:var(--fs-xs);line-height:1.3;white-space:nowrap;cursor:pointer;
+  transition:color var(--d1) var(--ease),background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+.attachment-preview .shotacts .sa .ic{width:20px;height:20px;stroke-width:1.9}
+.attachment-preview .shotacts .sa:active{transform:scale(.94)}
+.attachment-preview .shotacts .sa:disabled{opacity:.38;cursor:default}
+.attachment-preview .shotacts .sa:disabled:active{transform:none}
+/* 删除：默认是不抢镜的灰，按下才变红 —— 这是不可逆的那个按钮，不该是默认焦点。
+   点了第一下进入「待确认」：整格转红底白字，位置不变，第二下才真删。 */
+.attachment-preview .shotacts .sa.del:hover,.attachment-preview .shotacts .sa.del:active{color:var(--bad)}
+.attachment-preview .shotacts .sa.del.armed{color:var(--on-solid);background:var(--bad)}
+.attachment-preview .shotacts .sa.del.armed .ic{stroke-width:2.4}
+/* 选择 / 取消选择：已选时整格转绿，与图片右上角的角标同一个色 */
+.attachment-preview .shotacts .sa.pick.on{color:var(--ok);background:var(--acc2-s)}
+.attachment-preview .shotacts .sa.pick.on .ic{stroke-width:2.4}
+
+/* 截图翻页轨道：三张幻灯片绝对定位叠在同一条轨道上（prev / cur / next），
+   拖动时只改 track 的 transform。overflow 裁掉轨道外的邻居，否则第二张会从右侧
+   露出边缘。height 与 ImageZoom 的 .imgzoom 对齐（78vh）。 */
+.attachment-preview .imgpager{position:relative;width:100%;height:78vh;overflow:hidden}
+.attachment-preview .imgtrack{position:relative;width:100%;height:100%;will-change:transform}
+.attachment-preview .imgslide{position:absolute;top:0;left:0;width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center}
+.attachment-preview .imgslide.prev{transform:translate3d(-100%,0,0)}
+.attachment-preview .imgslide.next{transform:translate3d(100%,0,0)}
+.attachment-preview .imgslide img{max-width:100%;max-height:100%;object-fit:contain;
+  user-select:none;-webkit-user-drag:none}
+/* 图片右上角的「已选中」角标：绿色园勾，与底部「选择」按钮的选中态同色。
+   top 要避让弹层右上角的 ✕（.pclose 占 10px + 32px），否则两个都挤在同一个角上。 */
+.attachment-preview .shotpick{position:absolute;top:calc(var(--s6) + var(--s2));right:var(--s3);z-index:3;
+  width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:var(--ok);color:var(--on-solid);box-shadow:var(--sh);
+  animation:shotpick-in var(--d2) var(--spring) both}
+.attachment-preview .shotpick .ic{width:16px;height:16px;stroke-width:2.6}
+@keyframes shotpick-in{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}

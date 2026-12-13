@@ -53,6 +53,55 @@ su --mount-master -c "cat /data/data/com.example.myapp/files/testlog.txt"
 * No root: none of this is readable. Keep the app's diagnostics on screen (or in a
   notification) and accept manual verification.
 
+## Shizuku shell only (ROOT=rish): `test.sh` cannot run, drive the app with `run-as`
+
+`have_root` treats Shizuku's `rish` as root, so `test.sh` gets past its root gate and then dies
+at `waitfor 'http server on'`: `readlog`/`readtlog` go through `asroot_global` -> `rish -c cat
+/data/data/<pkg>/files/...`, and the shell uid (2000) cannot read app-private files. The run
+looks like "the go http server never came up" and says nothing about the code under test.
+Re-running it only burns minutes. Check first:
+
+```sh
+. "$LIB/common.sh"; detect_root; echo "$ROOT"      # rish => do not run test.sh
+```
+
+Verify on such a device with the app's own debuggable flag instead (`android:debuggable="true"`
+in the manifest, which these builds set):
+
+```sh
+# 1) write the jseval gate the app checks for (created as the app user, not root)
+rish -c 'run-as <pkg> touch files/enote/.devmode'
+
+# 2) hand a payload to the running app; the hook queues it into the WebView
+ARG=$(cat "$TMPDIR/payload.json")          # {"js":"..."}
+rish -c "am start -n <pkg>/.MainActivity --es hook jseval --es arg '$ARG'"
+
+# 3) read the console output back
+rish -c 'run-as <pkg> tail -40 files/testlog.txt'
+```
+
+* Payloads are `console.log("TAG ...")` lines; `run-as` prints them as `web console: TAG ...`.
+* Give each payload a **unique TAG** and `grep` for it: `testlog.txt` is append-only across runs,
+  so a stale line from the previous run passes the check without the action happening.
+* The app must be in the foreground and awake (`input keyevent KEYCODE_WAKEUP`); a payload sent
+  to a backgrounded WebView sits in the queue until the page is visible again. If the logs stay
+  empty, start the activity without `--es hook` first, wait for `web: page finished`, then send
+  the payload.
+* The payload runs **outside** module scope: only names on `window` (`__enoteActions`,
+  `__enote.state`, `__enote.vue`) are reachable. A bare module-level function name fails with
+  `ReferenceError: ... is not defined` - that is a harness error, not an app bug.
+* Never use backticks in a payload: these projects shell-quote payloads through `sh`, and the
+  string scanners in `tools/*.js` reject them.
+* To stage fixture files the app can read, copy through `run-as` (app uid), not as root:
+  `rish -c "run-as <pkg> sh -c 'echo <base64> | base64 -d > files/enote/inbox/x.png'"`.
+  Files under Termux's own `$HOME`/`$PREFIX` are **not** readable by the app uid, so
+  `pm`/`run-as` copies from there fail silently.
+* Anything destructive (deleting real user data) is out of scope: stage a throwaway fixture,
+  assert on that, delete the fixture.
+
+Keep the full `test.sh` suite for a machine with real `su` - it covers install, reset, and the
+cross-run state that the `run-as` path deliberately does not touch.
+
 ## Liveness
 
 * `pidof` proves nothing: a finished activity leaves the process alive.

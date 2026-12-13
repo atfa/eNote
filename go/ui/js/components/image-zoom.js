@@ -21,6 +21,8 @@ import { Vue } from '../vue.js'
 const { ref, nextTick, watch } = Vue
 
 const MAX_SCALE = 5;                 // 再大只是把位图糊到屏幕上，没意义
+const SWIPE_MIN = 48;                // 横向滑动判定阈值（px）：小于这个距离归为“没动”
+const SWIPE_RATIO = 1.2;             // 横向位移要明显大于纵向，否则算斜推，不算翻页
 function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v) }
 
 export const ImageZoom = {
@@ -29,13 +31,14 @@ export const ImageZoom = {
     src: { type: String, required: true },
     alt: { type: String, default: '图片' }
   },
-  emits: ['error'],
+  emits: ['error', 'swipe', 'drag'],
   setup(props, { emit }){
     const vp = ref(null);             // 不缩放的那一层，几何全按它算
     const img = ref(null);            // 真正被 transform 的那一层
     const view = { s: 1, x: 0, y: 0 };
     const pts = new Map();            // pointerId -> {x,y}，只认按在容器上的手指
     let base = null;                  // 本轮手势起点：单指记落点，双指记两指间距与中点
+    let swipe = null;                 // 单指起点；双指一介入就作废（那时是捏合，不是翻页）
 
     function apply(){
       const i = img.value;
@@ -62,15 +65,27 @@ export const ImageZoom = {
     function onDown(e){
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if(pts.size > 2) return;        // 第三根手指起不算，两指的基准不动，免得画面跳一下
-      base = pts.size === 1
-        ? { s: view.s, x: view.x, y: view.y, px: e.clientX, py: e.clientY }
-        : pinchBase();
+      if(pts.size === 1){
+        swipe = { x: e.clientX, y: e.clientY };
+        base = { s: view.s, x: view.x, y: view.y, px: e.clientX, py: e.clientY };
+      }else{
+        swipe = null;
+        base = pinchBase();
+        /* 双指介入时轨道上可能已经跟着单指滑了一半（drag 已发出去），
+           把它拉回 0，否则拾合之后那半截位移永远停在那里。 */
+        emit('drag', 0);
+      }
     }
     function onMove(e){
       if(!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if(!base) return;
+      /* 没放大时单指横拖是「翻页」：把位移报给外部（ImagePager 移轨道），
+         图片自己不位移 —— 否则图先跟着手指走、松手又跳回去，两张运动叠在一起。
+         这一支不需要几何（不改图片 transform），放在 geom() 之前。 */
+      if(pts.size === 1 && view.s <= 1.01){ emit('drag', e.clientX - base.px); return }
       const g = geom();
-      if(!g || !base) return;
+      if(!g) return;
       if(pts.size === 1){
         const mx = slide(g.iw, g.vw, base.s), my = slide(g.ih, g.vh, base.s);
         view.x = clamp(base.x + (e.clientX - base.px), -mx, mx);
@@ -94,22 +109,45 @@ export const ImageZoom = {
         const p = Array.from(pts.values())[0];
         base = { s: view.s, x: view.x, y: view.y, px: p.x, py: p.y };
       }else if(pts.size === 2){ base = pinchBase() }
-      else { base = null }
+      else {
+        base = null;
+        emitSwipe(e);
+      }
+    }
+    /* 翻页手势：只在“没放大”时成立。放大后的单指拖动是平移图片（那是用户想看细节），
+       这时再把它当翻页，图片一移到底就跳到下一张，手感是错的。 */
+    function emitSwipe(e){
+      const s0 = swipe;
+      swipe = null;
+      if(!s0 || view.s > 1.01) return;
+      const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+      /* 没过阈值的也要发一次 dir=0：轨道得回弹到原位，不然图会停在半截。 */
+      if(Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO){
+        emit('swipe', 0);
+        return;
+      }
+      emit('swipe', dx < 0 ? 1 : -1);
+    }
+    function onCancel(e){
+      if(pts.has(e.pointerId)){
+        pts.delete(e.pointerId); base = null; swipe = null;
+        emit('swipe', 0);
+      }
     }
 
-    /* 换图（连点两张缩略图）：手势清零回到「适配」。 */
+    /* 换图（翻页落地）：手势清零回到「适配」，轨道由 ImagePager 复位。 */
     watch(() => props.src, function(){
-      pts.clear(); base = null; view.s = 1; view.x = 0; view.y = 0;
+      pts.clear(); base = null; swipe = null; view.s = 1; view.x = 0; view.y = 0;
       nextTick(apply);
     });
 
-    return { vp, img, onDown, onMove, onUp,
+    return { vp, img, onDown, onMove, onUp, onCancel,
       onImgError(){ emit('error') } };
   },
   template: `
     <div class="imgzoom" ref="vp"
          @touchstart.stop @touchmove.stop @touchend.stop
-         @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp">
+         @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onCancel">
       <img ref="img" :src="src" :alt="alt" draggable="false" @error="onImgError">
     </div>
   `

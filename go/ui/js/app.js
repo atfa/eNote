@@ -122,6 +122,7 @@ import { CLIP, openClip, importClip, clipItemCls, clipPrevText, clipThumbText, c
          clipParse } from './clipflow.js'
 import { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, shotFlags, shotGo, shotSetup, askShotPerm,
          shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, doImportShots, shotOverlay, shotOvlSub,
+         shotPreviewNav, shotPreviewPick, shotPreviewDelete, shotPreviewDisarm, SHOTDEL,
          folderSheet, folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter,
          folderSave, shotIntroOnce, scanShotsNow, rescanShots,
          shotIgnoreSel, clearShots } from './shotflow.js'
@@ -231,6 +232,12 @@ var HOST = setHost({
   get folderQ(){ return FOLD.q }, get SHOTPROG(){ return SHOTPROG },
   fmtClock: fmtClock, folderLabel: folderLabel,
   shotPick: shotPick, shotPreview: shotPreview, shotSelAll: shotSelAll, shotIgnoreSel: shotIgnoreSel,
+  /* 截图预览层的翻页与三按钮（views/attachment-preview.js 通过 H.xxx 读） */
+  shotPreviewNav: shotPreviewNav, shotPreviewPick: shotPreviewPick,
+  shotPreviewDelete: shotPreviewDelete, shotPreviewDisarm: shotPreviewDisarm,
+  /* 删除按钮的两步确认：SHOTDEL.id 是待确认那张（空串 = 没在确认）。走 getter，
+     模板里的 computed 才追得到它。 */
+  get shotDelId(){ return SHOTDEL.id },
   doImportShots: doImportShots,
   folderPick: folderPick, folderSelAll: folderSelAll, folderPickShots: folderPickShots,
   folderFilter: folderFilter, folderSave: folderSave,
@@ -399,7 +406,8 @@ var HOST_KEYS = {
     'pickDraftFile', 'pickDraftImage', 'removeDraftFile', 'STT',
     'voiceClick', 'voiceDelSeg', 'voiceDown', 'voicePlay', 'voiceStop',
     'voiceUndo', 'voiceOrganize', 'voiceOrganizedEdit', 'voiceUseOriginal'],
-  'sheet:attachmentPreview': ['openAttachmentNative'],
+  'sheet:attachmentPreview': ['openAttachmentNative', 'shotDelId', 'shotPreviewDelete',
+    'shotPreviewDisarm', 'shotPreviewNav', 'shotPreviewPick', 'shotSel'],
   'sheet:backup': [],
   'sheet:noteDescription': [],
   /* sheet:noteDetail  组件根 NoteDetailView，首页点开后显示全部内容 */
@@ -509,6 +517,7 @@ window.__enoteActions = {
   openNoteDetail, pickDraftFile, pickDraftImage, pickNoteAttachments, previewAttachment, removeDraftFile,
   refresh, render, reocr, reparse, revoice, resetPrefs, rescanShots, saveSettings,
   scanShotsNow, settingsRefresh, settingsSheet, showDebug, showLog, sortSheet, statsNow,
+  shotPreviewNav, shotPreviewPick, shotPreviewDelete, shotPreviewDisarm,
   importVoiceModel,
   /* ChatGPT 提供方那一块（openaiflow.js）：设置页模板直接调 setProvider / setChatGPTModel /
      pasteOpenAI，这三个名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
