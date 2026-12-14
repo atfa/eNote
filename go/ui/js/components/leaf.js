@@ -50,23 +50,24 @@ export const SrcChip = {
 /* 解析状态小标签；无状态时什么都不渲染（原来返回 ''） */
 export const StatusChip = {
   name: 'StatusChip',
-  props: ['n'],
+  props: ['n', 'compact'],
   template: `
 <span class="chip pend" v-if="n.status==='queued'"><span class="spin"></span> 排队中</span>
 <span class="chip pend" v-else-if="n.status==='parsing'"><span class="spin"></span> AI 解析中</span>
-<span class="chip ai" v-else-if="n.status==='done'">✦ AI {{ n.aiModel || '' }} · {{ n.aiMs || 0 }}ms</span>
+<span class="chip ai" v-else-if="n.status==='done'">{{ compact ? '✦ 已解析' : '✦ AI ' + (n.aiModel || '') + ' · ' + (n.aiMs || 0) + 'ms' }}</span>
 <span class="chip pend" v-else-if="n.status==='raw'">仅原文</span>
 <span class="chip err" v-else-if="n.status==='error'">失败</span>`
 }
 
-/* 卡片头部的 meta 行：来源 + 状态 + 时间 + 标签 */
+/* 卡片头部的 meta 行：来源 + 状态 + 时间 + 标签。
+   compact=true 时状态胶囊只显示「✦ 已解析」，模型名与毫秒数留在详情页。 */
 export const NoteMeta = {
   name: 'NoteMeta',
   components: { Ico, SrcChip, StatusChip },
-  props: ['n', 'hideStatus'],
+  props: ['n', 'hideStatus', 'compact'],
   setup(){ const H = inject('H'); return { H } },
   template: `
-<src-chip :n="n"/><status-chip v-if="!hideStatus" :n="n"/>
+<src-chip :n="n"/><status-chip v-if="!hideStatus" :n="n" :compact="compact"/>
 <span><ico n="clock" cls="s"/> {{ H.fmtTime(n.createdAt) }}</span>
 <span class="chip tag" v-for="t in n.tags || []" :key="t"><ico n="tag"/> {{ t }}</span>`
 }
@@ -93,12 +94,14 @@ export const NoteFacts = {
   props: ['n'],
   setup(props){
     const f = computed(() => props.n.facts || [])
-    return { f }
+    // AI 抽取的日期常带 ISO 的 T 分隔符（2026-12-16T10:30），只在展示层转成空格，数据不动。
+    const fmt = s => String(s || '').replace(/(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/g, '$1 $2')
+    return { f, fmt }
   },
   template: `
 <div class="facts" v-if="f.length">
   <div class="fh"><ico n="search"/>关键信息</div>
-  <div class="fr" v-for="(x, ki) in f" :key="ki" :style="'--k:'+ki"><span class="fq">{{ x.q }}</span><span class="fa">{{ x.a }}</span></div>
+  <div class="fr" v-for="(x, ki) in f" :key="ki" :style="'--k:'+ki"><span class="fq">{{ fmt(x.q) }}</span><span class="fa">{{ fmt(x.a) }}</span></div>
 </div>`
 }
 
@@ -140,8 +143,10 @@ export const TodoDue = {
       due: computed(() => H.fmtTime(props.t.due)),
       cls: computed(() => {
         const t = props.t
-        const overdue = t.due < H.now(), today = t.due.slice(0, 10) === H.now()
-        return 'due' + (overdue && !t.done ? ' over' : (today ? ' today' : ''))
+        let suffix = ''
+        if (t.due < H.now() && !t.done) suffix = ' over'
+        else if (t.due.slice(0, 10) === H.now()) suffix = ' today'
+        return `due${suffix}`
       }) }
   },
   template: `
@@ -205,7 +210,7 @@ export const KvRow = {
   name: 'KvRow',
   props: ['k', 'v', 'vstyle'],
   template: `<div class="kv"><span>{{ k }}</span><span v-if="vstyle" :style="vstyle">{{ v }}</span><span v-else-if="hasSlot"><slot/></span><span v-else>{{ v }}</span></div>`,
-  setup(props, ctx){
+  setup(_props, ctx){
     return { hasSlot: !!ctx.slots.default }
   }
 }

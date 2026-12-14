@@ -49,7 +49,7 @@
 .metrics .m b{font-size:var(--fs-xl);font-weight:800;letter-spacing:-.6px;line-height:1.1;
   background:var(--grad);-webkit-background-clip:text;color:transparent}
 .metrics .m span{display:flex;align-items:center;gap:var(--s1);font-size:var(--fs-xs);color:var(--dim)}
-.metrics .m.hot{border-color:var(--bad)}
+.metrics .m.hot{border-color:transparent;background:var(--bad-s)}
 .metrics .m.hot b{background:var(--grad-hot);-webkit-background-clip:text;color:transparent}
 
 /* --- 剪贴板暂存（R7/P6）--- */

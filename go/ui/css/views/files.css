@@ -58,3 +58,8 @@
   animation:shotpick-in var(--d2) var(--spring) both}
 .attachment-preview .shotpick .ic{width:16px;height:16px;stroke-width:2.6}
 @keyframes shotpick-in{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+
+/* 附件卡操作行：两个文字按钮降为淡底中性钮；删除默认不抢镜，按下才变红。 */
+.acard .arow .btn{background:var(--card2);border-color:transparent;color:var(--dim)}
+.acard .arow .btn.dg{color:var(--dim)}
+.acard .arow .btn.dg:active{color:var(--bad);background:var(--bad-s)}

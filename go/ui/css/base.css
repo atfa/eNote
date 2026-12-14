@@ -50,11 +50,11 @@ a{text-decoration:underline}
 .chip{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--fs-xs);line-height:1.4;padding:var(--hair) var(--s2);border-radius:var(--r-pill);border:var(--hair) solid var(--line);color:var(--dim);background:var(--card2);white-space:nowrap;
   vertical-align:middle}
 .chip .ic{width:11px;height:11px;stroke-width:2}
-.chip.ai{color:var(--acc);border-color:var(--acc);background:var(--acc-s)}
-.chip.img{color:var(--acc2);border-color:var(--acc2);background:var(--acc2-s)}
-.chip.pend{color:var(--warn);border-color:var(--warn);background:var(--warn-s)}
-.chip.err{color:var(--bad);border-color:var(--bad);background:var(--bad-s)}
-.chip.tag{color:var(--tag);border-color:var(--tag);background:var(--tag-s)}
+.chip.ai{color:var(--acc);border-color:transparent;background:var(--acc-s)}
+.chip.img{color:var(--acc2);border-color:transparent;background:var(--acc2-s)}
+.chip.pend{color:var(--warn);border-color:transparent;background:var(--warn-s)}
+.chip.err{color:var(--bad);border-color:transparent;background:var(--bad-s)}
+.chip.tag{color:var(--dim);border-color:transparent;background:var(--card2)}
 /* 搜索命中来源（R3）：图片文字单独配色，因为它不是用户写的 */
 .hits{display:flex;flex-wrap:wrap;gap:var(--s1);margin:var(--s2) 0 0}
 .hit{font-size:var(--fs-xs);padding:var(--s0) var(--s2);border-radius:var(--r-pill);background:var(--acc-s);color:var(--acc);border:var(--hair) solid var(--acc);animation:hitin var(--d2) var(--ease) both;

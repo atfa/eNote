@@ -142,6 +142,8 @@ export const NoteRow = {
     const savedFile = computed(() => ['manual-file', 'share-file'].includes(props.n.source)
       && props.n.status !== 'error');
     const facts = computed(() => (props.n.facts || []).slice(0, 3));
+    // 与 NoteFacts 同一规则：ISO 日期的 T 分隔符只在展示层转成空格。
+    const fmt = s => String(s || '').replace(/(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/g, '$1 $2');
     const preview = computed(() => {
       if (facts.value.length) return '';
       const text = String((savedFile.value ? props.n.description : props.n.content) || '')
@@ -200,7 +202,7 @@ export const NoteRow = {
       SWIPE.id = props.n.id; SWIPE.dx = -SWIPE_MAX;
       SWIPE.confirm = props.n.id;
     }
-    return { H, savedFile, facts, preview, offset, swiped, confirm, dragging,
+    return { H, savedFile, facts, fmt, preview, offset, swiped, confirm, dragging,
              down, move, up, tap, askDelete,
              idx: computed(() => Math.min(props.k || 0, 8)),
              ec: computed(() => H.enterCls('n' + props.n.id)) }
@@ -211,8 +213,8 @@ export const NoteRow = {
   <div class="note-swipe" :class="{drag: dragging}" :style="{transform:'translateX('+offset+'px)'}"
        @touchstart="down" @touchmove="move" @touchend="up" @touchcancel="up" @click="tap">
     <div class="row between note-card-head"><p class="t">{{ n.title || '未命名笔记' }}</p><ico n="chev" cls="s"/></div>
-    <div class="meta"><note-meta :n="n" :hide-status="savedFile"/></div>
-    <div class="nfacts" v-if="facts.length"><span class="nf" v-for="(f, ki) in facts" :key="ki"><b>{{ f.q }}</b>{{ f.a }}</span></div>
+    <div class="meta"><note-meta :n="n" :hide-status="savedFile" :compact="true"/></div>
+    <div class="nfacts" v-if="facts.length"><span class="nf" v-for="(f, ki) in facts" :key="ki"><b>{{ f.q }}</b>{{ fmt(f.a) }}</span></div>
     <div class="npreview" v-else-if="preview">{{ preview }}</div>
   </div>
 </div>`

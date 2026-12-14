@@ -2914,8 +2914,10 @@ if (SPLIT) {
   const envSrc = read('app.env');
   const buildSrc = read('build.sh');
   const agentsSrc = read('AGENTS.md');
-  const skillSrc = read('.agents/skills/dev-apk-on-android/SKILL.md');
-  const buildDoc = read('.agents/skills/dev-apk-on-android/references/build.md');
+  // 技能已迁到全局目录 ~/.pi/agent/skills/android-apk-on-device（仓内 .agents/ 已删）。
+  const gSkill = p => fs.readFileSync(path.join(process.env.HOME, '.pi/agent/skills/android-apk-on-device', p), 'utf8');
+  const skillSrc = gSkill('SKILL.md');
+  const buildDoc = gSkill('references/build.md');
   const d = [];
   if (!/^ANDROID_KEYSTORE=\$\{ANDROID_KEYSTORE:-/m.test(envSrc)
       || !/^ANDROID_KS_ALIAS=/m.test(envSrc) || !/^ANDROID_KS_PASS=/m.test(envSrc))
@@ -2950,9 +2952,10 @@ if (SPLIT) {
     ['node tools/ui_test.js', '静态闸门'],
     ['node --experimental-vm-modules --test tools/*_test.js', '动态用例'],
     ['npx oxlint', '静态检查'],
-    ['.agents/skills/dev-apk-on-android/references/build.md', 'build 细节'],
-    ['.agents/skills/dev-apk-on-android/references/install.md', 'install 细节'],
-    ['.agents/skills/dev-apk-on-android/references/testing.md', 'testing 细节'],
+    ['android-apk-on-device', '全局技能名'],
+    ['references/build.md', 'build 细节'],
+    ['references/install.md', 'install 细节'],
+    ['references/testing.md', 'testing 细节'],
   ];
   const miss = need.filter(([txt]) => agentsSrc.indexOf(txt) < 0).map(([txt, why]) => why + '（缺 ' + txt + '）');
   if (miss.length) d.push('AGENTS.md 工程约束缺少：' + miss.join('、'));
