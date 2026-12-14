@@ -80,3 +80,20 @@
 .symbtn.on{border-color:var(--acc);background:var(--acc-s);box-shadow:var(--focus)}
 /* 已在当前集合里的候选：压暗表示「已在上面那一排」，点它不会再变。 */
 .symbtn.dim{opacity:.45}
+
+/* 键盘外观页的示意键盘：三排键数与真实键盘一致（10/9/7），尺寸由页面通过自定义属性传入
+   （单位在 calc 里补，数值本身不带 px）。键间距用 border 占位，避免 margin/gap 上的裸 px。 */
+.kprev{--kh:28;--kg:2;--kc:rgba(255,255,255,.14);--ksplit:10;
+  background:var(--card2);border-radius:var(--r3);padding:var(--s2)}
+.kprev-row{display:flex;align-items:stretch}
+.kprev-half{display:flex;flex:1;min-width:0}
+.kprev-key{flex:1;height:calc(var(--kh) * 1px);border:calc(var(--kg) * 1px) solid transparent;
+  border-radius:var(--r1);background:var(--kc)}
+.kprev-key.edge{box-shadow:inset 0 0 0 var(--hair) var(--line)}
+.kprev-gap{width:calc(var(--ksplit) * 1px)}
+/* 底色盘：6 个半透明色块，选中与否靠点击直接生效（键面即刻重建）。 */
+.swatchrow{display:flex;margin-top:var(--s2)}
+.swatch{flex:1;height:calc(var(--s5) + var(--s2));margin-inline-end:var(--s1);
+  border:var(--hair) solid var(--line);border-radius:var(--r2);color:var(--fg);
+  font-size:var(--fs-xs);cursor:pointer}
+.swatch:active{box-shadow:var(--focus)}

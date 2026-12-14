@@ -55,7 +55,7 @@ public final class QuickActionTest {
         check(!QuickAction.forSlot(2, "SYM:※").clipboard());
         check(QuickAction.symbol("").equals(QuickAction.HIDDEN) || QuickAction.symbol("") == QuickAction.HIDDEN);
         check(QuickAction.decode("SYM:®").encode().equals("SYM:®"));
-        check(QuickAction.functions().size() == 17);
+        check(QuickAction.functions().size() == 18);
         check(QuickAction.decode("UNDO") == QuickAction.UNDO && !QuickAction.UNDO.repeats());
         check(QuickAction.decode("LEFT").movesCaret() && QuickAction.LEFT.repeats());
         check(QuickAction.CUT.clipboard() && QuickAction.SELECT_ALL.text == null);
@@ -75,6 +75,18 @@ public final class QuickActionTest {
         check(QuickAction.forSlot(1, "SWITCH_IME") == QuickAction.SWITCH_IME);
         check(!QuickAction.forSlot(1, "SWITCH_IME").repeats());
         check(QuickAction.forSlot(1, "SWITCH_IME").text == null);
+
+        // 同一个键两个名字：底部键盘叫它要去的悬浮面板，悬浮面板叫它要回的键盘。
+        check(QuickAction.decode("TOGGLE_PANEL") == QuickAction.TOGGLE_PANEL);
+        check(QuickAction.TOGGLE_PANEL.labelFor(false).equals("切换悬浮"));
+        check(QuickAction.TOGGLE_PANEL.labelFor(true).equals("切换键盘"));
+        check(QuickAction.COLLAPSE.labelFor(true).equals("收起键盘"));
+        check(QuickAction.SWITCH_IME.labelFor(true).equals("三方键盘"));
+        check(!QuickAction.TOGGLE_PANEL.repeats() && QuickAction.TOGGLE_PANEL.text == null);
+        check(!QuickAction.TOGGLE_PANEL.clipboard() && !QuickAction.TOGGLE_PANEL.movesCaret());
+        check(QuickAction.functions().contains(QuickAction.TOGGLE_PANEL));
+        check(QuickAction.keyboardFunctions().contains(QuickAction.TOGGLE_PANEL));
+        check(QuickAction.forSlot(3, "TOGGLE_PANEL") == QuickAction.TOGGLE_PANEL);
         System.out.println("QuickAction tests passed");
     }
 

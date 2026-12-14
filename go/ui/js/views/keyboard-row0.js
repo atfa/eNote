@@ -5,7 +5,7 @@
    点键弹系统对话框；这里用网格表，每格显示键面字符 + 功能名，改过的标「已改」。 */
 import { V, Vue } from '../vue.js'
 import { Ico } from '../components/leaf.js'
-import { keyboardRow0, keyboardRow0Choices, row0Picking } from '../keyboardflow.js'
+import { keyboardRow0, keyboardRow0Choices, row0Picking, keyboardFlags } from '../keyboardflow.js'
 
 const { computed, inject } = Vue
 
@@ -24,7 +24,10 @@ export const KeyboardRow0View = {
       return hit ? hit.id : '';
     });
     const micCount = computed(() => slots.value.filter(s => s.id === 'microphone').length);
-    return { H, slots, picking, choices, currentId, micCount };
+    /* 长按空格说话：只影响底部键盘的空格键，与悬浮面板无关。 */
+    const spaceHold = computed(() => { nat(); return !!keyboardFlags().spaceHoldVoice; });
+    const spaceCls = computed(() => { nat(); return `sw${keyboardFlags().spaceHoldVoice ? ' on' : ''}`; });
+    return { H, slots, picking, choices, currentId, micCount, spaceHold, spaceCls };
   },
   template: `
 <h2>自定义键盘控制键</h2>
@@ -56,9 +59,20 @@ export const KeyboardRow0View = {
     </button>
   </div>
 </template>
+<div class="pgroup">空格键</div>
+<div class="card">
+  <div class="row between" style="margin-top:var(--s0)">
+    <div style="flex:1;min-width:0">
+      <b>长按空格说话</b>
+      <div style="font-size:var(--fs-xs);color:var(--dim);margin-top:var(--s1);line-height:1.6">{{ spaceHold ? '开启 · 长按空格开始识别，松手写入' : '关闭 · 长按空格连续输入空格' }}</div>
+    </div>
+    <van-switch :class="spaceCls" :model-value="spaceHold" @update:model-value="H.setKeyboardFlag('spaceHoldVoice', $event)"/>
+  </div>
+  <div class="body" style="margin-top:var(--s2);line-height:1.8">轻点空格始终是空格（打拼音时提交首选候选），不受这个开关影响。开启后长按不再连续输入空格，而是开始语音识别：松手写入识别结果，滑动过取消点作废。</div>
+</div>
 <div class="pgroup">说明</div>
 <div class="card">
-  <div class="body" style="margin-top:var(--s0);line-height:1.8">· 带 🎙 的是麦克风，可以有一个以上，每个都能长按说话、轻点开始录音。<br>· 「思考档次」键在 关 / 轻 / 中 / 强 之间循环，键面显示当前档位。<br>· 打拼音时这一排显示候选，空格提交首选，回车输入原字母。<br>· 底部字母键盘与悬浮面板各自独立配置，改这里不影响悬浮面板。</div>
+  <div class="body" style="margin-top:var(--s0);line-height:1.8">· 带 🎙 的是麦克风，可以有一个以上，每个都能长按说话、轻点开始录音。<br>· 「思考档次」键在 关 / 轻 / 中 / 强 之间循环，键面显示当前档位。<br>· 打拼音时这一排显示候选，空格提交首选，回车输入原字母。<br>· 「切换悬浮」把输入法换成悬浮面板，同一个键在悬浮面板上叫「切换键盘」。<br>· 底部字母键盘与悬浮面板各自独立配置，改这里不影响悬浮面板。</div>
 </div>`
 };
 

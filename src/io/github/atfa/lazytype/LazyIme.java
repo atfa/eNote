@@ -75,7 +75,7 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
         return activeOn(display) && getCurrentInputConnection() != null ? editorGeneration : -1;
     }
 
-    boolean quickEdit(Display display, QuickAction action, long expectedEditor, boolean fromOverlay) {
+    boolean quickEdit(Display display, QuickAction action, long expectedEditor) {
         if (action == QuickAction.HIDDEN) return false;
         cancelVoice();
         if (action == QuickAction.COLLAPSE) {
@@ -83,9 +83,10 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
             return true;
         }
         if (action == QuickAction.SETTINGS) {
-            openSettings(fromOverlay);
+            openSettings();
             return true;
         }
+        if (action == QuickAction.TOGGLE_PANEL) return togglePanel();
         if (action == QuickAction.SWITCH_IME) {
             // The same event the mic's horizontal swipe fires: borrow the configured text keyboard.
             borrowFromOverlay(display);
@@ -175,20 +176,19 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
         }
     }
 
-    /** Cheap keys use the default signature; the overlay passes the swipe/press lock its buttons honour. */
-    boolean quickEdit(Display display, QuickAction action, long expectedEditor) {
-        return quickEdit(display, action, expectedEditor, false);
-    }
-
     /** Only keys that commit real characters tick; copy, paste and pure functions stay silent. */
     private static boolean typesText(QuickAction action) {
         return action.text != null || action == QuickAction.ENTER || action == QuickAction.DELETE;
     }
 
-    private void openSettings(boolean fromOverlay) {
-        Intent intent = new Intent(this, SettingsActivity.class);
-        if (fromOverlay) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
+    /**
+     * 键盘上的「设置」键：拉起 app 并让它展开「键盘设置」（WebView 那一套）。
+     * 旧的 SettingsActivity 只留给「键盘外观与分栏」与语音模型安装引导，不再是这个键的入口。
+     * CLEAR_TOP 让 intent 一定落到 MainActivity 上（singleTop 且不在栈顶时 NEW_TASK 会把
+     * 附加参数丢掉，用户看到的就是旧页）。
+     */
+    private void openSettings() {
+        KeyboardSettings.open(this);
     }
 
     /** The key face follows the field: 搜索 / 发送 only where the editor asked for that action. */
@@ -308,10 +308,7 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
                 || !VoiceModel.installed(this)) {
             if (!prompt) return false;
             Toast.makeText(this, "请先在设置中授权麦克风并下载语音模型", Toast.LENGTH_LONG).show();
-            android.content.Intent intent = new android.content.Intent(this, SettingsActivity.class);
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.putExtra(SettingsActivity.EXTRA_VOICE_SETUP, true);
-            startActivity(intent);
+            KeyboardSettings.openEngine(this);
             return false;
         }
         final InputConnection connection = getCurrentInputConnection();
@@ -630,9 +627,25 @@ public final class LazyIme extends android.inputmethodservice.InputMethodService
     }
     void borrowFromOverlay(Display display) { if (activeOn(display)) borrow(display, true); }
     private boolean floating() {
-        if (!ImeSettings.floating(this)) return false;
+        return ImeSettings.floating(this) && panelAvailable();
+    }
+
+    /** Whether the accessibility service is up and owns a floating panel right now. */
+    private boolean panelAvailable() {
         KeyboardReturnService service = A11yLifecycle.get(this).readyService();
         return service != null && service.floatingAvailable();
+    }
+
+    /** The docked keyboard and the floating panel are two shapes of one IME; this key swaps them. */
+    private boolean togglePanel() {
+        boolean next = !floating();
+        if (next && !panelAvailable()) {
+            Toast.makeText(this, "悬浮面板需要「回切服务」的无障碍能力，请先在设置里开启", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        ImeSettings.setFloating(this, next);
+        refreshMode();
+        return true;
     }
     void refreshMode() {
         int kind = floating() ? KIND_OVERLAY : KIND_BOTTOM;

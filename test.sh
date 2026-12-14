@@ -788,6 +788,8 @@ if command -v node >/dev/null 2>&1; then
     || fail "整理页默认勾选动态门禁失败"
   node --experimental-vm-modules --test "$HERE/tools/preview_swipe_test.js" 2>&1 | sed 's/^/  /' \
     || fail "截图预览翻页与三按钮动态门禁失败"
+  node --experimental-vm-modules --test "$HERE/tools/settings_refresh_test.js" 2>&1 | sed 's/^/  /' \
+    || fail "设置页回前台重绘动态门禁失败"
 else
   say "  跳过（没有 node）"
 fi

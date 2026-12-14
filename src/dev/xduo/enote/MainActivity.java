@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     static String pendingOpenNote;
     static String pendingOpenTodo;
     static boolean pendingOpenClip;
+    /** 键盘上的「设置」键带着 openKeyboard=1 拉起本页，等页面就绪后直接展开键盘设置。 */
+    static boolean pendingKeyboardSettings;
     /** ACTION_SEND_MULTIPLE  arrives on ShareActivity; hold the staged draft until WebView is ready. */
     static String pendingDraftShare;
     volatile boolean pageReady;   // onPageFinished 之后页面才认 window.openNote 这些函数
@@ -235,6 +237,13 @@ public class MainActivity extends Activity {
         if ("1".equals(intent.getStringExtra("openClip"))) {
             note("open clip from notification");
             pendingOpenClip = true;
+            flushPendingOpen();
+        }
+        if ("1".equals(intent.getStringExtra("openKeyboard"))) {
+            // 不删掉的话这个 intent 会一直当任务入口，每次恢复都再弹一次键盘设置。
+            intent.removeExtra("openKeyboard");
+            note("open keyboard settings from the ime key");
+            pendingKeyboardSettings = true;
             flushPendingOpen();
         }
     }
@@ -815,6 +824,12 @@ public class MainActivity extends Activity {
      */
     void flushPendingOpen() {
         if (web == null || !pageReady) return;   // 等 onPageFinished 再调一次
+        if (pendingKeyboardSettings) {
+            pendingKeyboardSettings = false;
+            web.postDelayed(new Runnable() {
+                public void run() { runJs("window.openKeyboardSettings && openKeyboardSettings()"); }
+            }, 700);
+        }
         final String id = pendingOpenNote;
         final String todo = pendingOpenTodo;
         final boolean clip = pendingOpenClip;

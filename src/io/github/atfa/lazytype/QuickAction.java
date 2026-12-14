@@ -21,13 +21,15 @@ final class QuickAction {
     static final QuickAction SPACE = preset("SPACE", "␣", "空格", " ");
     static final QuickAction DELETE = preset("DELETE", "⌫", "删除", null);
     static final QuickAction COLLAPSE = preset("COLLAPSE", "⌄", "收起键盘", null);
+    /** Swaps the docked keyboard and the floating panel; {@link #labelFor} names it after the target. */
+    static final QuickAction TOGGLE_PANEL = preset("TOGGLE_PANEL", "⇅", "切换悬浮", null);
     static final QuickAction SETTINGS = preset("SETTINGS", "⚙", "设置", null);
     static final QuickAction COPY = preset("COPY", "复", "复制选中文字", null);
     /** Cycles the global polish level, including 0 = off; its key paints the live level. */
     static final QuickAction STRENGTH = preset("STRENGTH", "OFF", "强度切换", null);
     static final QuickAction PASTE = preset("PASTE", "粘", "粘贴", null);
     /** Same as swiping the microphone left/right: borrow the configured text keyboard, then return. */
-    static final QuickAction SWITCH_IME = preset("SWITCH_IME", "⌨", "切换键盘", null);
+    static final QuickAction SWITCH_IME = preset("SWITCH_IME", "⌨", "三方键盘", null);
     /** Chinese/English toggle; its key paints the mode it will switch away from. */
     static final QuickAction LANGUAGE = preset("LANGUAGE", "ZH", "中/英切换", null);
     static final QuickAction MICROPHONE = preset("MICROPHONE", "🎙", "麦克风", null);
@@ -53,10 +55,10 @@ final class QuickAction {
             PASTE, STRENGTH, symbol("／"), SPACE, symbol("。"), ENTER};
     private static final QuickAction[] PRESETS = {
             COMMA, PERIOD, QUESTION, EXCLAMATION, ENUM_COMMA, SPACE, ENTER, DELETE,
-            COPY, PASTE, STRENGTH, SWITCH_IME, COLLAPSE, SETTINGS, LANGUAGE, MICROPHONE, SELECT,
+            COPY, PASTE, STRENGTH, SWITCH_IME, COLLAPSE, TOGGLE_PANEL, SETTINGS, LANGUAGE, MICROPHONE, SELECT,
             LEFT, RIGHT, UP, DOWN, SELECT_ALL, CUT, UNDO, REDO, HIDDEN};
     private static final QuickAction[] FUNCTIONS = {
-            SPACE, ENTER, DELETE, COPY, PASTE, STRENGTH, SWITCH_IME, LANGUAGE,
+            SPACE, ENTER, DELETE, COPY, PASTE, STRENGTH, SWITCH_IME, TOGGLE_PANEL, LANGUAGE,
             LEFT, RIGHT, UP, DOWN, SELECT_ALL, CUT, UNDO, REDO, HIDDEN};
 
     final String id, glyph, label, text;
@@ -76,6 +78,14 @@ final class QuickAction {
     }
 
     boolean custom() { return id.startsWith(CUSTOM); }
+
+    /**
+     * One key, two names: the docked keyboard offers 切换悬浮, the floating panel offers 切换键盘.
+     * Every list and every key face states the name of the surface that key opens from there.
+     */
+    String labelFor(boolean floatingMode) {
+        return this == TOGGLE_PANEL ? (floatingMode ? "切换键盘" : "切换悬浮") : label;
+    }
 
     /** 0 off, 1 light, 2 medium, 3 strong — the key paints the level it is currently on. */
     /** The strength key prints two characters of the level it is on: 纠错 / 整理 / 重写, OFF when off. */
@@ -116,7 +126,7 @@ final class QuickAction {
     boolean repeats() {
         return this != HIDDEN && this != ENTER && this != COLLAPSE && this != SETTINGS
                 && this != COPY && this != PASTE && this != STRENGTH && this != SWITCH_IME
-                && this != LANGUAGE && this != MICROPHONE && this != SELECT
+                && this != TOGGLE_PANEL && this != LANGUAGE && this != MICROPHONE && this != SELECT
                 && this != SELECT_ALL && this != CUT && this != UNDO && this != REDO;
     }
 

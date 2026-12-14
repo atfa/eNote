@@ -822,28 +822,6 @@ public class Bridge {
         } catch (Throwable t) { Log.w(TAG, "setIme: " + t); }
     }
 
-    /** window.Android.openImePage(): 打开键盘自己的设置页（原 lazytype SettingsActivity）。 */
-    @JavascriptInterface
-    public void openImePage() {
-        Log.i(TAG, "js openImePage");
-        try {
-            EnoteApp.app.startActivity(new Intent(EnoteApp.app, io.github.atfa.lazytype.SettingsActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Throwable t) { Log.w(TAG, "openImePage: " + t); }
-    }
-
-    /** window.Android.openKeyboardLookPage(): 直达键盘设置里的「键盘外观与分栏」页。
-        那一页的底部预览由 KeyboardPreview 按真实布局绘制，只能留在原生页。 */
-    @JavascriptInterface
-    public void openKeyboardLookPage() {
-        Log.i(TAG, "js openKeyboardLookPage");
-        try {
-            EnoteApp.app.startActivity(new Intent(EnoteApp.app, io.github.atfa.lazytype.SettingsActivity.class)
-                .putExtra("io.github.atfa.lazytype.LOOK_PAGE", true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Throwable t) { Log.w(TAG, "openKeyboardLookPage: " + t); }
-    }
-
     /**
      * window.Android.imeSetDefault(): 只把自家键盘设为默认，不动启用列表。
      * 给二级页的「已开启但不是默认」中间态用：vivo 上写了 secure settings 之后
@@ -918,7 +896,7 @@ public class Bridge {
     @JavascriptInterface
     public String imeTarget() {
         try {
-            return io.github.atfa.lazytype.SettingsActivity.readTarget(EnoteApp.app);
+            return io.github.atfa.lazytype.KeyboardSettings.readTarget(EnoteApp.app);
         } catch (Throwable t) {
             Log.w(TAG, "imeTarget: " + t);
             return "";
@@ -930,7 +908,7 @@ public class Bridge {
     public void setImeTarget(final String id) {
         Log.i(TAG, "js setImeTarget " + id);
         try {
-            io.github.atfa.lazytype.SettingsActivity.writeTarget(EnoteApp.app, id);
+            io.github.atfa.lazytype.KeyboardSettings.writeTarget(EnoteApp.app, id);
         } catch (Throwable t) { Log.w(TAG, "setImeTarget: " + t); }
     }
 
@@ -939,7 +917,7 @@ public class Bridge {
     /** window.Android.keyboardLook(): 外观参数，JSON。 */
     @JavascriptInterface
     public String keyboardLook() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keyboardLook(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keyboardLook(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "keyboardLook: " + t); return "{}"; }
     }
 
@@ -947,14 +925,14 @@ public class Bridge {
     @JavascriptInterface
     public void setKeyboardLook(final String key, final int value) {
         Log.i(TAG, "js setKeyboardLook " + key + "=" + value);
-        try { io.github.atfa.lazytype.SettingsActivity.setKeyboardLook(EnoteApp.app, key, value); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setKeyboardLook(EnoteApp.app, key, value); }
         catch (Throwable t) { Log.w(TAG, "setKeyboardLook: " + t); }
     }
 
     /** window.Android.keyboardPalette(): 可选底色盘，JSON 数组。 */
     @JavascriptInterface
     public String keyboardPalette() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keyboardPalette(); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keyboardPalette(); }
         catch (Throwable t) { Log.w(TAG, "keyboardPalette: " + t); return "[]"; }
     }
 
@@ -962,20 +940,20 @@ public class Bridge {
 
     @JavascriptInterface
     public boolean polishModelShared() {
-        try { return io.github.atfa.lazytype.SettingsActivity.polishModelShared(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.polishModelShared(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "polishModelShared: " + t); return false; }
     }
 
     @JavascriptInterface
     public long polishModelBytes() {
-        try { return io.github.atfa.lazytype.SettingsActivity.polishModelBytes(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.polishModelBytes(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "polishModelBytes: " + t); return 0; }
     }
 
     @JavascriptInterface
     public boolean removePolishModel() {
         Log.i(TAG, "js removePolishModel");
-        try { return io.github.atfa.lazytype.SettingsActivity.removePolishModel(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.removePolishModel(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "removePolishModel: " + t); return false; }
     }
 
@@ -983,34 +961,34 @@ public class Bridge {
 
     @JavascriptInterface
     public String dictionaryEntries() {
-        try { return io.github.atfa.lazytype.SettingsActivity.dictionaryEntries(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.dictionaryEntries(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "dictionaryEntries: " + t); return "[]"; }
     }
 
     @JavascriptInterface
     public void dictionaryPut(final String text, final String spellings) {
         Log.i(TAG, "js dictionaryPut " + text);
-        try { io.github.atfa.lazytype.SettingsActivity.dictionaryPut(EnoteApp.app, text, spellings); }
+        try { io.github.atfa.lazytype.KeyboardSettings.dictionaryPut(EnoteApp.app, text, spellings); }
         catch (Throwable t) { Log.w(TAG, "dictionaryPut: " + t); }
     }
 
     @JavascriptInterface
     public void dictionaryDelete(final String text) {
         Log.i(TAG, "js dictionaryDelete [" + text + "]");
-        try { io.github.atfa.lazytype.SettingsActivity.dictionaryDelete(EnoteApp.app, text); }
+        try { io.github.atfa.lazytype.KeyboardSettings.dictionaryDelete(EnoteApp.app, text); }
         catch (Throwable t) { Log.w(TAG, "dictionaryDelete: " + t); }
     }
 
     /** window.Android.clearLearnedWords(): 清掉英文/中文学习表，保留个人词典。 */
     @JavascriptInterface
     public void clearLearnedWords() {
-        try { io.github.atfa.lazytype.SettingsActivity.clearLearnedWords(EnoteApp.app); }
+        try { io.github.atfa.lazytype.KeyboardSettings.clearLearnedWords(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "clearLearnedWords: " + t); }
     }
 
     @JavascriptInterface
     public void dictionaryClear() {
-        try { io.github.atfa.lazytype.SettingsActivity.dictionaryClear(EnoteApp.app); }
+        try { io.github.atfa.lazytype.KeyboardSettings.dictionaryClear(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "dictionaryClear: " + t); }
     }
 
@@ -1018,57 +996,57 @@ public class Bridge {
 
     @JavascriptInterface
     public String keyboardRow0() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keyboardRow0(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keyboardRow0(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "keyboardRow0: " + t); return "[]"; }
     }
 
     @JavascriptInterface
     public String keyboardRow0Choices() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keyboardRow0Choices(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keyboardRow0Choices(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "keyboardRow0Choices: " + t); return "[]"; }
     }
 
     @JavascriptInterface
     public void setKeyboardRow0(final int slot, final String id) {
-        try { io.github.atfa.lazytype.SettingsActivity.setKeyboardRow0(EnoteApp.app, slot, id); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setKeyboardRow0(EnoteApp.app, slot, id); }
         catch (Throwable t) { Log.w(TAG, "setKeyboardRow0: " + t); }
     }
 
     @JavascriptInterface
     public void resetKeyboardRow0(final int slot) {
-        try { io.github.atfa.lazytype.SettingsActivity.resetKeyboardRow0(EnoteApp.app, slot); }
+        try { io.github.atfa.lazytype.KeyboardSettings.resetKeyboardRow0(EnoteApp.app, slot); }
         catch (Throwable t) { Log.w(TAG, "resetKeyboardRow0: " + t); }
     }
 
     @JavascriptInterface
     public String keySymbols() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keySymbols(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keySymbols(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "keySymbols: " + t); return "[]"; }
     }
 
     @JavascriptInterface
     public String symbolChoices(final String letter) {
-        try { return io.github.atfa.lazytype.SettingsActivity.symbolChoices(EnoteApp.app, letter); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.symbolChoices(EnoteApp.app, letter); }
         catch (Throwable t) { Log.w(TAG, "symbolChoices: " + t); return "[]"; }
     }
 
     @JavascriptInterface
     public void setKeySymbols(final String letter, final String symbols) {
         Log.i(TAG, "js setKeySymbols [" + letter + "] [" + symbols + "]");
-        try { io.github.atfa.lazytype.SettingsActivity.setKeySymbols(EnoteApp.app, letter, symbols); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setKeySymbols(EnoteApp.app, letter, symbols); }
         catch (Throwable t) { Log.w(TAG, "setKeySymbols: " + t); }
     }
 
     /** window.Android.currentKeySymbols(letter): 该字母当前生效的符号，JSON 数组。 */
     @JavascriptInterface
     public String currentKeySymbols(final String letter) {
-        try { return io.github.atfa.lazytype.SettingsActivity.currentKeySymbols(EnoteApp.app, letter); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.currentKeySymbols(EnoteApp.app, letter); }
         catch (Throwable t) { Log.w(TAG, "currentKeySymbols: " + t); return "[]"; }
     }
 
     @JavascriptInterface
     public void resetKeySymbols(final String letter) {
-        try { io.github.atfa.lazytype.SettingsActivity.resetKeySymbols(EnoteApp.app, letter); }
+        try { io.github.atfa.lazytype.KeyboardSettings.resetKeySymbols(EnoteApp.app, letter); }
         catch (Throwable t) { Log.w(TAG, "resetKeySymbols: " + t); }
     }
 
@@ -1076,14 +1054,14 @@ public class Bridge {
 
     @JavascriptInterface
     public String keeperStatus() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keeperStatus(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keeperStatus(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "keeperStatus: " + t); return "未知"; }
     }
 
     @JavascriptInterface
     public void manageRecovery() {
         Log.i(TAG, "js manageRecovery");
-        try { io.github.atfa.lazytype.SettingsActivity.manageRecoveryFrom(EnoteApp.app); }
+        try { io.github.atfa.lazytype.KeyboardSettings.manageRecoveryFrom(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "manageRecovery: " + t); }
     }
 
@@ -1135,7 +1113,7 @@ public class Bridge {
     /** window.Android.keyboardFlags(): 全部开关当前值，JSON 对象。 */
     @JavascriptInterface
     public String keyboardFlags() {
-        try { return io.github.atfa.lazytype.SettingsActivity.keyboardFlags(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.keyboardFlags(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "keyboardFlags: " + t); return "{}"; }
     }
 
@@ -1143,14 +1121,14 @@ public class Bridge {
     @JavascriptInterface
     public void setKeyboardFlag(final String key, final int value) {
         Log.i(TAG, "js setKeyboardFlag " + key + "=" + value);
-        try { io.github.atfa.lazytype.SettingsActivity.setKeyboardFlag(EnoteApp.app, key, value); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setKeyboardFlag(EnoteApp.app, key, value); }
         catch (Throwable t) { Log.w(TAG, "setKeyboardFlag: " + t); }
     }
 
     /** window.Android.polishPrompt(level): 某档提示词，JSON。 */
     @JavascriptInterface
     public String polishPrompt(final int level) {
-        try { return io.github.atfa.lazytype.SettingsActivity.polishPrompt(EnoteApp.app, level); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.polishPrompt(EnoteApp.app, level); }
         catch (Throwable t) { Log.w(TAG, "polishPrompt: " + t); return "{}"; }
     }
 
@@ -1158,7 +1136,7 @@ public class Bridge {
     @JavascriptInterface
     public void setPolishPrompt(final int level, final String rules) {
         Log.i(TAG, "js setPolishPrompt " + level + " len=" + (rules == null ? 0 : rules.length()));
-        try { io.github.atfa.lazytype.SettingsActivity.setPolishPrompt(EnoteApp.app, level, rules); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setPolishPrompt(EnoteApp.app, level, rules); }
         catch (Throwable t) { Log.w(TAG, "setPolishPrompt: " + t); }
     }
 
@@ -1166,7 +1144,7 @@ public class Bridge {
     @JavascriptInterface
     public void resetPolishPrompts() {
         Log.i(TAG, "js resetPolishPrompts");
-        try { io.github.atfa.lazytype.SettingsActivity.resetPolishPrompts(EnoteApp.app); }
+        try { io.github.atfa.lazytype.KeyboardSettings.resetPolishPrompts(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "resetPolishPrompts: " + t); }
     }
 
@@ -1175,7 +1153,7 @@ public class Bridge {
     /** window.Android.floatingPanel(): 当前是悬浮面板（true）还是底部面板（false）。 */
     @JavascriptInterface
     public boolean floatingPanel() {
-        try { return io.github.atfa.lazytype.SettingsActivity.floatingPanel(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.floatingPanel(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "floatingPanel: " + t); return false; }
     }
 
@@ -1183,21 +1161,21 @@ public class Bridge {
     @JavascriptInterface
     public void setFloatingPanel(final boolean on) {
         Log.i(TAG, "js setFloatingPanel " + on);
-        try { io.github.atfa.lazytype.SettingsActivity.setFloatingPanel(EnoteApp.app, on); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setFloatingPanel(EnoteApp.app, on); }
         catch (Throwable t) { Log.w(TAG, "setFloatingPanel: " + t); }
     }
 
     /** window.Android.quickSlots(): 12 个槽位当前动作，JSON 数组。 */
     @JavascriptInterface
     public String quickSlots() {
-        try { return io.github.atfa.lazytype.SettingsActivity.quickSlots(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.quickSlots(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "quickSlots: " + t); return "[]"; }
     }
 
     /** window.Android.quickChoices(): 可选动作清单，JSON 数组。 */
     @JavascriptInterface
     public String quickChoices() {
-        try { return io.github.atfa.lazytype.SettingsActivity.quickChoices(EnoteApp.app); }
+        try { return io.github.atfa.lazytype.KeyboardSettings.quickChoices(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "quickChoices: " + t); return "[]"; }
     }
 
@@ -1205,7 +1183,7 @@ public class Bridge {
     @JavascriptInterface
     public void setQuickSlot(final int slot, final String id) {
         Log.i(TAG, "js setQuickSlot " + slot + " " + id);
-        try { io.github.atfa.lazytype.SettingsActivity.setQuickSlot(EnoteApp.app, slot, id); }
+        try { io.github.atfa.lazytype.KeyboardSettings.setQuickSlot(EnoteApp.app, slot, id); }
         catch (Throwable t) { Log.w(TAG, "setQuickSlot: " + t); }
     }
 
@@ -1213,7 +1191,7 @@ public class Bridge {
     @JavascriptInterface
     public void resetQuickSlot(final int slot) {
         Log.i(TAG, "js resetQuickSlot " + slot);
-        try { io.github.atfa.lazytype.SettingsActivity.resetQuickSlot(EnoteApp.app, slot); }
+        try { io.github.atfa.lazytype.KeyboardSettings.resetQuickSlot(EnoteApp.app, slot); }
         catch (Throwable t) { Log.w(TAG, "resetQuickSlot: " + t); }
     }
 
@@ -1221,7 +1199,7 @@ public class Bridge {
     @JavascriptInterface
     public void resetAllQuickSlots() {
         Log.i(TAG, "js resetAllQuickSlots");
-        try { io.github.atfa.lazytype.SettingsActivity.resetAllQuickSlots(EnoteApp.app); }
+        try { io.github.atfa.lazytype.KeyboardSettings.resetAllQuickSlots(EnoteApp.app); }
         catch (Throwable t) { Log.w(TAG, "resetAllQuickSlots: " + t); }
     }
 
@@ -1229,7 +1207,7 @@ public class Bridge {
     @JavascriptInterface
     public boolean returnReady() {
         try {
-            return io.github.atfa.lazytype.SettingsActivity.returnReady(EnoteApp.app);
+            return io.github.atfa.lazytype.KeyboardSettings.returnReady(EnoteApp.app);
         } catch (Throwable t) { Log.w(TAG, "returnReady: " + t); return false; }
     }
 
@@ -1237,7 +1215,7 @@ public class Bridge {
     @JavascriptInterface
     public String returnStateText() {
         try {
-            return io.github.atfa.lazytype.SettingsActivity.returnStateText(EnoteApp.app);
+            return io.github.atfa.lazytype.KeyboardSettings.returnStateText(EnoteApp.app);
         } catch (Throwable t) { Log.w(TAG, "returnStateText: " + t); return "暂时无法确认"; }
     }
 
@@ -1246,7 +1224,7 @@ public class Bridge {
     public void reviveReturn() {
         Log.i(TAG, "js reviveReturn");
         try {
-            io.github.atfa.lazytype.SettingsActivity.reviveReturn(EnoteApp.app);
+            io.github.atfa.lazytype.KeyboardSettings.reviveReturn(EnoteApp.app);
         } catch (Throwable t) { Log.w(TAG, "reviveReturn: " + t); }
     }
 
@@ -1256,7 +1234,7 @@ public class Bridge {
         Log.i(TAG, "js openA11ySettings");
         try {
             EnoteApp.app.startActivity(
-                io.github.atfa.lazytype.SettingsActivity.accessibilitySettingsIntent()
+                io.github.atfa.lazytype.KeyboardSettings.accessibilitySettingsIntent()
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Throwable t) { Log.w(TAG, "openA11ySettings: " + t); }
     }

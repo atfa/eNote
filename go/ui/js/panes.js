@@ -29,6 +29,7 @@ import { NoteFeatSheetView } from './views/featnote.js'
 import { KeyboardSettingsView } from './views/keyboard.js'
 import { KeyboardSystemView } from './views/keyboard-system.js'
 import { KeyboardPanelView } from './views/keyboard-panel.js'
+import { KeyboardLookView } from './views/keyboard-look.js'
 import { KeyboardFeedbackView } from './views/keyboard-feedback.js'
 import { KeyboardRepairView } from './views/keyboard-repair.js'
 import { KeyboardPolishView } from './views/keyboard-polish.js'
@@ -73,7 +74,7 @@ var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   noteDescription: NoteDescriptionView, noteDetail: NoteDetailView,
   addtodo: AddTodoSheetView, log: LogSheetView,
   ai: AiSettingsView, featnote: NoteFeatSheetView, keyboard: KeyboardSettingsView,
-  keyboardSystem: KeyboardSystemView, keyboardPanel: KeyboardPanelView,
+  keyboardSystem: KeyboardSystemView, keyboardPanel: KeyboardPanelView, keyboardLook: KeyboardLookView,
   keyboardFeedback: KeyboardFeedbackView, keyboardRepair: KeyboardRepairView,
   keyboardPolish: KeyboardPolishView,
   permissions: PermissionsView,

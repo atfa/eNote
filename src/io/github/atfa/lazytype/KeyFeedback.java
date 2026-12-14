@@ -156,10 +156,22 @@ final class KeyFeedback {
     }
 
     private static void vibrate(Context context) {
+        vibrate(context, 12, VibrationEffect.DEFAULT_AMPLITUDE);
+    }
+
+    /**
+     * 状态变化的提示振动（开始/结束语音识别），与按键反馈分开：
+     * 按键那个开关管的是「按一下要不要震」，这里是「进入某个状态了」，一律给一次。
+     */
+    static void notice(Context context, long millis, int amplitude) {
+        vibrate(context, millis, amplitude);
+    }
+
+    private static void vibrate(Context context, long millis, int amplitude) {
         try {
             Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
             if (vibrator != null && vibrator.hasVibrator()) {
-                vibrator.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE));
+                vibrator.vibrate(VibrationEffect.createOneShot(millis, amplitude));
             }
         } catch (RuntimeException ignored) { }
     }

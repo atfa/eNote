@@ -1746,14 +1746,13 @@ if (SPLIT) {
   sig('设置是全屏面板（顶栏固定 + 分组）', panel);
   const settingsView = read('go/ui/js/views/settings.js');
   const mineView = read('go/ui/js/views/stats.js');
-  /* 二级重排（2026-12-12 第二版）：输入法独立成一级，原来那个「功能」改名「记事本」并删掉
-     中间层（点进去直接是完整笔记设置），「后台运行」并进记事本的「后台」分组。一级四项：
-     引擎与模型 / 记事本 / 输入法 / 关于。 */
-  const mods = ['引擎与模型', '记事本', '输入法', '关于']
+  /* 2026-12-14：键盘设置全部搬进 WebView，首页那一行旧的「输入法」入口删掉，一级五项：
+     引擎与模型 / 记事本 / 键盘设置 / 权限 / 关于。 */
+  const mods = ['引擎与模型', '记事本', '键盘设置', '权限', '关于']
     .every(t => settingsView.includes('title="' + t + '"'))
-    && ['H.aiSheet()', 'H.featNoteSheet()', 'H.openImePage()', 'H.aboutSheet()']
+    && ['H.aiSheet()', 'H.featNoteSheet()', 'H.keyboardSheet()', 'H.permissionsSheet()', 'H.aboutSheet()']
        .every(t => settingsView.includes(t));
-  sig('设置首页是四项一级入口（引擎与模型 / 记事本 / 输入法 / 关于）', mods);
+  sig('设置首页是五项一级入口（引擎与模型 / 记事本 / 键盘设置 / 权限 / 关于）', mods);
   const sheetFlow = read('go/ui/js/sheetflow.js');
   const settingsFlow = read('go/ui/js/settingsflow.js');
   const nestedSettings = /subStack\.push\(/.test(sheetFlow)
@@ -1772,16 +1771,17 @@ if (SPLIT) {
     && !/bg: BgSettingsView|feat: FeatSheetView|general: GeneralSheetView/.test(panesSrc)
     && !/bgSheet|featSheet|generalSheet/.test(settingsFlow);
   sig('「功能」改名「记事本」并删掉中间层，主题与后台并进来', mergedDomain);
-  /* 输入法独立成一级，而且是一步到位：首页那一行直接拉起原生键盘设置页，
-     不再经过一个只有一个按钮的 WebView 弹层（那等于让用户白点一次）。
-     锁三件事：入口调 openImePage、弹层与其视图已删除、状态查询还在（副标题要用）。 */
-  const imeFlow = read('go/ui/js/imesetflow.js');
-  const imeTop = /H\.openImePage\(\)/.test(settingsView)
-    && /function openImePage\(\)/.test(read('go/ui/js/app.js'))
-    && !/ImeSheetView|ime: ImeSheetView/.test(panesSrc)
-    && !fs.existsSync(path.join(__dirname, '../go/ui/js/views/imeset.js'))
-    && /export \{ imeOn, imeSelected \}/.test(imeFlow);
-  sig('输入法是一级入口，且一步直达键盘设置页', imeTop);
+  /* 键盘的「设置」键与系统输入法设置的齿轮都落到 window.openKeyboardSettings：
+     先开设置页再开键盘设置，返回时回到设置页。旧的原生入口（openImePage / 旧版入口卡）
+     必须已经消失，否则又会出现两套键盘设置。 */
+  const appSrc = read('go/ui/js/app.js');
+  const keyboardView = read('go/ui/js/views/keyboard.js');
+  const keyEntry = /window\.openKeyboardSettings = function\(\)\{/.test(appSrc)
+    && /settingsSheet\(\)\.then\(function\(\)\{ return keyboardSheet\(\) \}\)/.test(appSrc)
+    && !/openImePage|openKeyboardLookPage/.test(appSrc)
+    && !/openImePage|旧版入口/.test(keyboardView)
+    && /look: 'keyboardLook'/.test(settingsFlow);
+  sig('键盘设置键直达新页面，旧的键盘设置入口已删除', keyEntry);
   /* 语音润色 2026-12-12：识别结果不再先上屏再改，而是等润色（含高强度重写）完成后一次上屏；
      润色期间用户可点「取消润色，直接上屏」写入原文。锁住三件事：等待态存在、取消入口存在、
      旧的「先写后替换」两条路径不得回来。 */

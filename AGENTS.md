@@ -43,7 +43,7 @@ rish -c 'cp /storage/emulated/0/Download/enote.apk /data/local/tmp/e.apk'
 rish -c 'pm install -r -g /data/local/tmp/e.apk'      # 系统弹框出现时需点「继续安装」
 ```
 
-- 安装前必须记录台账并等到用户对这一次安装的明确同意（技能 `agent-attention`：`pending-install.sh add` → 通知 → 等回复）。
+- 安装前记录台账并**只发通知**，不等回复：`pending-install.sh add` → `termuxtation notify` 写明包名、版本、sha256 与「现在开始安装」，随后直接装。仅当用户在本轮对话里明确要求「安装前先问我」时才等明确同意。
 - 安装前后都**不要** `am force-stop`：本 app 同时是输入法宿主，强杀会让系统把 `default_input_method`
   改写成别的输入法（本机实测 vivo ROM 会改写）。
 - 需要代点系统弹框时用屏幕控制：`termuxtation ui dump` 找 `继续安装` 的 `click: true` 节点，

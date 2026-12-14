@@ -49,12 +49,27 @@ final class KeyChoices {
      * The symbols a key offers in the given mode, or an empty array for a key without an offer
      * (a digit-layer symbol, for instance). Chinese puts its own mark first, English never borrows.
      */
-    /** 某个字母可选的符号清单：与 SymbolPicker 的候选表同一套，去重后给桥返回。 */
+    /** 可选符号表：键盘侧（长按字母）与桥（自定义字母键符号）共用这一套。 */
+    static final String[][] SYMBOLS = {
+            {"，", "。", "、", "；", "：", "？", "！", "…", "—", "～", "／"},
+            {"「", "」", "『", "』", "（", "）", "《", "》", "〈", "〉", "【"},
+            {"】", "〔", "〕", "〖", "〗", "“", "”", "‘", "’", "·", "％"},
+            {"＋", "－", "×", "÷", "＝", "≠", "≈", "≡", "±", "＜", "＞"},
+            {"≤", "≥", "∞", "√", "∵", "∴", "∝", "∠", "⊥", "∥", "△"},
+            {"＠", "＃", "＄", "＆", "＊", "＼", "｜", "＾", "＿", "｀", "‰"},
+            {"°", "′", "″", "℃", "℉", "㎝", "㎏", "㎡", "©", "®", "™"},
+            {"¥", "€", "£", "¢", "¶", "†", "‡", "※", "№", "µ", "π"},
+            {"←", "→", "↑", "↓", "↔", "↕", "⇄", "⇅", "⇒", "⇐", "⇔"},
+            {"①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑴"},
+            {"★", "☆", "●", "○", "◆", "◇", "■", "□", "▲", "▼", "▽"},
+            {"½", "¼", "¾", "⅓", "⅔", "⅛", "²", "³", "⁴", "₁", "Ω"},
+            {"♪", "♫", "☺", "☹", "♥", "♡", "✓", "✗", "✚", "✱", "✳"},
+    };
     static java.util.List<String> symbolCandidates(String letter) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         String[] own = symbolsFor(letter, false);
         if (own != null) java.util.Collections.addAll(out, own);
-        for (String[] row : SymbolPicker.SYMBOLS) java.util.Collections.addAll(out, row);
+        for (String[] row : SYMBOLS) java.util.Collections.addAll(out, row);
         return new java.util.ArrayList<>(out);
     }
 

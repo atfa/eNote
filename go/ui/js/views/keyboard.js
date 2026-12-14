@@ -51,10 +51,7 @@ export const KeyboardSettingsView = {
 <div class="card mine-actions">
   <stats-li v-for="it in items" :key="it.key" :icon="it.icon" :title="it.title" :sub="it.sub" @go="H.keyboardSection(it.key)"/>
 </div>
-<div class="pgroup">旧版入口</div>
-<div class="card mine-actions">
-  <stats-li icon="keyboard" title="打开旧的键盘设置页" sub="原生页，功能与上面各页一一对应" @go="H.openImePage()"/>
-</div>`
+`
 };
 
 export default KeyboardSettingsView;

@@ -95,12 +95,11 @@ import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSO
          sttDownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
-import { imeOn, imeSelected } from './imesetflow.js'
 import { permEnableIme, permDefaultIme, permA11y, askFiles } from './permissionsflow.js'
 import { imeAction, imePickTarget, toggleReturn, openA11ySettings,
          setFloatingPanel, resetAllQuickSlots,
          quickOpenPicker, quickChoose, quickResetPicked,
-         setKeyboardFlag, promptOpen, promptDraft, promptSave, promptReset,
+         setKeyboardFlag, setKeyboardLook, lookPreview, promptOpen, promptDraft, promptSave, promptReset,
          askMic, dictAdd, dictDelete, dictClear, clearLearnedWords,
          row0OpenPicker, row0Choose, row0ResetPicked, row0ResetAll,
          symbolOpenPicker, symbolChoose, symbolRemove, symbolResetPicked,
@@ -294,12 +293,12 @@ var HOST = setHost({
   permissionsSheet: permissionsSheet,
   permEnableIme: permEnableIme, permDefaultIme: permDefaultIme, permA11y: permA11y, askFiles: askFiles,
   keyboardSection: keyboardSection,
-  imeOn: imeOn, imeSelected: imeSelected,
   imeAction: imeAction, imePickTarget: imePickTarget,
   toggleReturn: toggleReturn, openA11ySettings: openA11ySettings,
   setFloatingPanel: setFloatingPanel, resetAllQuickSlots: resetAllQuickSlots,
   quickOpenPicker: quickOpenPicker, quickChoose: quickChoose, quickResetPicked: quickResetPicked,
-  setKeyboardFlag: setKeyboardFlag, promptOpen: promptOpen, promptDraft: promptDraft,
+  setKeyboardFlag: setKeyboardFlag, setKeyboardLook: setKeyboardLook, lookPreview: lookPreview,
+  promptOpen: promptOpen, promptDraft: promptDraft,
   promptSave: promptSave, promptReset: promptReset, askMic: askMic,
   removePolishModel: removePolishModel,
   dictAdd: dictAdd, dictDelete: dictDelete, dictClear: dictClear,
@@ -310,7 +309,6 @@ var HOST = setHost({
   symbolResetPicked: symbolResetPicked,
   returnStateText: returnStateText,
   manageRecovery: function(){ if(window.Android && Android.manageRecovery) Android.manageRecovery(); },
-  openImePage: openImePage,
   sttDownload: sttDownload,
   sttCancel: sttCancel,
   rescanShots: rescanShots, clearShots: clearShots
@@ -324,13 +322,10 @@ var HOST = setHost({
    出现的 H.xxx），闸门⑮ 独立复核三个方向：表里的 key 必须真在宿主上、树里读到的必须在
    表里、表里不许列这棵树没读的 key。app id 就是挂载点的名字：view:<tab> / sheet:<name> /
    shell:<容器 id>（shell.js 的 mount(id, def)）。 */
-/* 设置首页「输入法」一行：直接打开键盘自己的设置页（原生 SettingsActivity）。
-   这一行原来开的是 WebView 的输入法弹层，弹层里只有一个「打开键盘设置」按钮，
-   等于让用户白点一次；现在一步到位。开关与设默认的三态引导在原生页里，不在这里重复。 */
-function openImePage(){
-  if(!window.Android || !Android.openImePage){ toast('键盘设置只在 app 内可用'); return }
-  Android.openImePage();
-}
+/* 键盘上的「设置」键与系统输入法设置的齿轮都走这里：设置主页 → 键盘设置。 */
+window.openKeyboardSettings = function(){
+  return settingsSheet().then(function(){ return keyboardSheet() });
+};
 
 var HOST_KEYS = {
   /* view:notes     组件根 NotesView，15 个 key（首页是紧凑行，打开详情后才有全套操作） */
@@ -357,10 +352,10 @@ var HOST_KEYS = {
     'clipMetaText', 'clipParse', 'clipPick', 'clipPrevText', 'clipSel',
     'clipSelAll', 'clipThumbText'],
   /* sheet:settings 组件根 SettingsSheetView（四模块入口列表，2026-12-12 重排），6 个 key */
-  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet', 'imeOn', 'imeSelected',
-    'keyboardSheet', 'openImePage', 'permissionsSheet'],
+  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet',
+    'keyboardSheet', 'permissionsSheet'],
   /* sheet:keyboard 组件根 KeyboardSettingsView（键盘设置逐项重建的入口），2 个 key */
-  'sheet:keyboard': ['keyboardSection', 'openImePage'],
+  'sheet:keyboard': ['keyboardSection'],
   /* sheet:keyboardSystem 组件根 KeyboardSystemView（第 1 项：键盘与系统），4 个 key */
   'sheet:keyboardSystem': ['imeAction', 'imePickTarget', 'openA11ySettings', 'toggleReturn'],
   /* sheet:keyboardPanel 组件根 KeyboardPanelView（第 2 项：悬浮面板），5 个 key */
@@ -368,14 +363,15 @@ var HOST_KEYS = {
     'resetAllQuickSlots', 'setFloatingPanel', 'setKeyboardFlag'],
   /* sheet:keyboardFeedback 组件根 KeyboardFeedbackView（按键反馈），1 个 key */
   'sheet:keyboardFeedback': ['setKeyboardFlag'],
+  'sheet:keyboardLook': ['setKeyboardLook', 'lookPreview'],
   /* sheet:keyboardRepair 组件根 KeyboardRepairView（拼音纠错），1 个 key */
   'sheet:keyboardRepair': ['setKeyboardFlag'],
   /* sheet:permissions 组件根 PermissionsView（一级入口：权限总览），9 个 key。
      askShotPerm / askMic / askNotify / askExact / askBattery 复用宿主上已有的动作。 */
   'sheet:permissions': ['askBattery', 'askExact', 'askFiles', 'askMic', 'askNotify', 'askShotPerm',
     'permA11y', 'permDefaultIme', 'permEnableIme'],
-  /* sheet:keyboardRow0 组件根 KeyboardRow0View（第零排），4 个 key */
-  'sheet:keyboardRow0': ['row0Choose', 'row0OpenPicker', 'row0ResetAll', 'row0ResetPicked'],
+  /* sheet:keyboardRow0 组件根 KeyboardRow0View（第零排），5 个 key */
+  'sheet:keyboardRow0': ['row0Choose', 'row0OpenPicker', 'row0ResetAll', 'row0ResetPicked', 'setKeyboardFlag'],
   /* sheet:keyboardSymbols 组件根 KeyboardSymbolsView（字母键符号），3 个 key */
   'sheet:keyboardSymbols': ['symbolChoose', 'symbolOpenPicker', 'symbolRemove', 'symbolResetPicked'],
   /* sheet:keyboardDictionary 组件根 KeyboardDictionaryView（个人词典），3 个 key */

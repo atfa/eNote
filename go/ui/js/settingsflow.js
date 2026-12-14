@@ -30,16 +30,19 @@ function settingsSheet(){
   formFill();
   return pageSheetVue('settings', '设置', 'settings');
 }
-/* 只重绘设置页本身，并把滚动位置放回去（开关、权限回来后刷新用）*/
+/* 重绘设置页，并把滚动位置放回去（开关、权限回来后刷新用）。
+   二级弹层（键盘设置各项、权限、关于…）读的是同一批「拉」式桥接口：输入法那边按
+   「切换悬浮 / 切换键盘」改的是 floating，回到 app 时这一页也得重算，否则停在旧值。
+   不重建 DOM：computed 全依赖 tick，sheetPaint() bump 一次就整页重算。
+   步骤 20 起输入框的值在 SFORM 里，重建也不会丢正在打的字了；这里依旧只重画不重建，
+   因为重建会打断输入法的组合中状态（Android 上拼音打一半被吞）。 */
 function settingsRefresh(){
-  if(shell.sheet.kind !== 'settings' || !shell.sheet.on) return;
-  var el = $('#panel');
+  var page = shell.sheet.on && shell.sheet.kind === 'settings';
+  if(!page && !shell.sub.on) return;
+  var el = page ? $('#panel') : null;
   var top = el ? el.scrollTop : 0;
-  /* 不重建 DOM：computed 全依赖 tick，sheetPaint() bump 一次就整页重算。
-     步骤 20 起输入框的值在 SFORM 里，重建也不会丢正在打的字了；这里依旧只重画不重建，
-     因为重建会打断输入法的组合中状态（Android 上拼音打一半被吞）。 */
   sheetPaint();
-  requestAnimationFrame(function(){ if(el) el.scrollTop = top });
+  if(el) requestAnimationFrame(function(){ el.scrollTop = top });
 }
 function backupSheet(mode, title){
   const back = shell.sheet.on && shell.sheet.kind === 'settings' ? settingsSheet : null;
@@ -102,8 +105,8 @@ async function importVoiceModel(){
    第三层顶替第二层，关闭后回设置首页。 */
 function aiSheet(){ return subSheetVue('ai') }
 function featNoteSheet(){ return subSheetVue('featnote') }
-/* 键盘设置（新）：逐项重建的入口，旧的原生页仍由 openImePage 打开。
-   每一项迁完并验收后才接上真正的设置界面；在那之前点开只说明状态，不改动任何设置。 */
+/* 键盘设置（新）：逐项重建的入口。10 项全部搬进 WebView，旧的原生页只剩
+   「自动恢复无障碍」的 Shizuku 授权对话框（系统回调需要原生 Activity）。 */
 function keyboardSheet(){ return subSheetVue('keyboard') }
 /* 权限（一级入口）：一页三组，不设二级页面。 */
 function permissionsSheet(){ return subSheetVue('permissions') }
@@ -115,23 +118,13 @@ var KEYBOARD_SECTION_NAMES = {
 };
 /* 已迁移的项在这里登记；没登记的仍然提示「还没迁移」。 */
 var KEYBOARD_MIGRATED = {
-  system: 'keyboardSystem', panel: 'keyboardPanel',
+  system: 'keyboardSystem', panel: 'keyboardPanel', look: 'keyboardLook',
   feedback: 'keyboardFeedback', repair: 'keyboardRepair',
   polish: 'keyboardPolish',
   row0: 'keyboardRow0', symbols: 'keyboardSymbols',
   dictionary: 'keyboardDictionary', return: 'keyboardReturn'
 };
-/* 键盘外观与分栏留在原生页：那一页的预览是用 KeyboardPreview 按真实布局绘制的，
-   搬进 WebView 只能画近似示意。它已经满足「底部常驻预览 + 改动实时可见」，不再重写。
-   这里直接调桥而不复用 app.js 的 openImePage：那个函数没进 app.js 的导出表，
-   从本模块引用会拿到 undefined，点击静默失败。 */
-function openKeyboardLookPage(){
-  if (!(window.Android && Android.openKeyboardLookPage)) { toast('键盘设置只在 app 内可用'); return }
-  Android.openKeyboardLookPage();
-}
-
 function keyboardSection(key){
-  if (key === 'look') { openKeyboardLookPage(); return; }
   var sheet = KEYBOARD_MIGRATED[key];
   if (sheet) return subSheetVue(sheet);
   var name = KEYBOARD_SECTION_NAMES[key] || '这一项';

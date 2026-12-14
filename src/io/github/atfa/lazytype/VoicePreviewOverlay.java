@@ -37,13 +37,15 @@ final class VoicePreviewOverlay {
     private static final int MAX_POINTS = 600;
     /** Clear air between the keyboard panel and the preview card. */
     private static final int GAP_DP = 20, TOP_DP = 10;
+    /** Fixed title row; fit() must reserve it in full or the first transcript line hides under it. */
+    private static final int HEADER_DP = 40;
 
     private final Context context;
     private final WindowManager windows;
     /** Preview colours: rewritten units vs text the recognizer has only just produced. */
     static final int POLISHED = 0xff8ff0d0, RAW = 0xb8e6f2ed;
 
-    private LinearLayout card;
+    private LinearLayout card, header;
     private ScrollView scroll;
     private TextView title, body, cancelPolish;
     private VoiceWaveView wave;
@@ -111,7 +113,7 @@ final class VoicePreviewOverlay {
         background.setCornerRadius(dp(20));
         card.setBackground(background);
 
-        LinearLayout header = new LinearLayout(context);
+        header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         title = new TextView(context);
@@ -134,7 +136,7 @@ final class VoicePreviewOverlay {
             if (ime != null) ime.cancelPolishAndCommit();
         });
         header.addView(cancelPolish, new LinearLayout.LayoutParams(-2, -2));
-        card.addView(header, new LinearLayout.LayoutParams(-1, dp(40)));
+        card.addView(header, new LinearLayout.LayoutParams(-1, dp(HEADER_DP)));
 
         scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
@@ -246,10 +248,12 @@ final class VoicePreviewOverlay {
 
     /** Grows the window to fit the transcript, capped by the space above the microphone, then shows the tail. */
     private void fit() {
-        int inner = params.width - dp(28);
+        int inner = params.width - card.getPaddingLeft() - card.getPaddingRight();
         body.measure(View.MeasureSpec.makeMeasureSpec(inner, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int desired = body.getMeasuredHeight() + dp(30) + dp(VoiceWaveView.HEIGHT_DP) + dp(16);
+        int content = body.getMeasuredHeight();
+        if (wave.getVisibility() == View.VISIBLE) content += dp(VoiceWaveView.HEIGHT_DP);
+        int desired = dp(HEADER_DP) + content + card.getPaddingTop() + card.getPaddingBottom();
         int height = Math.max(dp(64), Math.min(available, desired));
         if (height == params.height) return;
         params.height = height;
@@ -259,7 +263,7 @@ final class VoicePreviewOverlay {
 
     void hide() {
         LinearLayout old = card;
-        card = null;
+        card = header = null;
         title = body = cancelPolish = null;
         scroll = null;
         dot = null;

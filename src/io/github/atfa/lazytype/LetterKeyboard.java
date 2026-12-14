@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Trace;
+import android.os.VibrationEffect;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.View;
@@ -440,6 +441,7 @@ final class LetterKeyboard extends LinearLayout {
     void reload() {
         if (numeric || voiceMode) return;
         buildControlRow();
+        paintSpaceBadge();
         updateTopRow();
     }
 
@@ -1077,7 +1079,7 @@ final class LetterKeyboard extends LinearLayout {
         row.addView(layerKey, cellParams(3f));
         punctuationComma = quickKey(QuickAction.symbol(KeyChoices.comma(bottomLatin())));
         row.addView(punctuationComma, cellParams(2f));
-        row.addView(quickKey(QuickAction.SPACE), cellParams(10f));
+        row.addView(spaceKey(), cellParams(10f));
         punctuationPeriod = quickKey(QuickAction.symbol(KeyChoices.period(bottomLatin())));
         row.addView(punctuationPeriod, cellParams(2f));
         enterKey = quickKey(QuickAction.ENTER);
@@ -1087,6 +1089,8 @@ final class LetterKeyboard extends LinearLayout {
     }
 
     private QuickEditButton enterKey;
+    /** 空格键（带长按说话角标），rebuildBody 会把它重建，所以留着引用。 */
+    private QuickEditButton space;
 
     /** The two bottom marks, so a language switch can repaint them without rebuilding the row. */
     private QuickEditButton punctuationComma, punctuationPeriod;
@@ -1118,6 +1122,55 @@ final class LetterKeyboard extends LinearLayout {
         key.configure(action);
         key.setInterceptor(this::interceptAction);
         return key;
+    }
+
+    /**
+     * 空格键：轻点仍然是空格（选词逻辑不变），长按取决于「长按空格说话」开关。
+     * 开关关时完全交给 {@link QuickEditButton} 原来的连发，与历史手感一致；
+     * 开时长按不再发空格，改为开始录音，松手写入识别结果。
+     */
+    private QuickEditButton spaceKey() {
+        QuickEditButton key = quickKey(QuickAction.SPACE);
+        key.setHoldAction(() -> ImeSettings.spaceHoldVoice(ime),
+                this::spaceHold, this::spaceRelease, this::spaceCancel, this::spaceArm);
+        space = key;
+        paintSpaceBadge();
+        return key;
+    }
+
+    /** 开关开着时，空格键右上角挂一个麦克风角标，让「长按能说话」在键面上看得见。 */
+    private void paintSpaceBadge() {
+        if (space == null) return;
+        space.setBadge(ImeSettings.spaceHoldVoice(ime) ? ime.getDrawable(R.drawable.ic_mic) : null);
+    }
+
+    private void spaceHold() {
+        if (ime.voiceActive()) return;
+        if (!ime.startVoiceFromOverlay(display, true)) return;
+        setVoiceMode(true);
+        previewTitle.setText("正在识别 · 松手输入");
+        /* 手指还按在空格上，看不到预览面板；用一次长振动告诉用户「已经在听了」。 */
+        KeyFeedback.notice(ime, 45, 255);
+    }
+
+    private void spaceRelease() {
+        if (!voiceMode) return;
+        if (ime.stopVoice()) previewTitle.setText("正在识别…");
+        else setVoiceMode(false);
+        KeyFeedback.notice(ime, 18, 180);
+    }
+
+    /** 上滑过取消点松手：整段作废，不写入任何文字。 */
+    private void spaceCancel() {
+        ime.cancelVoice();
+        setVoiceMode(false);
+        KeyFeedback.notice(ime, 30, 255);
+    }
+
+    /** 上滑进入 / 滑回取消态：红色预览跟着变，并在进入时给一次短振。 */
+    private void spaceArm(boolean armed) {
+        cancelPreview(armed);
+        if (armed) KeyFeedback.notice(ime, 15, 200);
     }
 
     /** Handles composition keys before the editor receives the normal key action. */
@@ -1177,11 +1230,11 @@ final class LetterKeyboard extends LinearLayout {
         }
         if (englishWord.length() > 0) {
             englishWord.setLength(englishWord.length() - 1);
-            boolean ok = ime.quickEdit(display, QuickAction.DELETE, -1, true);
+            boolean ok = ime.quickEdit(display, QuickAction.DELETE, -1);
             refreshEnglish();
             return ok;
         }
-        return ime.quickEdit(display, QuickAction.DELETE, -1, true);
+        return ime.quickEdit(display, QuickAction.DELETE, -1);
     }
 
     // ---------------------------------------------------------------- key views

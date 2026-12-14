@@ -184,7 +184,7 @@ public final class StrongKeeperService extends Service {
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, "懒得敲无障碍自动恢复", NotificationManager.IMPORTANCE_LOW));
         int piFlags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, SettingsActivity.class), piFlags);
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_RECOVERY, true), piFlags);
         PendingIntent stop = PendingIntent.getService(this, 1,
                 new Intent(this, StrongKeeperService.class).setAction(STOP), piFlags);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification)

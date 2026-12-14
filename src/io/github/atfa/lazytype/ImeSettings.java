@@ -64,6 +64,18 @@ final class ImeSettings {
     }
 
     /**
+     * 底部键盘的空格键：开时长按说话（松手写入识别结果），关时长按连续空格。
+     * 默认关：空格键是打字时最常用的键，长按变录音属于改动既有手感的行为。
+     */
+    static boolean spaceHoldVoice(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("space_hold_voice", false);
+    }
+
+    static void setSpaceHoldVoice(Context context, boolean enabled) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("space_hold_voice", enabled).apply();
+    }
+
+    /**
      * 0 off, 1 light (wording frozen), 2 medium (sentence rewording), 3 strong (whole-text restructure).
      * The off state is the zero level, so the switch and the strength have one authority.
      */
