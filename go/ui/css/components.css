@@ -115,35 +115,56 @@
 .frow.on .fcb{background:var(--acc);border-color:var(--acc)}
 .fcb .ic{width:12px;height:12px;opacity:0}
 .frow.on .fcb .ic{opacity:1}
-/* 长任务进度层：不可点掉，顶部是要求用户"别黑屏/别退出"的醒目提示 */
-/* 步骤 71：截图导入进度层从「全屏遮罩 + 居中大卡」改为右上角浮岛小卡 ——
-   不再盖住整屏（用户要求：长任务进度要看得见，但不能挡住主界面）。
-   .ovl 只定位不截点击（pointer-events:none），卡片自己接事件；
-   保留 .ovl/.ovlcard/.orw/.osub/.owarn 类名与 #shotOvlRoot/#shotOvl/#shotOvlSub DOM
-   钩子（test.sh SIT 脚本按它们断言出现/消失/存活）。
-   z-index 9000 不变：浮岛要压在弹层之上（步骤 18d 之后弹层是 Vant popup，
-   z-index 从 2000 起每开一个弹层 +1，固定层级的东西只能站到它上面去）。
-   步骤 72：另一台手机上「右上角定位」看起来并非屏幕居中；改成全屏定位容器 + flex
-   双向居中，视口尺寸/安全区差异都不影响中心点。容器 pointer-events:none，仍不截主界面点击。 */
-.ovl{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;
-  padding:calc(var(--s3) + env(safe-area-inset-top)) calc(var(--s3) + env(safe-area-inset-right))
-          calc(var(--s3) + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left));
-  pointer-events:none;animation:ovlIn var(--d2) var(--ease)}
-.ovl .ovlcard{width:min(88vw,320px)}
-@keyframes ovlIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-.ovlcard{display:flex;align-items:flex-start;gap:var(--s3);width:100%;background:var(--card);
-  border:var(--hair) solid var(--line);border-radius:var(--r3);padding:var(--s3);
-  box-shadow:var(--sh3,0 18px 48px rgba(0,0,0,.28));text-align:left;pointer-events:auto}
-.ovlcard .orw{width:34px;height:34px;flex:0 0 auto;margin-top:var(--s0);border-radius:50%;
-  border:3px solid var(--acc-s);border-top-color:var(--acc);animation:spin 900ms linear infinite}
+/* 长任务横幅：本机 OCR 正在跑时的进度提示，带「第 i / n 张」与秒数。
+   取代原来的全屏进度浮层：AI 解析阶段的进度由列表卡片上的「排队中 / AI 解析中」承担，
+   同一屏再叠一个浮层说的是同一件事；没有替代的只有 OCR 那段（那时笔记还没建出来）。
+   形态分两段，用 width / margin / padding 的过渡实现：
+   - 正中阶段（前 ~1.1s）：左右留白的卡片（最宽 320px，接近弹层卡片的宽度），
+     有高度、圆角大、阴影重，像一张浮在中屏的卡；
+   - 飞到顶栏后：收成通栏长条（左右只留 --s3），继续显示进度与秒数。
+   width / margin / padding 不能交给 transform 做，所以两段用同一组 keyframes 里的属性变化，
+   与 transform 的位移并行；停留时长是 --d3 的 3 倍（约 840ms）。
+   居中靠 50vh 减自身一半高度，不量几何、不依赖 JS。
+   只定位不截点击（pointer-events:none），横幅本体也不接事件——它不是可操作控件。
+   z-index 9000：要压在弹层之上（Vant popup 从 2000 起每开一层 +1）。 */
+.taskbar{position:fixed;left:0;right:0;top:0;z-index:9000;pointer-events:none;
+  display:flex;align-items:center;gap:var(--s3);
+  width:min(88vw,320px);margin:calc(var(--s2) + env(safe-area-inset-top)) auto 0;padding:var(--s4);
+  border-radius:var(--r3);background:var(--card);border:var(--hair) solid var(--line);
+  box-shadow:var(--sh3,0 18px 48px rgba(0,0,0,.28));
+  transform-origin:top center;
+  /* 三段并行：正中弹出 → 停留 → 飞行；宽度 / 边距 / 内边距的收放与飞行同一段。
+     前三段都带 forwards：前一段的定格一直生效到下一段接管，中间不回到初始值。 */
+  animation:taskIn var(--d2) var(--ease) forwards,
+            taskHold 0ms linear calc(var(--d2) + var(--d3) * 3) forwards,
+            taskFly var(--d3) var(--ease) calc(var(--d2) + var(--d3) * 3) forwards,
+            taskNarrow var(--d3) var(--ease) calc(var(--d2) + var(--d3) * 3) forwards}
+/* 第一段：在屏幕正中弹出。居中靠 50vh 减自身一半高度，不量几何、不依赖 JS。 */
+@keyframes taskIn{
+  from{opacity:0;transform:translateY(calc(50vh - 50%)) scale(.94)}
+  to{opacity:1;transform:translateY(calc(50vh - 50%)) scale(1)}
+}
+/* 停留：显式定格在正中，避免部分 WebView 在延迟期间回退到初始值。 */
+@keyframes taskHold{
+  from{transform:translateY(calc(50vh - 50%)) scale(1)}
+  to{transform:translateY(calc(50vh - 50%)) scale(1)}
+}
+/* 第二段：飞到顶栏；translateY 回到 0 就是横幅自己的位置。 */
+@keyframes taskFly{
+  from{transform:translateY(calc(50vh - 50%)) scale(1)}
+  to{transform:translateY(0) scale(1)}
+}
+/* 与飞行同一段：卡片收成通栏长条（宽度、边距、内边距一起收）。 */
+@keyframes taskNarrow{
+  from{width:min(88vw,320px);padding:var(--s4);border-radius:var(--r3)}
+  to{width:calc(100vw - var(--s3) * 2);padding:var(--s2) var(--s3);border-radius:var(--r2)}
+}
 @keyframes spin{to{transform:rotate(360deg)}}
-.ovlcard .otx{flex:1;min-width:0}
-.ovlcard b{font-size:var(--fs-base)}
-.ovlcard .osub{font-size:var(--fs-sm);color:var(--dim);margin-top:var(--s1);min-height:16px}
-.owarn{margin-top:var(--s2);padding:var(--s1) var(--s2);border-radius:var(--r2);text-align:left;
-  background:var(--warn-s);border:var(--hair) solid var(--warn);font-size:var(--fs-xs);font-weight:700;
-  color:var(--warn);line-height:1.55}
-.owarn .ic{width:13px;height:13px;vertical-align:-2px;margin-right:var(--s1)}
+.taskbar .taskrw{width:18px;height:18px;flex:0 0 auto;border-radius:50%;
+  border:2px solid var(--acc-s);border-top-color:var(--acc);animation:spin 900ms linear infinite}
+.taskbar .tasktx{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--hair)}
+.taskbar b{font-size:var(--fs-sm)}
+.taskbar .tasksub{font-size:var(--fs-xs);color:var(--warn);font-weight:700;line-height:1.45}
 .msrow{display:flex;gap:var(--s2);align-items:flex-start;padding:var(--s2) var(--s0);border-bottom:var(--hair) solid var(--line);font-size:var(--fs-md)}
 .msrow:last-child{border-bottom:0}
 /* 步骤 24 删掉 .msrow 的四个子元素规则（.mt/.mtt/.mts/.mcd）：错过的提醒页转 Vue 组件后

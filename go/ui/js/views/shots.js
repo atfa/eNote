@@ -1,4 +1,4 @@
-/* 截图暂存页 + 导入进度层（S3 步骤 8）。模式同 views/files.js：结构在模板里，叶子片段
+/* 截图暂存页（S3 步骤 8）。模式同 views/files.js：结构在模板里，叶子片段
    （图标、时间、空态）调 app.js 的 ic / esc / fmtClock / emptyState —— 两条渲染路径共用
    同一份叶子函数，VDIFF 才逐字比得过。
 
@@ -8,7 +8,6 @@
    2) 模板里用原始值 + {{ }}，不要再 esc：遗留路径是 innerHTML 拼 esc(x)，DOM 文本 =
       解码后的原值；Vue 的 {{ }} 是 textContent，传原值才等价（传 esc(x) 会双重转义）。
       唯一例外是进度层的 what：今天写的是 sub.textContent = esc(what)，DOM 文本里就是
-      字面 &amp;，所以 app.js 存进 SHOTPROG.what 的已经是 esc 过的字符串（契约 (c)）。
    3) 一个元素里只放一个 {{ }}：两个插值 = 两个文本节点，VDIFF 的序列化器会 trim 每个
       文本节点再拼，「X · 已用 」+「0s」拼成「X · 已用0s」，空格丢了就比不过。
 
@@ -16,7 +15,7 @@
    属性，步骤 7 的真机漂移：<div class="empty" tick="27">）；tick prop 管道整条删掉后没了。
 
    闸门⑮ 每个文件只取第一处 components 注册表当整份文件的名单，所以全量名单写在下面这行：
-   components: { EmptyState, ShotItem, Ico, ShotProgress } */
+   components: { EmptyState, ShotItem, Ico } */
 
 import { Vue } from '../vue.js'
 import { EmptyState } from '../components.js'
@@ -118,40 +117,6 @@ export const ShotsView = {
     <button class="btn pri" id="shotGo" :style="goStyle" @click="H.doImportShots('merge')">{{ goText }}</button>
     <button class="btn" id="shotSplit" :style="subStyle" @click="H.doImportShots('split')">各存一条</button>
     <button class="btn" id="shotRaw" :style="subStyle" @click="H.doImportShots('raw')">原样存</button>
-  </div>
-</div>`
-};
-
-/* 导入进度层（步骤 8 契约 (c)）：状态在 app.js 的 SHOTPROG（Vue.reactive），因为
-   shotOvlSub 是 Java 侧回调写的全局函数，状态放组件里 Java 写不到。组件是纯渲染器。
-   步骤 17j：宿主从「app.js 另起一个 Vue app 挂进 body 级 #shotOvlRoot」改成外壳组件
-   SheetHost 里的 <teleport to="#shotOvlRoot">：DOM 落点与层叠零变化，但进度层从此
-   常驻外壳树，弹层开合与它无关（unmountAllSheets 的 ['progress'] 例外名单因此没掉）。 */
-export const ShotProgress = {
-  name: 'ShotProgress',
-  // 每个组件自己声明 components：闸门⑮ 的注册表是「每个文件一份」（写在文件头注释里），
-  // Vue 运行时认的却是组件自己的 components 选项。步骤 16d 给进度层加 <ico> 时就是撞在
-  // 这个缝上：静态全绿，真机上渲染出一个 <ico> 裸元素（Vue 只 warn 不报错）。闸门㉔ 钉住它。
-  components: { Ico },
-  setup(){
-    const H = inject('H');
-    return {
-      H,
-      /* 返回容器本身是陷阱：SHOTPROG 是逐键改的（secs 每秒 +1），computed 每次返回同一个
-         proxy → Vue 判定「值没变」不重渲染，秒表会冻在第一个数。返回快照。 */
-      P: computed(() => ({ ...H.SHOTPROG }))
-    }
-  },
-  template: `
-<div class="ovl" id="shotOvl" v-if="P.on">
-  <div class="ovlcard">
-    <div class="orw"></div>
-    <div class="otx">
-      <b>{{ '正在处理 ' + P.total + ' 张截图' }}</b>
-      <div class="osub" id="shotOvlSub">{{ P.what + ' · 已用 ' + P.secs + 's' }}</div>
-      <div class="owarn"><ico n="alert"/>请保持屏幕常亮：不要锁屏、不要让手机黑屏，也不要退出 App 或切到别的应用，否则解析会中断。</div>
-      <div style="font-size:var(--fs-xs);color:var(--dim2);margin-top:var(--s1)">完成后会自动回到列表，不用一直盯着</div>
-    </div>
   </div>
 </div>`
 };

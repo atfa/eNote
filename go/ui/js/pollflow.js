@@ -12,7 +12,7 @@ import { S, q, reassign, setQRaw } from './app.js'
 import { shell } from './shell.js'
 import { api } from './netflow.js'
 import { MISSED } from './missedflow.js'
-import { SHOTFLAGS } from './shotflow.js'
+import { SHOTFLAGS, SHOTTASK } from './shotflow.js'
 import { prefs, P, flattenPrefs, themeOf, CUR, applyTheme } from './prefsflow.js'
 import { ANIMLOCK } from './noteflow.js'
 import { paintStatus, render } from './renderflow.js'
@@ -46,6 +46,23 @@ function stateSig(d){
   return JSON.stringify([d && d.notes, i, (d && d.settings) || {},
     [sf.enabled?1:0, sf.folders||0, sf.granted?1:0]]);
 }
+/* 长任务期间保持屏幕常亮。触发条件从「进度浮层开着」改成「真的有活在跑」：
+   列表里还有 queued / parsing 的笔记，或者本机 OCR 正在跑（SHOTTASK.on）。
+   这样截图导入、记一笔选图片、分享进来的文本都覆盖到，也不再依赖某个浮层活着。
+   只在状态翻转时过桥，避免每秒一次 keepScreenOn。 */
+var screenOn = false;
+function syncScreenOn(){
+  var busy = !!SHOTTASK.on;
+  if(!busy && S && S.notes){
+    for(var i = 0; i < S.notes.length; i++){
+      var st = S.notes[i] && S.notes[i].status;
+      if(st === 'queued' || st === 'parsing'){ busy = true; break }
+    }
+  }
+  if(busy === screenOn) return;
+  screenOn = busy;
+  try { if(window.Android && Android.keepScreenOn) Android.keepScreenOn(busy) } catch{ }
+}
 async function refresh(quiet){
   if(Date.now() < ANIMLOCK.v){ paintStatus(); return }
   try{ var d = await api('/api/state'); reassign(S, d); if(MISSED.v) S.missed = MISSED.v;
@@ -62,6 +79,7 @@ async function refresh(quiet){
        }
        if(themeOf() !== CUR.v){ CUR.v = themeOf(); applyTheme(); dirty = true; }
        paintStatus();
+       syncScreenOn();
        if(!dirty) return;
        SIG = stateSig(d); drawn = true;
        searchNow(dirty); }
@@ -72,4 +90,4 @@ async function refresh(quiet){
 
 /* app.js 把 refresh 再导出（十来个模块与 __enoteActions 从 './app.js' 拿它），
    stateSig / SIG_SKIP 只在本模块用，闸门⑩/⑪ 读的是拼接后的 UI 源码，看得见这里。 */
-export { refresh, stateSig, SIG_SKIP, prefsLoaded }
+export { refresh, stateSig, SIG_SKIP, prefsLoaded, syncScreenOn }

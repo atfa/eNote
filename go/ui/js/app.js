@@ -121,12 +121,13 @@ import { STT, voiceDown, voiceClick, voiceStop, voiceUndo,
 import { CLIP, openClip, importClip, clipItemCls, clipPrevText, clipThumbText, clipMetaText,
          clipSheet, clipPick, clipSelAll, clipDel, clipDelSel,
          clipParse } from './clipflow.js'
-import { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, shotFlags, shotGo, shotSetup, askShotPerm,
-         shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, doImportShots, shotOverlay, shotOvlSub,
+import { SHOTFLAGS, SHOTS, FOLD, SHOTTASK, shotFlags, shotGo, shotSetup, askShotPerm,
+         shotSheet, fmtClock, shotPick, shotPreview, shotSelAll, doImportShots,
          shotPreviewNav, shotPreviewPick, shotPreviewDelete, shotPreviewDisarm, SHOTDEL,
          folderSheet, folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter,
          folderSave, shotIntroOnce, scanShotsNow, rescanShots,
-         shotIgnoreSel, clearShots } from './shotflow.js'
+         shotIgnoreSel, clearShots, shotTask, shotTaskDone,
+         shotOcrProgress, draftOcrProgress } from './shotflow.js'
 /* 响应式盒子层（syncBox / TAB / QB / OPENB / REMIND / STERR / SRERR / SHEETARGB）与 S、
    reassign 一起搬进 js/statebox.js（P14 S6 步骤 53）：盒子先于本文件求值，
    「盒子必须早于第一次读它」那条硬要求由 ESM 的 import 顺序保证。 */
@@ -223,14 +224,14 @@ var HOST = setHost({
   attachCardCls: attachCardCls, attachGlyphName: attachGlyphName,
   openAttach: openAttach, previewAttachment: previewAttachment,
   openAttachmentNative: openAttachmentNative, delAttach: delAttach, filesNow: filesNow,
-  /* 步骤 8 加：ShotsView / FoldersView / ShotProgress 的宿主接口。漏一个的症状同步骤 6：
+  /* 步骤 8 加：ShotsView / FoldersView / TaskBanner 的宿主接口。漏一个的症状同步骤 6：
      Vue 渲染抛错 → 静默回退字符串渲染器，闸门⑮ 静态扇模板里的 H.xxx 钉住它。
-     SHOTS.list / SHOTS.sel / FOLD.all / FOLD.sel / SHOTPROG 会被整体赋值，必须走 getter
+     SHOTS.list / SHOTS.sel / FOLD.all / FOLD.sel / SHOTTASK 会被整体赋值，必须走 getter
      （同 FA / q 的教训：传值的话 Vue 拿的是装配时那份快照）。 */
   get shotList(){ return SHOTS.list }, get shotSel(){ return SHOTS.sel },
   get shotLoading(){ return SHOTS.loading }, get shotError(){ return SHOTS.error },
   get folderAll(){ return FOLD.all }, get folderSel(){ return FOLD.sel },
-  get folderQ(){ return FOLD.q }, get SHOTPROG(){ return SHOTPROG },
+  get folderQ(){ return FOLD.q }, get SHOTTASK(){ return SHOTTASK },
   fmtClock: fmtClock, folderLabel: folderLabel,
   shotPick: shotPick, shotPreview: shotPreview, shotSelAll: shotSelAll, shotIgnoreSel: shotIgnoreSel,
   /* 截图预览层的翻页与三按钮（views/attachment-preview.js 通过 H.xxx 读） */
@@ -427,7 +428,7 @@ var HOST_KEYS = {
   'shell:tabbar': ['tabPick'],
   'shell:fabRoot': ['fabAct', 'fabHold'],
   /* shell:sheetRoot 组件根 SheetHost，5 个 key */
-  'shell:sheetRoot': ['SHOTPROG', 'closeSheet', 'closeSubSheet', 'sheetLeft', 'subSheetLeft'],
+  'shell:sheetRoot': ['SHOTTASK', 'closeSheet', 'closeSubSheet', 'sheetLeft', 'subSheetLeft'],
   /* shell:dlgRoot  组件根 DialogHost，2 个 key */
   'shell:dlgRoot': ['dlgCancel', 'dlgOk'],
   /* shell:toastRoot 组件根 ToastHost，0 个 key */
@@ -523,15 +524,15 @@ window.__enoteActions = {
   workBuddyLogin, workBuddyLogout,
   testLocal, importModelFolder, importOcrModel,
   clearShots,
-  setPref, setTheme, shotIgnoreSel, shotOverlay, shotOvlSub, shotPick, shotSelAll, shotSetup,
+  setPref, setTheme, shotIgnoreSel, shotTask, shotTaskDone, shotOcrProgress, draftOcrProgress,
+  shotPick, shotSelAll, shotSetup,
   shotGo, shotSheet, testLLM, toAlarm, toCalendar,
   toggle, toggleAI, toggleKeepAlive
 };
 Object.assign(window, window.__enoteActions);
 
-/* shotOverlay / shotOvlSub 加进导出表是为了测试能测到进度层：它是步骤 8 迁 Vue 的一部分
-   （SHOTPROG + ShotProgress 组件），而真机上走一次 AI 解析要几十秒且依赖 LLM，用例里直接
-   调这两个入/出口函数比「等真导入」稳定得多。
+/* shotTask / shotTaskDone 加进导出表是为了测试能测到长任务横幅：真机上走一次 OCR + AI
+   解析要几十秒且依赖 LLM 与模型，用例里直接调这两个入/出口函数比「等真导入」稳定得多。
    步骤 10 补上的四个（settingsSheet / scanShotsNow / rescanShots / clearShots）是**真 bug**：
    我的页的行是 liHTML(…, 'settingsSheet()') 把 handler 当字符串传进去的，闸门① 只扇
    onclick="…" 字面量，扇不到这种「叶子函数的参数」，转 module（步骤 2）后这四个名字不再是

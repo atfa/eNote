@@ -60,7 +60,8 @@ GO_TEST=1 ./build.sh      # 编译 Go（含单元测试）+ javac + d8 + aapt2 +
 脚本都是 bash/sh，**必须写成 `./build.sh`**，不要 `sh build.sh`。
 Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链不可用，见
 `.agents/go-toolchain-notes.md`），并加 `-buildvcs=false`；go.mod 在 `go/` 子目录里。
-工具链（android-33 jar、签名密钥）由 `dev-apk-on-android` skill 统一维护，不在本项目里。
+工具链（android-33 jar、签名密钥）由全局技能 `android-apk-on-device` 与 `~/android-sdk` 提供；
+`vendor/vd/` 只放本项目后台屏要用的 `vd.jar` 与源码。
 
 `app.env` 是唯一的配置入口：包名、Activity、API 级别、APK 名、Go 模块目录与 `.so` 名字。
 
@@ -318,7 +319,7 @@ build.sh                Go → .so → javac → d8 → aapt2 → zipalign → a
 install.sh              root 静默装；无 root / Shizuku 时拉起系统安装器
 test.sh                 端到端验收测试
 vd.sh / screen.sh / probe.sh / log.sh   后台屏、截图、存活检查、日志
-lib/                    构建脚本共用的工具函数（来自 dev-apk-on-android skill）
+lib/                    构建脚本共用的工具函数（与全局技能 android-apk-on-device 同源）
 libs/                   编进 APK 的 jar（sherpa-onnx + kotlin-stdlib + Shizuku 客户端）
 gen_icon.py             图标几何单一来源（矢量 XML + PNG 一起出）
 src/dev/xduo/enote/     Java 壳（17 个类）
@@ -334,7 +335,7 @@ jniLibs/arm64-v8a/      推理运行时 .so（OCR / sherpa / MNN / sime / polish
 ime-tests/              输入法的 27 个桌面 JVM 测试；tools/ime_test.sh 在整包 classes 上跑
 tools/                  ui_test.js 静态闸门、截图脚本等
 docs/shots/             README 截图
-.agents/skills/         构建这套 APK 的技能（dev-apk-on-android）
+vendor/vd/              后台屏守护进程的预编译 jar 与源码（本项目自持）
 .agents/go-toolchain-notes.md   本机 Go 工具链注意事项（root、-buildvcs=false 等）
 ```
 

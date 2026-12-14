@@ -106,10 +106,9 @@
 <div id="fabRoot"></div>
 <div id="sheetRoot"></div>
 <div id="dlgRoot"></div>
-<!-- 步骤 8：截图导入进度层的挂载容器（body 级）。容器自身不带样式：遮罩 (.ovl) 在组件根
-     元素上且带 v-if，unmount 后容器里什么都不留，不会剩一层透明遮罩吃掉点击。
-     放 body 级是因为 closeSheet() 会换掉 .panel 的内容，而进度层要活过弹层。 -->
-<div id="shotOvlRoot"></div>
+<!-- 长任务横幅的挂载容器（body 级）。容器自身不带样式：横幅根元素带 v-if，
+     收起后容器里什么都不留。放 body 级是因为截图弹层会先关掉，而 OCR 还在跑。 -->
+<div id="taskRoot"></div>
 <div id="toastRoot"></div>
   <!-- S1a：脚本从 go/ui.html 的 <script>（原 683-2524 行）搬出。
        S3 起是 ES module：顶层声明不再是全局，内联 handler 靠 app.js 末尾的

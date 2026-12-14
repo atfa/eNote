@@ -2677,38 +2677,33 @@ js = r'''(async function(){
     var vis=function(id){ var e=document.querySelector("#sheet #"+id); return (e&&e.style.display!=="none")?1:0 };
     L("btnGo="+vis("shotGo")); L("btnSplit="+vis("shotSplit")); L("btnRaw="+vis("shotRaw"));
     L("goLabel="+((document.querySelector("#sheet #shotGo")||{}).textContent||""));
-    // 导入进度层（步骤 8 的第三块）：状态在 app.js 的 SHOTPROG（reactive），组件
-    // ShotProgress 是纯渲染器，步骤 17j 起它是外壳组件 SheetHost 里的
-    // <teleport to="#shotOvlRoot"> 子组件（以前是 app.js 另起一个 Vue app 挂进去）。
-    // 进度要在截图弹层关掉之后继续活着（shotsImported 才收），而 closeSheet() 会换掉
-    // .panel 的内容 —— 它靠的是「不在弹层树里」，不是靠一张例外名单。
-    shotOverlay(true, 2, "OCR 完成，AI 正在解析");
-    // 目标状态：body 级的进度层真的渲染出来了（它要在弹层关掉之后继续活着）。
-    var tOvl=await poll(function(){ return !!document.querySelector("#shotOvlRoot .ovl") },30,200);
-    L("tOvl="+tOvl);
-    L("ovlMounted="+(document.querySelector("#shotOvlRoot .ovl")?1:0));
-    // 步骤 17j：进度层不再走 mountSheet 那张表（它是外壳树的子组件），所以 sheet 注册表
-    // 里不许出现 progress —— 出现了就说明 closeSheet 的 unmountAllSheets 会把它拆掉。
-    L("ovlReg="+(E.vue.sheets.progress?1:0));
-    L("ovlBody="+(document.querySelector("#shotOvlRoot .ovl")?1:0));
-    L("ovlInSheet="+(document.querySelector("#sheet #shotOvl")?1:0));
-    L("ovlSub="+((document.querySelector("#shotOvlSub")||{}).textContent||""));
-    closeSheet();                       // 进度层必须活过弹层关闭
-    // 目标状态：关闭弹层之后进度层还在（这一条是「等它没被顺手拆掉」，轮询到出现即可）。
-    var tAlive=await poll(function(){ return !!document.querySelector("#shotOvlRoot .ovl") },20,200);
+    // 长任务横幅（取代原来的全屏进度浮层）：状态在 SHOTTASK（reactive），组件
+    // TaskBanner 是外壳组件 SheetHost 里的 <teleport to="#taskRoot"> 子组件。
+    // 它要在截图弹层关掉之后继续活着（OCR 还在跑），靠的是「不在弹层树里」。
+    shotTask("正在识别截图 1 / 3 张");
+    // 目标状态：body 级的横幅真的渲染出来了。
+    var tBar=await poll(function(){ return !!document.querySelector("#taskRoot .taskbar") },30,200);
+    L("tBar="+tBar);
+    L("barMounted="+(document.querySelector("#taskRoot .taskbar")?1:0));
+    // 横幅不再走 mountSheet 那张表（它是外壳树的子组件），所以 sheet 注册表里不许出现 progress。
+    L("barReg="+(E.vue.sheets.progress?1:0));
+    L("barInSheet="+(document.querySelector("#sheet #taskBar")?1:0));
+    L("barText="+((document.querySelector("#taskBar b")||{}).textContent||""));
+    closeSheet();                       // 横幅必须活过弹层关闭
+    var tAlive=await poll(function(){ return !!document.querySelector("#taskRoot .taskbar") },20,200);
     L("tAlive="+tAlive);
-    L("ovlAfterClose="+(document.querySelector("#shotOvlRoot .ovl")?1:0));
-    shotOvlSub("AI 正在解析：1 / 2 条完成");
-    // 目标状态：副标题文案真的换成新的那句（不是只改了模块状态）。
-    var tSub=await poll(function(){ return ((document.querySelector("#shotOvlSub")||{}).textContent||"").indexOf("1 / 2")>=0 },30,200);
+    L("barAfterClose="+(document.querySelector("#taskRoot .taskbar")?1:0));
+    // Java 逐张 OCR 的回调写的是同一份状态：第 i / n 张要反映到横幅文案上。
+    shotOcrProgress(2, 3);
+    var tSub=await poll(function(){ return ((document.querySelector("#taskBar b")||{}).textContent||"").indexOf("2 / 3")>=0 },30,200);
     L("tSub="+tSub);
-    L("ovlSub2="+((document.querySelector("#shotOvlSub")||{}).textContent||""));
-    shotOverlay(false);
-    // 目标状态：进度层从 DOM 里消失（卸载干净，不留空壳）。
-    var tGone=await poll(function(){ return !document.querySelector("#shotOvl") },30,200);
+    L("barText2="+((document.querySelector("#taskBar b")||{}).textContent||""));
+    shotTaskDone();
+    // 目标状态：横幅从 DOM 里消失（卸载干净，不留空壳）。
+    var tGone=await poll(function(){ return !document.querySelector("#taskBar") },30,200);
     L("tGone="+tGone);
-    L("ovlLeft="+(document.querySelector("#shotOvl")?1:0));
-    L("ovlUnmounted="+(document.querySelector("#shotOvlRoot .ovl")?1:0));
+    L("barLeft="+(document.querySelector("#taskBar")?1:0));
+    L("barUnmounted="+(document.querySelector("#taskRoot .taskbar")?1:0));
   }catch(e){ L("ERR="+(e&&e.message)+" @ "+String((e&&e.stack)||"").split("\n")[1]) }
   try{ closeSheet() }catch(e){}
   L("done=1");
@@ -2807,19 +2802,17 @@ assert d.get("on3") == "0", "全不选后应一个不剩（on3=%s）" % d.get("o
 assert d.get("btnSplit") == "0" and d.get("btnRaw") == "0" and d.get("btnGo") == "1", \
   "只选 1 张时按钮没塌成（go=%s split=%s raw=%s）" % (d.get("btnGo"), d.get("btnSplit"), d.get("btnRaw"))
 assert "创建笔记" in d.get("goLabel", ""), "塌成后主按钮文案应变成「创建笔记」（实际 %r）" % d.get("goLabel")
-# 导入进度层：SHOTPROG + ShotProgress 组件，body 级容器，要活过 closeSheet()
-assert d.get("ovlMounted") == "1", "进度层没渲染到 body 级的 #shotOvlRoot 里（<teleport> 没落地？）"
-assert d.get("ovlReg") == "0", "进度层又回到 mountSheet 那张表里（__enote.vue.sheets.progress）：closeSheet 会把它拆掉"
-assert d.get("ovlBody") == "1", "进度层不在 body 级的 #shotOvlRoot 里（挂弹层里会被 closeSheet 清掉）"
-assert d.get("ovlInSheet") == "0", "进度层跑到弹层里了"
-assert "AI 正在解析" in d.get("ovlSub", "") and "已用" in d.get("ovlSub", ""), \
-    "进度层副标题没渲染（实际 %r）" % d.get("ovlSub")
-assert d.get("ovlAfterClose") == "1", "截图弹层一关进度层就没了（导入还在跑，用户看不到进度）"
-assert "1 / 2" in d.get("ovlSub2", ""), "shotOvlSub 更新没反映到进度层（实际 %r）" % d.get("ovlSub2")
-assert d.get("ovlLeft") == "0", "关掉之后 #shotOvl 还留在 DOM 里（透明遮罩吃掉点击）"
-assert d.get("ovlUnmounted") == "0", "关掉之后进度层还挂在 #shotOvlRoot 里（SHOTPROG.on 的 v-if 没关掉它）"
+# 长任务横幅：SHOTTASK + TaskBanner 组件，body 级容器，要活过 closeSheet()
+assert d.get("barMounted") == "1", "横幅没渲染到 body 级的 #taskRoot 里（<teleport> 没落地？）"
+assert d.get("barReg") == "0", "横幅又回到 mountSheet 那张表里（__enote.vue.sheets.progress）：closeSheet 会把它拆掉"
+assert d.get("barInSheet") == "0", "横幅跑到弹层里了"
+assert "1 / 3" in d.get("barText", ""), "横幅文案没渲染（实际 %r）" % d.get("barText")
+assert d.get("barAfterClose") == "1", "截图弹层一关横幅就没了（OCR 还在跑，用户看不到进度）"
+assert "2 / 3" in d.get("barText2", ""), "shotOcrProgress 更新没反映到横幅（实际 %r）" % d.get("barText2")
+assert d.get("barLeft") == "0", "关掉之后 #taskBar 还留在 DOM 里"
+assert d.get("barUnmounted") == "0", "关掉之后横幅还挂在 #taskRoot 里（SHOTTASK.on 的 v-if 没关掉它）"
 print("  ok (真点击 %s 张：缩略图=预览不碰勾选、圆勾=勾选 %s→%s、计数跟变、全选/全不选、单张时按钮塌成 %r；"
-      "进度层 body 级、活过 closeSheet、shotOvlSub 实时更新、关掉后零残留)" % (
+      "横幅 body 级、活过 closeSheet、shotOcrProgress 实时更新、关掉后零残留)" % (
     d.get("n"), d.get("on0"), d.get("on1"), d.get("foot1")))
 '
 asroot_global "rm -f '$DATA/enote/.devmode'"

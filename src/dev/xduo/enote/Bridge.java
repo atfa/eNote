@@ -399,7 +399,10 @@ public class Bridge {
         Log.i(TAG, "js importShots");
         new Thread(new Runnable() {
             public void run() {
-                final String res = Shots.importShots(c, json);
+                final String res = Shots.importShots(c, json, (index, total) -> {
+                    MainActivity a = current.get();
+                    if (a != null) a.runJs("window.shotOcrProgress && shotOcrProgress(" + index + "," + total + ")");
+                });
                 MainActivity a = current.get();
                 if (a != null) a.runJs("window.shotsImported && shotsImported(" + res + ")");
             }

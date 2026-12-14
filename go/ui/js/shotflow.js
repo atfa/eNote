@@ -16,7 +16,6 @@ import { Vue } from './vue.js'   /* 步骤 30：CLIP 搬去 clipflow.js；遗留
 import { subSheetVue, closeSubSheet } from './sheetflow.js'
 import { attachmentPreview } from './filesflow.js'
 import { S, tab, dialog, closeSheet, pageSheetVue, setTab, refresh, paneDirty, statsNow } from './app.js'
-import { esc } from './domutil.js'
 import { api, toast } from './netflow.js'
 
 // ---- 截图捕获（P11）：扫描监控文件夹 → 横幅 → 多选 → 导入笔记 ----
@@ -33,18 +32,16 @@ var SHOTDEL = Vue.reactive({ id: '' });
    勾中集合是「整体替换 + 逐键改」两种写法都有，所以整对象 reactive，逐键改也能被追踪。 */
 var FOLD = Vue.reactive({ sel: {}, all: [], q: '' });
 // 文件夹选择里勾中的路径 / MediaStore 枚举出来的所有目录
+/* 长任务横幅（取代原来的全屏进度浮层）。state 里只有 OCR 阶段的真实进度：
+   「正在识别第 i / n 张」。AI 解析阶段的进度由列表里的「排队中 / AI 解析中」卡片承担，
+   这里不再重复一遍。timer 只在 OCR 阶段跑（秒数），AI 阶段不需要它。 */
+var SHOTTASK = Vue.reactive({ on: false, text: '', secs: 0 });
 var shotTimer = 0, shotStartAt = 0;
 /* 步骤 8：Vue 路径的加载态。今天 #shotGrid 的「加载中…」与「加载失败」是 innerHTML 直写，
    组件拿不到这个信息，所以提升成状态位（契约：shotSheet() 置 loading，loadShots() 收尾）。
    遗留路径不读它们，步骤 11 随遗留 DOM 写入一起消失。 */
 // SHOTS.loading / SHOTS.error 在 SHOTS 里
 // 搜索框的当前值（在 FOLD.q）
-/* 导入进度层的状态（契约 (c)）：必须是 reactive，因为 shotOvlSub 是 Java 侧回调写的
-   全局函数，状态放组件里 Java 写不到；组件（views/shots.js 的 ShotProgress）是纯渲染器。
-   what 存 esc 过的串：今天写的是 sub.textContent = esc(txt)，DOM 文本里就是字面 &amp;，
-   组件用 {{ }} 插值才逐字等价。 */
-var SHOTPROG = Vue.reactive({ on: false, total: 0, what: '', secs: 0 });
-
 function shotFlags(cb){
   if(!(window.Android && Android.shotFlags)){ SHOTFLAGS.v = {enabled:false, granted:false, folders:0}; if(cb) cb(); return }
   try{
@@ -242,49 +239,48 @@ function doImportShots(mode){
 function runImportShots(mode, raw, picks){
   if(!(window.Android && Android.importShots)) return toast('导入只在 app 内可用');
   var shots = picks.map(function(x){ return {path:x.path, name:x.name, mime:x.mime} });
-  shotOverlay(true, picks.length, raw ? '原样保存' :
-    (mode === 'merge' ? '合并成一条笔记' : picks.length + ' 条笔记'));
-  keepShotsLight(true);
+  shotTask('正在识别截图 0 / ' + picks.length + ' 张');
   Android.importShots(JSON.stringify({mode:mode, raw:!!raw, shots:shots}));
 }
-/* 进度层：不可点掉，配一句醒目的"别黑屏/别退出"（用户明确要求）。
-   组件是 views/shots.js 的 ShotProgress（纯渲染器），状态写进 SHOTPROG（reactive：
-   shotOvlSub 是 Java 回调写的全局函数，状态放组件里 Java 写不到）。
-   步骤 17j：这里不再 mount/unmount 任何 app —— ShotProgress 是外壳组件 SheetHost 里的
-   <teleport to="#shotOvlRoot"> 子组件，常驻外壳树，开关就是 SHOTPROG.on 上的 v-if。
-   以前它是 mountSheet 挂的第四个 app（名字 progress），因此 unmountAllSheets 要给它列
-   例外名单（进度层要活过 closeSheet：shotsImported 之后 AI 解析还在跑）；现在它是
-   弹层树的兄弟，弹层开合与它无关，例外名单整个没用了。
-   计时器一直在这里（它是行为，不是视图）。 */
-function shotOverlay(on, total, what){
-  if(!on){
-    if(shotTimer){ clearInterval(shotTimer); shotTimer = 0 }
-    SHOTPROG.on = false; SHOTPROG.what = ''; SHOTPROG.secs = 0;
-    return;
-  }
-  SHOTPROG.on = true; SHOTPROG.total = total; SHOTPROG.what = esc(what || ''); SHOTPROG.secs = 0;
+/* 长任务横幅：只在「本机 OCR 正在跑」这一段时间出现。
+   为什么不是浮层：AI 解析阶段列表里已经有「排队中 / AI 解析中」的转圈标记（pollflow 每 2s
+   刷新），同一屏再叠一个浮层说的是同一件事。真正没有替代的是 OCR 那段——那时笔记还没建
+   出来，列表里什么都看不到，用户只看到一个不动的按钮。
+   为什么不是截图页专属：记一笔选图片走的是同一套 OCR（MainActivity.stageDraftMedia），
+   所以横幅挂在 body 级（#taskRoot），三条入口共用一句文案。
+   状态写进 SHOTTASK（reactive），计时器是行为，留在这里。 */
+function shotTask(text){
+  SHOTTASK.on = true;
+  SHOTTASK.text = text || '';
+  SHOTTASK.secs = 0;
   shotStartAt = Date.now();
   if(shotTimer) clearInterval(shotTimer);
-  /* 步骤 17h：SHOTPROG 是 reactive 的，secs 逐键赋值即触发进度层重算，
-     不再 sheetPaint() bump tick 全量失效。 */
   shotTimer = setInterval(function(){
-    SHOTPROG.secs = Math.round((Date.now() - shotStartAt) / 1000);
+    SHOTTASK.secs = Math.round((Date.now() - shotStartAt) / 1000);
   }, 1000);
 }
-/** 更新进度层副标题（OCR 完 → 进入 AI 解析，或 3/7 这种进度） */
-function shotOvlSub(txt){
-  if(!SHOTPROG.on) return;
-  SHOTPROG.what = esc(txt);
-  SHOTPROG.secs = Math.round((Date.now() - shotStartAt) / 1000);
+function shotTaskDone(){
+  if(shotTimer){ clearInterval(shotTimer); shotTimer = 0 }
+  SHOTTASK.on = false; SHOTTASK.text = ''; SHOTTASK.secs = 0;
 }
+/* Java 逐张 OCR 的回调（截图导入与记一笔共用同一句文案）。
+   挂 window 是给 Java 的 runJs 用；测试载荷也调它，所以同时进导出表。 */
+function shotOcrProgress(index, total){
+  shotTask('正在识别截图 ' + index + ' / ' + total + ' 张');
+}
+window.shotOcrProgress = shotOcrProgress;
+function draftOcrProgress(index, total){
+  shotTask('正在识别图片 ' + index + ' / ' + total + ' 张');
+}
+window.draftOcrProgress = draftOcrProgress;
 /** Java 导完（OCR + 入队）的回调：清暂存 → 进度层继续盯着 AI 解析 → 全部结束才收 */
 window.shotsImported = function(res){
   if(!res || !res.ok){
-    if(window.Android && Android.keepScreenOn) Android.keepScreenOn(false);
-    shotOverlay(false);
+    shotTaskDone();
     toast((res && res.error) || '导入失败');
     return;
   }
+  shotTaskDone();
   var staged = shotPicked().map(function(x){ return x.id });
   SHOTS.sel = {}; SHOTS.picked = {}; SHOTS.autoId = '';
   Promise.resolve(staged.length ? api('/api/shots/remove', {ids: staged}) : null)
@@ -296,19 +292,17 @@ window.shotsImported = function(res){
     });
 };
 /**
- * AI 解析才是"要等好几分钟"的那段，所以在它结束前不收起进度层、不放开屏幕常亮。
- * 每 1.5 秒看一次 /api/state，直到这批笔记都不是 queued/parsing。
+ * AI 解析阶段的收尾：列表里的卡片自己显示「排队中 / AI 解析中」，所以这里只负责
+ * 轮询到全部结束、刷新一次并给一句 toast。屏幕常亮由 pollflow 按「还有排队中/解析中的
+ * 笔记」自动维持（见 syncScreenOn），不再由这个循环开关。
  */
 function waitShotsDone(ids, total){
-  if(!ids.length){ keepShotsLight(false); shotOverlay(false); refresh(); return }
-  shotOvlSub('AI 正在解析（' + ids.length + ' 条）');
+  if(!ids.length){ refresh(); return }
   var t0 = Date.now(), iv = 0, stopped = false;
   function finish(msg){
     if(stopped) return;
     stopped = true;
     if(iv) clearInterval(iv);
-    keepShotsLight(false);
-    shotOverlay(false);
     refresh();
     if(msg) toast(msg);
   }
@@ -321,14 +315,10 @@ function waitShotsDone(ids, total){
         var s = map[id];
         if(s && s !== 'queued' && s !== 'parsing') done++;
       });
-      shotOvlSub('AI 正在解析：' + done + ' / ' + ids.length + ' 条完成');
       if(done >= ids.length) finish('解析完成，' + (total || ids.length) + ' 条笔记');
     }).catch(function(){});
     if(Date.now() - t0 > 20 * 60 * 1000) finish('等太久了，先回列表看看（解析还在后台继续）');
   }, 1500);
-}
-function keepShotsLight(on){
-  if(window.Android && Android.keepScreenOn){ try { Android.keepScreenOn(!!on) } catch{} }
 }
 async function shotIgnoreSel(){
   var picks = shotPicked();
@@ -474,12 +464,12 @@ async function clearShots(){
 
 /* 步骤 29：app.js 把下面这些名字挂进 HOST / HOST_KEYS / 探针缝，views 通过 H.xxx 读它们。
    模块内部互相调用的（shotTimer / shotPicked / runImportShots / waitShotsDone /
-   keepShotsLight / loadFolders）也一并导出，闸门⑩ 的「定义了没人用」才看得见引用侧。 */
-export { SHOTFLAGS, SHOTS, FOLD, SHOTPROG, SHOTDEL, shotFlags, shotGo, shotSetup, askShotPerm,
+   loadFolders）也一并导出，闸门⑩ 的「定义了没人用」才看得见引用侧。 */
+export { SHOTFLAGS, SHOTS, FOLD, SHOTTASK, SHOTDEL, shotFlags, shotGo, shotSetup, askShotPerm,
   shotSheet, fmtClock, shotPick, shotPreview, shotPreviewNav, shotPreviewPick, shotPreviewDelete,
   shotPreviewDisarm,
   shotSelAll, shotPicked, doImportShots, runImportShots,
-  shotOverlay, shotOvlSub, waitShotsDone, keepShotsLight, folderSheet, loadFolders,
+  shotTask, shotTaskDone, shotOcrProgress, draftOcrProgress, waitShotsDone, folderSheet, loadFolders,
   folderLabel, folderPick, folderSelAll, folderPickShots, folderFilter, folderSave,
   shotIntroOnce, scanShotsNow, rescanShots,
   loadShots, shotIgnoreSel, clearShots }

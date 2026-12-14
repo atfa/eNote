@@ -579,7 +579,14 @@ public final class Shots {
      * merge 走一条 kind=images 的请求（N 个附件 + 一次 LLM），split 走 N 条。
      * 返回 {"ok":true,"notes":N} 或 {"ok":false,"error":…}。
      */
+    /** 逐张 OCR 的进度回调：index 从 1 开始，total 是本批张数。 */
+    interface OcrProgress { void on(int index, int total); }
+
     static String importShots(Context c, String json) {
+        return importShots(c, json, null);
+    }
+
+    static String importShots(Context c, String json, OcrProgress progress) {
         ImportReq in = ImportReq.parse(json);
         if (in == null) {
             return "{\"ok\":false,\"error\":\"参数解析失败\"}";
@@ -587,7 +594,7 @@ public final class Shots {
         if (in.shots == null || in.shots.length() == 0) {
             return "{\"ok\":false,\"error\":\"没有选择截图\"}";
         }
-        OcrBatch batch = ocrShots(c, in.shots);
+        OcrBatch batch = ocrShots(c, in.shots, progress);
         if (batch.imgs.length() == 0) {
             return "{\"ok\":false,\"error\":\"没有可用的截图文件\"}";
         }
@@ -606,9 +613,11 @@ public final class Shots {
      * 逐张跑本地 OCR。识别文本 / 耗时 / 错误都跟着图走，一张失败不拖垮整批：
      * 失败只记进 failed（日志与返回值用），图本身照样交给 Go。
      */
-    private static OcrBatch ocrShots(Context c, JSONArray shots) {
+    private static OcrBatch ocrShots(Context c, JSONArray shots, OcrProgress progress) {
         OcrBatch b = new OcrBatch();
+        int total = shots.length();
         for (int i = 0; i < shots.length(); i++) {
+            if (progress != null) progress.on(i + 1, total);
             JSONObject sh = shots.optJSONObject(i);
             if (sh == null) continue;
             String path = sh.optString("path");

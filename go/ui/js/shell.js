@@ -25,11 +25,11 @@
    它是「当前在哪个页签」这个状态的纯函数，写在 CSS 里比写在 JS 里少一处会漏同步的地方。
 
    闸门⑮ 每个文件只取第一处 components 注册表当整份文件的名单，所以全量名单写在下面这行：
-   components: { Ico, ShotProgress } */
+   components: { Ico, TaskBanner } */
 
 import { Vue, withHost, hostFor } from './vue.js'
 import { Ico } from './components/leaf.js'
-import { ShotProgress } from './views/shots.js'
+import { TaskBanner } from './views/task.js'
 import { down as dragDown, move as dragMove, up as dragUp, panelStyle } from './sheetdrag.js'
 
 const { reactive, createApp, inject } = Vue
@@ -155,7 +155,7 @@ export const FloatingAction = {
    摘节点时 van-popup 的 @vue:unmounted → H.sheetLeft 拆掉弹层内容的 app（闸门⑱）。 */
 export const SheetHost = {
   name: 'SheetHost',
-  components: { ShotProgress },
+  components: { TaskBanner },
   setup(){
     const H = inject('H');
     /* 把手拖动：三个 handler 直接绑在 .grip 上。touchstart 用 passive:false 才能
@@ -217,14 +217,9 @@ export const SheetHost = {
     <button class="pclose" @click="H.closeSubSheet()" aria-label="关闭">✕</button><div id="subSheetBody"></div>
   </div>
 </van-popup>
-<!-- 步骤 17j：截图导入进度层从「app.js 里另起一个 Vue app 挂进 #shotOvlRoot」改成
-     外壳组件里的 <teleport>。它要活过弹层（shotsImported 之后 AI 解析还在跑，
-     closeSheet 已经发生），以前靠的是「不在 .panel 里」这个物理位置，代价是
-     unmountAllSheets 要带一个 ['progress'] 例外名单、shotOverlay 要手动 mount/unmount
-     一个 app、VUE_SHEETS 要给它留个位子。现在它是外壳树里的普通子组件：
-     弹层的开合与它无关，teleport 把 DOM 依旧送到 body 级的 #shotOvlRoot（层叠与
-     位置零变化），开关由 SHOTPROG.on 上的 v-if 管。 -->
-<teleport to="#shotOvlRoot"><shot-progress/></teleport>
+<!-- 长任务横幅（取代原来的全屏进度浮层）：OCR 期间挂在 body 级容器里，
+     弹层开合与它无关，开关由 SHOTTASK.on 上的 v-if 管。 -->
+<teleport to="#taskRoot"><task-banner/></teleport>
 `
 }
 

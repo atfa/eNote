@@ -480,8 +480,8 @@ function stripJsLiterals(src) {
 // folderFilter 是步骤 8 加的：选文件夹页的搜索框过滤要在 Vue 路径上真跑一次。
 const CLOSED_FN = ['api', 'refresh', 'render', 'missedDismiss', 'missedSheet', 'folderPick',
   'folderSave', 'folderSheet', 'shotPick', 'shotSheet', 'folderFilter', 'closeSheet',
-  // 步骤 8：进度层的入口/出口（测试直接调它们，比等一次真 AI 导入稳定）
-  'shotOverlay', 'shotOvlSub',
+  // 长任务横幅的入口/出口与截图导入的 OCR 回调（测试直接调它们，比等真 OCR 稳定）
+  'shotTask', 'shotTaskDone', 'shotOcrProgress',
   // 截图预览层：翻页与三按钮的入口（真手势在 tools/preview_swipe_test.js 里跑；
   // 端到端用例要点这两个来验「翻页真的换了图」「选择是双向开关」）。
   'shotPreviewNav', 'shotPreviewPick', 'shotPreviewDelete',
@@ -1104,7 +1104,7 @@ if (SPLIT) {
       const viewCode = new Map();   // 视图文件 → 注掉后的代码（下面 H.xxx 全量扫要用）
       /* 只查「原地改键」那批容器（reassign / 逐键赋值）；ST / MISSED / SHOTFLAGS / LOGDATA /
          DEBUGDATA 是 {v:} 容器且整包赋值，每次都是新对象，返回它本身没问题。 */
-      const CONTAINER_GETTERS = new Set(['S', 'SR', 'FA', 'prefs', 'SHOTPROG', 'SHOTS', 'CLIP',
+      const CONTAINER_GETTERS = new Set(['S', 'SR', 'FA', 'prefs', 'SHOTTASK', 'SHOTS', 'CLIP',
         'FOLD', 'open']);
       for (const f of viewFiles) {
         const src = fs.readFileSync(f, 'utf8');
@@ -2091,16 +2091,20 @@ if (SPLIT) {
     && /shotSelAll\(true\)/.test(src) && /合并成一条笔记/.test(src) && /各存一条/.test(src);
   sig('截图暂存页：3 列网格 + 多选 + 合并/各存/原样存/忽略', shotGrid);
 
-  // 处理期间必须明确写"别黑屏、别退出"（用户要求），并且真的保持屏幕常亮
-  const shotWarn = /不要锁屏/.test(src) && /不要退出 App|也不要退出 App/.test(src)
-    && /请保持屏幕常亮/.test(src) && /FLAG_KEEP_SCREEN_ON/.test(java)
-    && /keepScreenOn/.test(bridge);
-  sig('导入进度层有"别黑屏/别退出"提示，且真的保持常亮', shotWarn);
+  /* 长任务横幅（取代原来的全屏进度浮层）：横幅本体在 views/task.js，两条 OCR 入口
+     （截图导入、记一笔选图片）共用同一句文案；屏幕常亮改成按「列表里还有排队中/解析中
+     的笔记或 OCR 正在跑」自动维持，不再由浮层开关。 */
+  const taskView = read('go/ui/js/views/task.js');
+  const poll = read('go/ui/js/pollflow.js');
+  const shotWarn = /请勿锁屏或离开/.test(taskView) && /FLAG_KEEP_SCREEN_ON/.test(java)
+    && /keepScreenOn/.test(bridge) && /function syncScreenOn\(/.test(poll)
+    && /shotOcrProgress/.test(src) && /draftOcrProgress/.test(read('go/ui/js/addflow.js') + src);
+  sig('长任务横幅有"别锁屏/别离开"提示，屏幕常亮由解析状态自动维持', shotWarn);
 
-  // 进度层一直挂到 AI 解析结束（OCR+入队太快，收早了提示就白写了）
-  const shotWait = /function waitShotsDone\(/.test(src) && /AI 正在解析/.test(src)
-    && /noteIds/.test(read('src/dev/xduo/enote/Shots.java'));
-  sig('进度层等到 AI 解析结束才收起', shotWait);
+  // OCR 阶段有真实进度（第 i / n 张），Java 侧逐张回调；AI 阶段交给列表卡片
+  const shotWait = /function waitShotsDone\(/.test(src) && /OcrProgress/.test(shotsJava)
+    && /noteIds/.test(shotsJava) && /function shotTask\(/.test(src);
+  sig('OCR 逐张进度回调，AI 阶段由列表卡片承接', shotWait);
 
   // 文件夹可多选：首次向导 + 设置页入口，默认勾上截图目录
   const shotFolders = /function folderSheet\(\)/.test(src) && /function folderSave\(\)/.test(src)
@@ -2286,9 +2290,8 @@ if (SPLIT) {
    closeSheet 以前手写四个名字（shots/folders/clip/settings），新增 sheet 忘了加就是
    静默泄漏 —— DOM 上、截图上都看不出，只有 mount 表知道。所以钉住：开新 sheet 与关
    sheet 都走 unmountAllSheets。
-   步骤 17j：以前还要带一个 keep=['progress'] 例外（进度层挂在 body 级，要活过弹层），
-   现在进度层是外壳组件 SheetHost 里的 <teleport to="#shotOvlRoot"> 子组件，常驻外壳树、
-   不在 sheetApps 里，例外名单整个没用了 —— 这里钉住「不许再带例外」。 */
+   长任务横幅同样是外壳组件 SheetHost 里的 <teleport> 子组件，常驻外壳树、
+   不在 sheetApps 里 —— 这里钉住「不许再带例外」。 */
 {
   /* 步骤 38：弹层开合那一簇搬进了 js/sheetflow.js，这条闸门的契约跨两个文件，
      bodyOf 要在 app.js ∪ sheetflow.js 里找函数体（只读 app.js 会假绿：找不到函数体
@@ -2323,7 +2326,7 @@ if (SPLIT) {
     if (/unmountAllSheets\(\s*\[/.test(appSrc))
       leaks.push('unmountAllSheets 又带例外名单（步骤 17j：进度层是外壳树的 <teleport> 子组件，不在 sheetApps 里，不需要例外）');
     if (/mountSheet\('progress'/.test(appSrc))
-      leaks.push('shotOverlay 还在手动 mountSheet(\'progress\')（步骤 17j 已交给 <teleport>）');
+      leaks.push('shotTask 还在手动 mountSheet(\'progress\')（长任务横幅已交给 <teleport>）');
     if (sl && /unmountSheet\('/.test(sl)) leaks.push('sheetLeft 里又写了硬编码的 unmountSheet 名单（新增 sheet 会静默泄漏）');
     if (/unmountSheet\('/.test(cs)) leaks.push('closeSheet 里又写了硬编码的 unmountSheet 名单（新增 sheet 会静默泄漏）');
     const sh = read('go/ui/js/shell.js');
@@ -2341,18 +2344,16 @@ if (SPLIT) {
     if (!/cssMs\('--d1'\)/.test(cs)) leaks.push('closeSheet 的收场时长没从样式表读（cssMs(\'--d1\')，样式表是时长唯一来源）');
     if (!/shell\.sheet\.mounted = true/.test(pv)) leaks.push('pageSheetVue 没让节点先存在（shell.sheet.mounted = true）');
     const ccs = read('go/ui/css/components.css');
-    if (!/\.ovl\{[^}]*position:fixed[^}]*inset:0[^}]*display:flex[^}]*align-items:center[^}]*justify-content:center/.test(ccs))
-      leaks.push('进度层 .ovl 不是全屏 flex 双向居中（另一台手机上右上角定位会偏出屏幕中心）');
-    if (!/\.ovl \.ovlcard\{width:min\(88vw,320px\)\}/.test(ccs))
-      leaks.push('进度层卡片的宽度约束没从容器挪到 .ovl .ovlcard（居中容器不能自己限宽）');
+    if (!/\.taskbar\{[^}]*position:fixed[^}]*z-index:9000[^}]*pointer-events:none/.test(ccs))
+      leaks.push('长任务横幅 .taskbar 不是固定定位 + 不截点击（会挡住主界面）');
     if (!/\.sheet\.closing \.panel\{animation:down/.test(ccs)) leaks.push('components.css 的收场动画选择器不是 .sheet.closing .panel（.closing 挂在根元素上）');
     if (!/\.sheet-ovl\.sheet-closing\{animation:van-fade-out/.test(ccs)) leaks.push('遮罩的收场动画没走 .sheet-ovl.sheet-closing（遮罩是 Vant 的 .van-overlay）');
-    /* 步骤 17j：截图导入进度层住在外壳树里，靠 <teleport> 把 DOM 送到 body 级的
-       #shotOvlRoot（层叠与位置零变化）。它必须住在 SheetHost（弹层的开合与它无关），
-       并且组件自己声明 components —— 步骤 16d 的教训：Vue 对未注册组件只 warn。 */
-    if (!/<teleport to="#shotOvlRoot">\s*<shot-progress\/>\s*<\/teleport>/.test(sh))
-      leaks.push('进度层不在 SheetHost 的 <teleport to="#shotOvlRoot"><shot-progress/></teleport> 里');
-    if (!/components:\s*\{[^}]*ShotProgress/.test(sh)) leaks.push('SheetHost 没在自己 components 里声明 ShotProgress');
+    /* 长任务横幅住在外壳树里，靠 <teleport> 把 DOM 送到 body 级的 #taskRoot。
+       它必须住在 SheetHost（截图弹层会先关掉，OCR 还在跑），并且组件自己声明
+       components —— 步骤 16d 的教训：Vue 对未注册组件只 warn。 */
+    if (!/<teleport to="#taskRoot">\s*<task-banner\/>\s*<\/teleport>/.test(sh))
+      leaks.push('长任务横幅不在 SheetHost 的 <teleport to="#taskRoot"><task-banner/></teleport> 里');
+    if (!/components:\s*\{[^}]*TaskBanner/.test(sh)) leaks.push('SheetHost 没在自己 components 里声明 TaskBanner');
     if (/VUE_SHEETS = \{[^}]*progress:/.test(appSrc)) leaks.push('progress 又回到 VUE_SHEETS 注册表（步骤 17j 后它不是弹层）');
   }
   if (leaks.length) bad('sheet 生命周期被破坏', leaks.join('；'));

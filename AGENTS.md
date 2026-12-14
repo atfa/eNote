@@ -27,7 +27,7 @@ bash -n build.sh                # 脚本自查
   `build.sh` 签完当场比对证书摘要，不一致直接失败。
 - 换 key 等于要求用户卸载重装：签名不一致的包会停在 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
   摘要不符按「key 用错了」处理，不改摘要去迁就构建。
-- 细节：`.agents/skills/dev-apk-on-android/references/build.md` 的「This project pins the keystore」。
+- 细节：全局技能 `android-apk-on-device` 的 `references/build.md`「This project pins the keystore」。
 
 ## 2. 版本号与更新日志
 
@@ -50,7 +50,7 @@ rish -c 'pm install -r -g /data/local/tmp/e.apk'      # 系统弹框出现时需
   `termuxtation ui tap --node <id>`（技能 `termuxtation-screen-control`）。
 - 装完核对三样：`dumpsys package dev.xduo.enote` 的 `versionCode`/`lastUpdateTime`、已装 APK 的
   sha256 与候选一致、`apksigner verify --print-certs` 的证书摘要与 `app.env` 一致。
-- 细节：`.agents/skills/dev-apk-on-android/references/install.md`。
+- 细节：全局技能 `android-apk-on-device` 的 `references/install.md`。
 
 ## 4. 运行态验证
 
@@ -66,7 +66,7 @@ curl -s http://127.0.0.1:<port>/api/state         # 服务端状态
 - 看屏幕：`termuxtation ui state` 确认 `service=enabled`，再 `termuxtation ui screenshot`（MCP 的
   `screen_screenshot`）拿 PNG 路径，或 `termuxtation ui dump` 读节点树定位控件；点按用 `ui tap --node`。
   屏幕操作是真实触摸，会作用于前台应用，只在任务需要时才接管（技能 `termuxtation-screen-control`）。
-- 细节：`.agents/skills/dev-apk-on-android/references/testing.md`。
+- 细节：全局技能 `android-apk-on-device` 的 `references/testing.md`。
 
 ## 5. 声明完成前的闸门
 

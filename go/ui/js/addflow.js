@@ -11,6 +11,7 @@ import { shell } from './shell.js'
 import { refresh, syncBox, SHEETARGB } from './app.js'
 import { api, apiTimeout, toast } from './netflow.js'
 import { STT, voiceStop, voiceClear } from './voiceflow.js'
+import { shotTaskDone } from './shotflow.js'
 /* 记一笔的手输文字与语音草稿一起保留到提交成功。添加待办每次打开使用默认值。 */
 var FORMS = Vue.reactive({ v: { add: null, todo: null } });
 const DRAFTMEDIA = Vue.reactive({ files: [], picking: false });
@@ -66,7 +67,7 @@ async function addNote(){
     if (shell.sheet.on && sheetVersion() === openedSheet) closeSheet();
     toast('已记录');
     refresh();
-  } catch (e) {
+  } catch {
     toast('未收到发送结果，可以重试');
   } finally {
     STT.v.busy = false;
@@ -80,11 +81,14 @@ function pickDraftMedia(imageOnly){
   if (!window.Android?.pickDraftMedia) { toast('请在 Android 应用里选择附件'); return }
   mediaRequest = draftID();
   DRAFTMEDIA.picking = true;
+  /* 横幅不在开选择器时就挂：那时还没有任何 OCR，挂上去只会闪一下。
+     Java 侧逐张 OCR 的 draftOcrProgress 会把它点起来。 */
   try {
     window.Android.pickDraftMedia(mediaRequest, imageOnly);
-  } catch (e) {
+  } catch {
     mediaRequest = '';
     DRAFTMEDIA.picking = false;
+    shotTaskDone();
     toast('无法打开文件选择器');
   }
 }
@@ -132,6 +136,9 @@ window.onDraftMedia = (request, result) => {
   }
   mediaRequest = '';
   DRAFTMEDIA.picking = false;
+  /* 选图回来时 OCR 已经在 Java 侧跑完了（stageDraftMedia 逐张回调 draftOcrProgress），
+     这里只负责收尾：横幅收起，再报告结果。 */
+  shotTaskDone();
   if (incoming.length) {
     const added = addDraftFiles(incoming);
     toast(result?.error || (added > 1 ? '已添加 ' + added + ' 个附件' : '已添加附件'));

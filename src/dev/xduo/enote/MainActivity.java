@@ -589,7 +589,11 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 JSONArray files = new JSONArray();
                 int failed = 0;
+                int index = 0;
                 for (Uri uri : uris) {
+                    index++;
+                    final int at = index, total = uris.size();
+                    runJs("window.draftOcrProgress && draftOcrProgress(" + at + "," + total + ")");
                     File copy = null;
                     try {
                         String name = displayName(uri, imageOnly ? "图片" : "附件");
@@ -950,7 +954,11 @@ public class MainActivity extends Activity {
         runJs("window.shotsScanned && shotsScanned(" + n + ")");
     }
 
-    /** 导入/解析期间别让屏幕黑掉（用户明确要求"不要黑屏、不要退出"，所以真的做）。 */
+    /**
+     * 长任务期间别让屏幕黑掉。触发点从「进度浮层开着」改成「列表里还有排队中/解析中的笔记」
+     * 或「本机 OCR 正在跑」，所以从任何入口（截图导入、记一笔选图、分享）进来的任务都覆盖到，
+     * 也不再依赖某个浮层活着。幂等：同一状态重复设置不会抖动。
+     */
     void keepScreenOn(final boolean on) {
         runOnUiThread(new Runnable() {
             public void run() {
