@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -569,3 +570,41 @@ if (p.ok !== (p.missing.length === 0)) { console.error('probe.ok 与 missing 不
 if (p.missing.length) { console.error('本机（node V8）判定缺特性：' + p.missing.join(',')); process.exit(1); }
 console.log('ok 探针判定特性齐全，探测 ' + p.probed + ' 项');
 `
+
+// 热重载覆盖层：appDir 指向的 <filesDir>/enote/ui-dev/ 命中时优先于内嵌 uiFS，
+// 未命中回落内嵌；目录不存在（正式发布包）时行为与纯内嵌一致。
+func TestUIOverlay(t *testing.T) {
+	dir := t.TempDir()
+	old := appDir
+	appDir = dir
+	defer func() { appDir = old }()
+
+	resp := doUI(t, "/css/tokens.css")
+	body := uiBody(t, resp)
+	resp.Body.Close()
+	if !strings.Contains(body, "--s0") {
+		t.Fatalf("无覆盖层时应返回内嵌 tokens.css")
+	}
+
+	dev := filepath.Join(dir, "enote", "ui-dev", "css")
+	if err := os.MkdirAll(dev, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dev, "tokens.css"), []byte("/*overlay*/"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resp = doUI(t, "/css/tokens.css")
+	got := uiBody(t, resp)
+	resp.Body.Close()
+	if got != "/*overlay*/" {
+		t.Errorf("覆盖层命中时应返回磁盘文件，得到 %q", got)
+	}
+
+	// 覆盖层没有的文件仍走内嵌。
+	resp = doUI(t, "/js/app.js")
+	body = uiBody(t, resp)
+	resp.Body.Close()
+	if !strings.Contains(body, "window") {
+		t.Errorf("覆盖层未命中应回落内嵌 app.js")
+	}
+}

@@ -9,7 +9,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -185,13 +187,31 @@ func handleUI(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	b, err := uiFS.ReadFile("ui/" + name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
+	b, ok := uiOverlayFile(name)
+	if !ok {
+		var err error
+		b, err = uiFS.ReadFile("ui/" + name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", ct)
 	w.Write(b)
+}
+
+// uiOverlayFile：开发态热重载的磁盘覆盖层。改一行 css 不必重编 libenote.so + 重装：
+// tools/hotui.sh 把 go/ui 同步到 <filesDir>/enote/ui-dev/，这里优先读磁盘，未命中回落内嵌。
+// 正式发布包没有这个目录，行为与纯内嵌一致；目录只有应用自身 uid 可写。
+func uiOverlayFile(name string) ([]byte, bool) {
+	if appDir == "" {
+		return nil, false
+	}
+	b, err := os.ReadFile(filepath.Join(appDir, "enote", "ui-dev", name))
+	if err != nil {
+		return nil, false
+	}
+	return b, true
 }
 
 // contentType 只列出本项目会用到的类型：Go 的 mime.TypeByExtension 依赖系统 /etc/mime.types，
