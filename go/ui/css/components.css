@@ -13,8 +13,10 @@
   display:flex;align-items:center;justify-content:center;font-size:var(--fs-lg);color:var(--fg);position:relative;
   box-shadow:var(--sh);overflow:hidden;
   transition:transform var(--d1) var(--ease),background var(--d1) var(--ease)}
-/* logo 铺满按钮：UA 的 button{padding} 会把图挤小，露出一圈白底外框（R14）*/
-.iconbtn img.brand{width:100%;height:100%;object-fit:cover;border-radius:var(--r2);display:block}
+/* logo 铺满按钮：UA 的 button{padding} 会把图挤小，露出一圈白底外框（R14）。
+   内圆角必须比外框（border-box 上的 --r2）小一个边框宽，否则两圈圆弧起点不同，
+   角部漏出底色缝隙（白色小三角）。 */
+.iconbtn img.brand{width:100%;height:100%;object-fit:cover;border-radius:calc(var(--r2) - var(--s0));display:block}
 .iconbtn:active{transform:scale(.9)}
 /* 顶栏 logo 的外框 = 「自家键盘是不是系统默认键盘」：绿=是，红=不是。
    用 2px 的彩色外框而不是右上角的小圆点：小点在 38px 的按钮里只有 7px，缩略之后基本看不见，
