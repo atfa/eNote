@@ -22,6 +22,8 @@ import { MailDetailView } from './views/mail-detail.js'
 import { KBView } from './views/kb.js'
 import { KBSelectView } from './views/kb-select.js'
 import { KBDetailView } from './views/kb-detail.js'
+import { KBAskView } from './views/kb-ask.js'
+import { KBGraphView } from './views/kb-graph.js'
 import { ShotsView } from './views/shots.js'
 import FoldersView from './views/folders.js'
 import ClipSheetView from './views/clip.js'
@@ -88,7 +90,7 @@ var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   keyboardDictionary: KeyboardDictionaryView, keyboardReturn: KeyboardReturnView,
   debug: DebugSheetView, backup: BackupSheetView, about: AboutSheetView,
   mail: MailSettingsView, mailDetail: MailDetailView,
-  kbSelect: KBSelectView, kbDetail: KBDetailView };
+  kbSelect: KBSelectView, kbDetail: KBDetailView, kbAsk: KBAskView, kbGraph: KBGraphView };
 
 /* app.js 把 VUE_SHEETS 原样再导出（js/sheetflow.js 从 './app.js' 拿它），VUE_VIEWS 由
    app.js 挂进 window.__enote.vue；paneBuilt / paneDirty / showPane / tabScroll 是

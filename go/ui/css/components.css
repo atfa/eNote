@@ -228,6 +228,11 @@
    圆钮中心仍在页面中线上，且不压住任何页签。 */
 .tabbar .tab[data-tab="files"]{margin-inline-end:calc(var(--compose-button-size) / 2)}
 .tabbar .tab[data-tab="mail"]{margin-inline-start:calc(var(--compose-button-size) / 2)}
+@media (max-width: 479px), (orientation: portrait) and (max-width: 599px){
+  .tabbar .tab[data-tab="todos"],.tabbar .tab[data-tab="files"]{display:none}
+  .tabbar .tab[data-tab="mail"]{margin-inline-start:0;margin-inline-end:calc(var(--compose-button-size) / 2)}
+  .tabbar .tab[data-tab="kb"]{margin-inline-start:calc(var(--compose-button-size) / 2)}
+}
 .tabbar .tab::before{content:"";position:absolute;top:5px;left:50%;width:50px;height:28px;border-radius:var(--r-pill);
   background:var(--acc-s);transform:translateX(-50%) scale(.4);opacity:0;
   transition:transform var(--d2) var(--spring),opacity var(--d2) var(--ease)}

@@ -17,6 +17,13 @@ export const KB = Vue.reactive({
   deepAvailable: false,
   model: '',
   sources: [],
+  articles: [],
+  knowledge: 0,
+  auto: false,
+  localModel: false,
+  onlineAvailable: false,
+  localModelName: '',
+  onlineModel: '',
   engine: null,
   engineError: '',
   lastBuild: null,
@@ -39,6 +46,10 @@ export const KBDOC = Vue.reactive({
   text: '',
   chars: 0,
   indexedAt: '',
+  isWiki: false,
+  sources: [],
+  links: [],
+  history: [],
   loading: false,
   error: ''
 });
@@ -52,7 +63,25 @@ export const KBSEL = Vue.reactive({
   picked: {},
   kind: 'all',
   deep: false,
+  provider: 'local',
+  force: false,
   busy: false
+});
+
+export const KBGRAPH = Vue.reactive({
+  loading: false,
+  error: '',
+  nodes: [],
+  edges: []
+});
+
+export const KBASK = Vue.reactive({
+  q: '',
+  provider: 'local',
+  busy: false,
+  answer: '',
+  citations: [],
+  error: ''
 });
 
 let pollTimer = 0;
@@ -95,6 +124,13 @@ export function kbApply(d){
   KB.deepAvailable = !!d.deepAvailable;
   KB.model = d.model || '';
   KB.sources = d.sources || [];
+  KB.articles = d.articles || [];
+  KB.knowledge = d.knowledge || 0;
+  KB.auto = !!d.auto;
+  KB.localModel = !!d.localModel;
+  KB.onlineAvailable = !!d.onlineAvailable;
+  KB.localModelName = d.localModelName || '';
+  KB.onlineModel = d.onlineModel || '';
   KB.engine = d.engine || null;
   KB.engineError = d.engineError || '';
   KB.lastBuild = d.lastBuild || null;
@@ -127,6 +163,7 @@ export function kbQueryNow(){
   clearTimeout(queryTimer);
   const q = String(KB.q || '').trim();
   if (!q) {
+    searchSeq++;
     KB.results = [];
     KB.searchError = '';
     KB.searching = false;
@@ -153,6 +190,7 @@ export function kbQueryNow(){
 
 export function kbQueryInput(){
   clearTimeout(queryTimer);
+  searchSeq++;
   queryTimer = setTimeout(kbQueryNow, 280);
 }
 
@@ -168,6 +206,7 @@ export async function kbSelectOpen(){
   KBSEL.picked = {};
   KBSEL.kind = 'all';
   KBSEL.deep = false;
+  KBSEL.force = false;
   await kbSelectLoad();
 }
 
@@ -216,7 +255,11 @@ export async function kbOrganize(){
   KBSEL.busy = true;
   KBSEL.error = '';
   try {
-    const d = await api('/api/kb/organize', { keys: keys, deep: !!KBSEL.deep });
+    const d = await api('/api/kb/organize', {
+      keys: keys, deep: !!KBSEL.deep,
+      provider: KBSEL.deep ? KBSEL.provider : '',
+      force: !!KBSEL.force
+    });
     if (!d.ok) { KBSEL.error = d.error || '整理失败'; return }
     KB.job = d.job || KB.job;
     KBSEL.picked = {};
@@ -236,6 +279,39 @@ export async function kbOpenDoc(key){
   KBDOC.loading = true;
   KBDOC.error = '';
   KBDOC.text = '';
+  KBDOC.sources = [];
+  KBDOC.links = [];
+  KBDOC.isWiki = String(key || '').indexOf('wiki:') === 0;
+  if (KBDOC.isWiki) {
+    const path = String(key).slice(5);
+    try {
+      const a = await api('/api/kb/article?path=' + encodeURIComponent(path));
+      if (!a.ok) { KBDOC.error = a.error || '读取知识页失败'; return false }
+      KBDOC.kind = 'wiki';
+      KBDOC.ref = a.path || path;
+      KBDOC.acct = '';
+      KBDOC.openable = true;
+      KBDOC.title = a.title || '';
+      KBDOC.subtitle = '由本机或已选模型生成' + (a.confidence ? ' · 置信度 ' + a.confidence : '');
+      KBDOC.text = a.text || '';
+      KBDOC.chars = a.chars || 0;
+      KBDOC.sources = a.sources || [];
+      KBDOC.links = a.links || [];
+      try {
+        const h = await api('/api/kb/history?path=' + encodeURIComponent(a.path || path));
+        KBDOC.history = (h && h.ok) ? (h.items || []) : [];
+      } catch {
+        KBDOC.history = [];
+      }
+      KBDOC.indexedAt = '';
+      return true;
+    } catch(e) {
+      KBDOC.error = '读取知识页失败：' + errText(e);
+      return false;
+    } finally {
+      KBDOC.loading = false;
+    }
+  }
   try {
     const d = await api('/api/kb/doc?key=' + encodeURIComponent(key));
     if (!d.ok) { KBDOC.error = d.error || '读取资料失败'; return false }
@@ -272,4 +348,131 @@ export function kbJobPct(){
   const j = KB.job || {};
   if (!j.total) return 0;
   return Math.min(100, Math.round((j.done || 0) * 100 / j.total));
+}
+
+export async function kbCancel(){
+  try {
+    const d = await api('/api/kb/cancel', {});
+    if (!d.ok) return d;
+    if (KB.job) KB.job.message = '正在取消';
+    schedulePoll();
+    return d;
+  } catch(e) {
+    return { ok: false, error: '取消失败：' + errText(e) };
+  }
+}
+
+export function kbAskOpen(){
+  KBASK.q = '';
+  KBASK.provider = 'local';
+  KBASK.answer = '';
+  KBASK.citations = [];
+  KBASK.error = '';
+  KBASK.busy = false;
+}
+
+export async function kbAskNow(){
+  const q = String(KBASK.q || '').trim();
+  if (!q) { KBASK.error = '请输入问题'; return }
+  if (KBASK.busy) return;
+  KBASK.busy = true;
+  KBASK.error = '';
+  KBASK.answer = '';
+  KBASK.citations = [];
+  try {
+    const d = await api('/api/kb/ask', {
+      q: q, provider: KBASK.provider,
+      allowOnline: KBASK.provider === 'online'
+    });
+    if (!d.ok) { KBASK.error = d.error || '问答失败'; return }
+    KBASK.answer = d.answer || '';
+    KBASK.citations = d.citations || [];
+  } catch(e) {
+    KBASK.error = '问答失败：' + errText(e);
+  } finally {
+    KBASK.busy = false;
+  }
+}
+
+/* 知识页正文的轻量 Markdown 切块：只认标题、列表、引用、粗体/代码。
+   不用 v-html（闸门㉓），模板按块渲染，行内样式走 span 的 class。 */
+function kbInline(text){
+  const segs = [];
+  let rest = String(text || '');
+  const mark = /(\*\*[^*]+\*\*|`[^`]+`)/;
+  while (rest) {
+    const m = rest.match(mark);
+    if (!m) { segs.push({ t: rest, b: false }); break }
+    if (m.index > 0) segs.push({ t: rest.slice(0, m.index), b: false });
+    const token = m[0];
+    if (token.startsWith('**')) segs.push({ t: token.slice(2, -2), b: true });
+    else segs.push({ t: token.slice(1, -1), b: true });
+    rest = rest.slice(m.index + token.length);
+  }
+  return segs.length ? segs : [{ t: '', b: false }];
+}
+
+export function kbMarkdownBlocks(text, skipTitle){
+  const blocks = [];
+  let para = null;
+  function flush(){
+    if (para) { blocks.push(para); para = null }
+  }
+  String(text || '').split(/\r?\n/).forEach(function(raw){
+    const line = raw.replace(/\s+$/, '');
+    const trimmed = line.trim();
+    if (!trimmed) { flush(); return }
+    if (/^#\s+/.test(trimmed)) {
+      flush();
+      const t = trimmed.replace(/^#\s+/, '');
+      if (skipTitle && t === skipTitle) return;
+      blocks.push({ type: 'h1', segs: kbInline(t) });
+      return;
+    }
+    if (/^##\s+/.test(trimmed)) { flush(); blocks.push({ type: 'h2', segs: kbInline(trimmed.replace(/^##\s+/, '')) }); return }
+    if (/^###\s+/.test(trimmed)) { flush(); blocks.push({ type: 'h3', segs: kbInline(trimmed.replace(/^###\s+/, '')) }); return }
+    if (/^[-*]\s+/.test(trimmed)) { flush(); blocks.push({ type: 'li', segs: kbInline(trimmed.replace(/^[-*]\s+/, '')) }); return }
+    if (/^\d+[.)]\s+/.test(trimmed)) { flush(); blocks.push({ type: 'li', segs: kbInline(trimmed.replace(/^\d+[.)]\s+/, '')) }); return }
+    if (/^>\s?/.test(trimmed)) { flush(); blocks.push({ type: 'quote', segs: kbInline(trimmed.replace(/^>\s?/, '')) }); return }
+    if (para) para.segs = para.segs.concat(kbInline(trimmed));
+    else para = { type: 'p', segs: kbInline(trimmed) };
+  });
+  flush();
+  return blocks;
+}
+
+export async function kbAutoToggle(){
+  const next = !KB.auto;
+  try {
+    const d = await api('/api/kb/auto', { on: next });
+    if (d.ok) KB.auto = !!d.auto;
+    return d;
+  } catch(e) {
+    return { ok: false, error: '自动索引设置失败：' + errText(e) };
+  }
+}
+
+export async function kbGraphLoad(){
+  KBGRAPH.loading = true;
+  KBGRAPH.error = '';
+  try {
+    const d = await api('/api/kb/graph');
+    if (!d.ok) { KBGRAPH.error = d.error || '读取关联失败'; return }
+    KBGRAPH.nodes = d.nodes || [];
+    KBGRAPH.edges = d.edges || [];
+  } catch(e) {
+    KBGRAPH.error = '读取关联失败：' + errText(e);
+  } finally {
+    KBGRAPH.loading = false;
+  }
+}
+
+export function kbGraphRows(){
+  const byId = {};
+  (KBGRAPH.nodes || []).forEach(function(n){ byId[n.id] = n });
+  return (KBGRAPH.edges || []).map(function(e){
+    const from = byId[e.from] || { label: e.from };
+    const to = byId[e.to] || { label: e.to };
+    return { from: from.label, to: to.label, kind: e.kind === 'source' ? '来源' : '关联' };
+  });
 }

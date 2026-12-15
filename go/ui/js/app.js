@@ -113,9 +113,9 @@ import { importOcrModel } from './ocrflow.js'
 import { mailSetSecurity, mailConfigSave, mailTest, mailLogout,
          mailSync, mailListLoad, mailOpen, mailToNote, MAILDETAIL } from './mailflow.js'
 import { subSheetVue } from './sheetflow.js'
-import { KB, KBDOC, kbQueryInput, kbQueryNow, kbRefresh,
+import { KB, KBSEL, KBDOC, kbQueryInput, kbQueryNow,
          kbSelectOpen, kbSelectLoad, kbSelectQuery, kbToggle, kbPickAll,
-         kbOrganize, kbOpenDoc } from './kbflow.js'
+         kbOrganize, kbOpenDoc, kbCancel, kbAskOpen, kbAskNow, kbAutoToggle, kbGraphLoad } from './kbflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -202,10 +202,46 @@ function mailOpenRow(uid){
 function mailSettingsSheet(){ return subSheetVue('mail') }
 /* 知识库页与两个子弹层的入口。视图模板只调 H.xxx，动作留在 app.js 这一层：
    kbOpenDocView 先取详情再开弹层，避免弹层先出来、正文后到的闪烁。 */
-function kbSelectSheet(){
+function kbSelectSheet(deep){
   if (KB.job && KB.job.state === 'running') return Promise.resolve(null);
+  KBSEL.deep = !!deep;
+  if (KBSEL.provider !== 'online' || !KB.onlineAvailable) KBSEL.provider = KB.localModel ? 'local' : 'online';
   kbSelectOpen();
   return subSheetVue('kbSelect', false, 'kb-select');
+}
+function kbGraphSheet(){
+  kbGraphLoad();
+  return subSheetVue('kbGraph', false, 'kb-graph');
+}
+function kbAskSheet(){
+  if (KB.job && KB.job.state === 'running') { toast('整理完成后可以问答'); return null }
+  kbAskOpen();
+  return subSheetVue('kbAsk', false, 'kb-ask');
+}
+function kbCancelJob(){
+  return kbCancel().then(function(d){
+    if (d && d.ok) toast('已请求取消');
+    else if (d && d.error) toast(d.error);
+    return d;
+  });
+}
+function kbOpenCitation(src){
+  if (!src || !src.current || !src.key) { toast('这份来源是历史版本，无法打开'); return null }
+  closeSubSheet();
+  return kbOpenDocView(src.key);
+}
+function kbOpenHistory(path){
+  if (!path) return null;
+  closeSubSheet();
+  return kbOpenDocView('wiki:' + path);
+}
+function kbOpenArticleTarget(target){
+  if (!target) return null;
+  const path = String(target).indexOf('wiki/') === 0
+    ? String(target)
+    : 'concepts/' + encodeURIComponent(target) + '.md';
+  closeSubSheet();
+  return kbOpenDocView('wiki:' + path);
 }
 async function kbOpenDocView(key){
   if (!key) return null;
@@ -289,8 +325,11 @@ var HOST = setHost({
   mailSyncNow: mailSync, mailLoadMore: function(){ return mailListLoad(false) },
   mailOpenRow: mailOpenRow, mailSettingsSheet: mailSettingsSheet,
   mailToNote: mailToNote, mailOpenSavedNote: mailOpenSavedNote,
-  kbRefresh: kbRefresh, kbQueryInput: kbQueryInput, kbQueryNow: kbQueryNow,
-  kbSelectSheet: kbSelectSheet, kbOpenDocView: kbOpenDocView,
+  kbQueryInput: kbQueryInput, kbQueryNow: kbQueryNow,
+  kbSelectSheet: kbSelectSheet, kbOpenDocView: kbOpenDocView, kbAskSheet: kbAskSheet,
+  kbCancelJob: kbCancelJob, kbOpenCitation: kbOpenCitation, kbOpenArticleTarget: kbOpenArticleTarget,
+  kbOpenHistory: kbOpenHistory,
+  kbAskNow: kbAskNow, kbAutoToggle: kbAutoToggle, kbGraphSheet: kbGraphSheet,
   kbSelectLoad: kbSelectLoad, kbSelectQuery: kbSelectQuery, kbToggle: kbToggle,
   kbPickAll: function(kind){ return kbPickAll(kind) }, kbOrganizeAndClose: kbOrganizeAndClose, kbOpenSource: kbOpenSource,
   /* 步骤 8 加：ShotsView / FoldersView / TaskBanner 的宿主接口。漏一个的症状同步骤 6：
@@ -412,9 +451,11 @@ var HOST_KEYS = {
   'view:mail': ['mailLoadMore', 'mailOpenRow', 'mailSettingsSheet', 'mailSyncNow'],
   /* view:mine      组件根 StatsView，6 个 key（P19：设置/截图/备份/诊断都搬进设置弹层，
      这一页只读统计 + 齿轮开设置） */
-  'view:kb': ['kbOpenDocView', 'kbQueryInput', 'kbQueryNow', 'kbRefresh', 'kbSelectSheet'],
+  'view:kb': ['kbOpenDocView', 'kbSelectSheet', 'kbAskSheet', 'kbCancelJob', 'kbAutoToggle', 'kbGraphSheet'],
   'sheet:kbSelect': ['kbOrganizeAndClose', 'kbPickAll', 'kbSelectLoad', 'kbSelectQuery', 'kbToggle'],
-  'sheet:kbDetail': ['kbOpenSource'],
+  'sheet:kbDetail': ['kbOpenCitation', 'kbOpenArticleTarget', 'kbOpenSource', 'kbOpenHistory'],
+  'sheet:kbAsk': ['kbAskNow', 'kbOpenCitation'],
+  'sheet:kbGraph': [],
   'view:mine': ['ST', 'fmtSize', 'settingsSheet', 'stErr', 'statCls', 'statsNow'],
   /* sheet:shots    组件根 ShotsView，10 个 key（步骤：缩略图本体走预览，勾选只认 .shotck） */
   'sheet:shots': ['doImportShots', 'fmtClock', 'shotError', 'shotIgnoreSel', 'shotList',
@@ -501,7 +542,7 @@ var HOST_KEYS = {
   /* sheet:debug    组件根 DebugSheetView，3 个 key */
   'sheet:debug': ['clipText', 'debugData', 'refreshDebug'],
   /* shell:topbar   组件根 TopBar，5 个 key */
-  'shell:topbar': ['brandGo', 'importClip', 'searchClear', 'searchInput', 'sortSheet'],
+  'shell:topbar': ['kbQueryInput', 'kbQueryNow', 'brandGo', 'importClip', 'searchClear', 'searchInput', 'sortSheet'],
   /* shell:tabbar   组件根 TabBar，2 个 key */
   'shell:tabbar': ['tabPick'],
   'shell:fabRoot': ['fabAct', 'fabHold'],

@@ -29,6 +29,7 @@
 
 import { Vue, withHost, hostFor } from './vue.js'
 import { Ico } from './components/leaf.js'
+import { KB } from './kbflow.js'
 import { TaskBanner } from './views/task.js'
 import { down as dragDown, move as dragMove, up as dragUp, panelStyle } from './sheetdrag.js'
 
@@ -89,15 +90,21 @@ function mount(id, def){
    与在静态 HTML 里等价：sprite 不在本组件的子树里也能解析。 */
 export const TopBar = {
   name: 'TopBar',
-  setup(){ const H = inject('H'); return { H, s: shell } },
+  setup(){ const H = inject('H'); return { H, s: shell, KB } },
   template: `
 <!-- 顶栏 logo：外框就是「自家键盘是不是系统默认键盘」的指示（绿=是，红=不是）。
      以前是一个右上角小圆点，离 logo 太近又太小；现在改成包住它的一圈 2px 圆角外框。 -->
 <button class="iconbtn" id="brandBtn" :class="{bad: s.dot==='bad'}" aria-label="我的" @click="H.brandGo()"><img class="brand" src="/icon.png" alt=""></button>
-<div class="search" id="searchBox" :class="{has: s.has}">
+<div class="search" id="searchBox" :class="{has: s.tab==='kb' ? KB.q : s.has}">
   <span class="sico"><svg class="ic"><use href="#i-search"/></svg></span>
+  <template v-if="s.tab==='kb'">
+  <input id="kbQ" type="search" placeholder="搜索知识页、资料标题与正文" autocomplete="off" v-model="KB.q" @input="H.kbQueryInput()">
+  <button class="sclr" aria-label="清除" @click="KB.q=''; H.kbQueryNow()"><svg class="ic s"><use href="#i-x"/></svg></button>
+  </template>
+  <template v-else>
   <input id="q" type="search" :placeholder="s.placeholder" autocomplete="off" v-model="s.q" @input="H.searchInput(s.q)">
   <button class="sclr" id="qClear" aria-label="清除" @click="H.searchClear()"><svg class="ic s"><use href="#i-x"/></svg></button>
+  </template>
 </div>
 <button class="iconbtn" id="clipBtn" aria-label="从剪贴板导入" @click="H.importClip()"><svg class="ic l"><use href="#i-clipboard"/></svg></button>
 <button class="iconbtn" id="sortBtn" aria-label="排序与筛选" @click="H.sortSheet()"><svg class="ic l"><use href="#i-sort"/></svg></button>

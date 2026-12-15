@@ -90,7 +90,13 @@ type chatResp struct {
    收敛成 c.fail(...) / c.failErr(err) / c.failNet(...) / c.failLogged() 一行；语句逐字搬。 */
 
 func callLLM(system, user string) (*LLMCall, error) {
-	s := config.get()
+	return callLLMWith(system, user, config.get())
+}
+
+// callLLMWith runs one turn against an explicit settings snapshot. The KB
+// generator uses it to pick the local MNN engine without rewriting the
+// user's global provider account.
+func callLLMWith(system, user string, s Settings) (*LLMCall, error) {
 	c := &LLMCall{TS: time.Now(), Model: s.Model, System: system, User: user}
 	switch s.Provider {
 	case "chatgpt":

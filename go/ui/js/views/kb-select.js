@@ -61,6 +61,8 @@ export const KBSelectView = {
         <span class="kbrow-title">{{ it.title }}</span>
         <span class="kbtag">{{ kindText(it.kind) }}</span>
         <span class="kbtag ok" v-if="it.indexed">已收录</span>
+        <span class="kbtag gh" v-if="it.tier >= 3">已生成</span>
+        <span class="kbtag bad" v-if="it.status === 'error'">上次失败</span>
       </span>
       <span class="kbrow-snip">{{ it.subtitle }}</span>
       <span class="kbsel-meta">
@@ -73,14 +75,31 @@ export const KBSelectView = {
   </button>
 
   <div class="kbsel-foot">
-    <label class="kbsel-deep" v-if="KB.deepAvailable">
+    <label class="kbsel-deep" v-if="KB.deepAvailable || KB.onlineAvailable">
       <input type="checkbox" v-model="KBSEL.deep">
-      <span>深度整理（调用本机模型生成摘要，耗时较长）</span>
+      <span>生成知识页（调用模型写中文知识，耗时较长）</span>
     </label>
-    <div class="kbsel-deep" v-else>当前模型不是本机模式，只建立检索索引，不调用模型。</div>
+    <div class="kbsel-deep" v-else>还没有可用模型，只能建立检索索引。</div>
+    <div class="kbsel-provider" v-if="KBSEL.deep">
+      <label class="kbsel-radio" v-if="KB.deepAvailable">
+        <input type="radio" value="local" v-model="KBSEL.provider">
+        <span>本机 {{ KB.localModelName }}</span>
+      </label>
+      <label class="kbsel-radio" v-if="KB.onlineAvailable">
+        <input type="radio" value="online" v-model="KBSEL.provider">
+        <span>在线 {{ KB.onlineModel }}</span>
+      </label>
+    </div>
+    <label class="kbsel-deep" v-if="KBSEL.deep">
+      <input type="checkbox" v-model="KBSEL.force">
+      <span>覆盖人工编辑过的知识页</span>
+    </label>
+    <div class="kbnotice" v-if="KBSEL.deep && KBSEL.provider === 'online'">
+      在线生成会把本次勾选的资料正文发送给已配置的在线模型；不会处理未勾选的资料。
+    </div>
     <button class="btn" id="kbSelStart" @click="H.kbOrganizeAndClose()"
             :disabled="KBSEL.busy || !pickedCount || KB.job.state === 'running'">
-      <ico n="sparkle" cls="s"/>{{ KBSEL.busy ? '正在提交' : '开始整理' }}
+      <ico n="sparkle" cls="s"/>{{ KBSEL.busy ? '正在提交' : (KBSEL.deep ? '开始生成' : '开始整理') }}
     </button>
   </div>
 </div>`

@@ -68,7 +68,7 @@ func TestKBJobPersistsIndexedNoteAndSkipsUnchanged(t *testing.T) {
 	}}}
 
 	key := kbSourceKeyNote("n1")
-	started := kbJobStart([]string{key, key}, false)
+	started := kbJobStart([]string{key, key}, false, "", false)
 	if ok, _ := started["ok"].(bool); !ok {
 		t.Fatalf("job did not start: %v", started["error"])
 	}
@@ -88,7 +88,7 @@ func TestKBJobPersistsIndexedNoteAndSkipsUnchanged(t *testing.T) {
 		t.Fatalf("detail should include OCR text: %v", err)
 	}
 
-	started = kbJobStart([]string{key}, false)
+	started = kbJobStart([]string{key}, false, "", false)
 	if ok, _ := started["ok"].(bool); !ok {
 		t.Fatalf("second job did not start: %v", started["error"])
 	}
@@ -112,4 +112,94 @@ func waitKBJob(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("kb job did not finish in 30s")
+}
+
+func TestKBSearchChineseSubstringTitleFirstAndDedupes(t *testing.T) {
+	svc, err := kb.Init(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSvc, oldData := kbSvc, kbData
+	defer func() {
+		svc.Close()
+		kbSvc, kbData = oldSvc, oldData
+	}()
+	kbSvc = svc
+	kbData = kbState{Sources: map[string]kbSource{}}
+	titleDoc, err := svc.CaptureText(context.Background(),
+		"# 科研管理部关于规范结题材料风险提示\n\n成都东软学院科研管理部要求各项目负责人核对结题材料。", "enote")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodyDoc, err := svc.CaptureText(context.Background(),
+		"# 项目例会记录\n\n会上只提了一次风险，其余是排期。", "enote")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Compile(context.Background(), kb.CompileOptions{Tier: 1}); err != nil {
+		t.Fatal(err)
+	}
+	kbData.Sources["note:title"] = kbSource{Key: "note:title", Kind: "note", Ref: "title",
+		Title: "科研管理部关于规范结题材料风险提示", DocID: titleDoc, Status: kbStatusIndexed}
+	kbData.Sources["note:body"] = kbSource{Key: "note:body", Kind: "note", Ref: "body",
+		Title: "项目例会记录", DocID: bodyDoc, Status: kbStatusIndexed}
+
+	hits, err := kbSearch("风险", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 2 {
+		t.Fatalf("风险 hits = %d, want 2 (title and body once each): %+v", len(hits), hits)
+	}
+	if hits[0]["key"] != "note:title" {
+		t.Fatalf("title substring should rank first, got %v", hits[0])
+	}
+	if hits[1]["key"] != "note:body" {
+		t.Fatalf("body substring should follow the title, got %v", hits[1])
+	}
+	if !strings.Contains(hits[0]["snippet"].(string), "风险") {
+		t.Fatalf("snippet should center on the query: %q", hits[0]["snippet"])
+	}
+	for _, q := range []string{"风险提示", "材料", "结题材料"} {
+		hits, err = kbSearch(q, 10)
+		if err != nil || len(hits) == 0 || hits[0]["key"] != "note:title" {
+			t.Fatalf("%s: hits=%v err=%v", q, hits, err)
+		}
+	}
+	hits, err = kbSearch("完全不存在", 10)
+	if err != nil || len(hits) != 0 {
+		t.Fatalf("unknown query should be empty: %v %v", hits, err)
+	}
+}
+
+func TestKBAskHitsChineseQuestionBigrams(t *testing.T) {
+	svc, err := kb.Init(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSvc, oldData := kbSvc, kbData
+	defer func() {
+		svc.Close()
+		kbSvc, kbData = oldSvc, oldData
+	}()
+	kbSvc = svc
+	kbData = kbState{Sources: map[string]kbSource{}}
+	doc, err := svc.CaptureText(context.Background(),
+		"# 科研管理部关于规范结题材料风险提示\n\n科研管理部要求各项目负责人核对结题材料，提示知识产权与出版物风险。", "enote")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Compile(context.Background(), kb.CompileOptions{Tier: 1}); err != nil {
+		t.Fatal(err)
+	}
+	kbData.Sources["note:risk"] = kbSource{Key: "note:risk", Kind: "note", Ref: "risk",
+		Title: "科研管理部关于规范结题材料风险提示", DocID: doc, Status: kbStatusIndexed}
+
+	hits := kbAskHits("科研管理部对结题材料提出了哪些风险提示？", 5)
+	if len(hits) == 0 || hits[0].key != "note:risk" {
+		t.Fatalf("natural question should retrieve the note: %+v", hits)
+	}
+	if len(kbQuestionTerms("哪些风险提示")) == 0 {
+		t.Fatalf("question terms should not be empty")
+	}
 }
