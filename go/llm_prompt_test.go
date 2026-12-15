@@ -44,3 +44,33 @@ func TestSystemPromptFillsEveryPlaceholder(t *testing.T) {
 		t.Fatal("「JSON 写在一行」是实测的负结果（合法率 7/7 → 5/7），不该出现在提示词里")
 	}
 }
+
+func TestTodoSystemPromptFillsEveryPlaceholder(t *testing.T) {
+	text := todoSystemPrompt()
+	for _, marker := range []string{"{{NOW}}", "{{WEEK}}", "{{ANCHOR}}"} {
+		if strings.Contains(text, marker) {
+			t.Fatalf("待办提示词里还留着 %s", marker)
+		}
+	}
+	if !strings.Contains(text, "科研沙龙") {
+		t.Fatalf("待办提示词缺少「活动通知 → 参加X」的示例")
+	}
+}
+
+func TestParseTodosJSON(t *testing.T) {
+	todos, err := parseTodosJSON(`{"todos":[{"text":"参加沙龙","due":"2026-12-16T10:30","priority":"normal"}]}`)
+	if err != nil || len(todos) != 1 || todos[0].Text != "参加沙龙" {
+		t.Fatalf("正常回复解析失败：%v %+v", err, todos)
+	}
+	todos, err = parseTodosJSON("好的，结果如下：\n```json\n{\"todos\":[{\"text\":\"交表\",\"due\":null}]}\n```")
+	if err != nil || len(todos) != 1 {
+		t.Fatalf("带围栏的回复解析失败：%v %+v", err, todos)
+	}
+	todos, err = parseTodosJSON(`{"todos":[]}"`)
+	if err != nil || len(todos) != 0 {
+		t.Fatalf("闭合括号后多引号应被修复：%v %+v", err, todos)
+	}
+	if _, err = parseTodosJSON("这条回复没有 JSON"); err == nil {
+		t.Fatalf("无 JSON 的回复应报错")
+	}
+}

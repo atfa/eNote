@@ -423,10 +423,27 @@ func runNoteAI(id string, n *Note, text string) {
 		noteFail(id, text, call, "AI 输出无法解析："+perr.Error()+"（原文已保留，可重试）")
 		return
 	}
+	// 第二段：待办专项提取，仅本机小模型需要（在线模型一次调用就能稳定遵循待办规则，
+	// 多一段只是白付一次往返）；输入用原文（总结可能丢时限细节）；失败则保留第一段的 todos。
+	var todoMS int64
+	if config.get().Provider == "local" {
+		call2, err2 := callLLM(todoSystemPrompt(), clip(text, 6000))
+		todoMS = call2.MS
+		if err2 == nil {
+			if todos, terr := parseTodosJSON(call2.Raw); terr == nil {
+				p.Todos = todos
+				logf("note %s todo pass: todos=%d in %dms", id, len(todos), call2.MS)
+			} else {
+				logf("note %s todo pass 解析失败：%v", id, terr)
+			}
+		} else {
+			logf("note %s todo pass 调用失败：%v", id, clip(call2.Err, 200))
+		}
+	}
 	store.update(id, func(x *Note) {
 		x.RawText = text
 		x.AIRaw = clip(call.Raw, 8000)
-		applyParsed(x, p, call.Model, call.MS)
+		applyParsed(x, p, call.Model, call.MS+todoMS)
 	})
 	logf("note %s parsed: title=%q todos=%d in %dms", id, p.Title, len(p.Todos), call.MS)
 }

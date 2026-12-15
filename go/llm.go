@@ -283,6 +283,59 @@ func systemPrompt() string {
 	return strings.ReplaceAll(text, "{{ANCHOR}}", anchorLine(now))
 }
 
+// 第二段提示词：只提取待办。实测 2B 本机模型在同一条提示词里既要总结又要提待办时，
+// 待办规则遵循不稳定（祈使句 + 明确时间也输出 todos:[]）；拆成两件事各问一次，
+// 第二段专注待办并给「活动通知 → 参加X」的示例。
+const todoSystemPromptTemplate = `你是待办事项提取助手。用户给你一段内容，你只负责从中提取待办事项，其他什么都不做。
+
+只输出一个 JSON 对象，不要 markdown 代码块，不要任何解释文字。结构：
+{"todos":[{"text":"待办事项","due":"YYYY-MM-DDTHH:MM","priority":"high|normal|low"}]}
+
+规则：
+1. 现在是 {{NOW}}（本地时区，星期{{WEEK}}）。换算相对时间先查锚点表，不要自己数天数：
+   {{ANCHOR}}
+2. due 精确到分钟；只说了日期就写 "YYYY-MM-DDT09:00"；没有时间就写 null。
+3. 活动、会议、沙龙、讲座、培训这类通知也是待办：读者要「参加」它，写一条「参加X」，due 用活动的开始时间。
+4. 正文里有「于X前 / 截至X / X之前 / 别忘了X号」这类时限，对应的动作（填表、交材料、提交…）必须写进 todos，due 用该时限换算的绝对时间；一件事一个 todo。
+5. 每个 todo 是一句独立可执行的中文短句，不要写成整段。
+6. 纯知识记录（百科、教程、资料分享）没有要做的事，输出 {"todos":[]}。
+
+示例——输入：
+定于2026年12月16日（星期三）10:30在B2-206举行「经管论文选题智能体设计」科研沙龙，主要内容涵盖智能体需求界定与应用前景。
+输出：
+{"todos":[{"text":"参加经管论文选题智能体设计科研沙龙","due":"2026-12-16T10:30","priority":"normal"}]}
+
+示例——输入：
+各位老师好：请填写《员工信息登记表》，于12月28日前交到我处。
+输出：
+{"todos":[{"text":"填写《员工信息登记表》并交到发文人处","due":"2026-12-28T09:00","priority":"high"}]}`
+
+func todoSystemPrompt() string {
+	now := time.Now()
+	text := strings.ReplaceAll(todoSystemPromptTemplate, "{{NOW}}", now.Format("2006-01-02 15:04"))
+	text = strings.ReplaceAll(text, "{{WEEK}}", weekNames[int(now.Weekday())])
+	return strings.ReplaceAll(text, "{{ANCHOR}}", anchorLine(now))
+}
+
+// parseTodosJSON 从回复里取 {"todos":[...]}；与 parseNoteJSON 同样走一道闭合括号后多引号的修复。
+func parseTodosJSON(raw string) ([]parsedTodo, error) {
+	var out struct {
+		Todos []parsedTodo `json:"todos"`
+	}
+	direct := extractJSON(raw)
+	if direct != "" && json.Unmarshal([]byte(direct), &out) == nil {
+		return out.Todos, nil
+	}
+	repaired := extractJSON(strayQuoteRe.ReplaceAllString(raw, "$1"))
+	if repaired != "" && repaired != direct {
+		out.Todos = nil
+		if json.Unmarshal([]byte(repaired), &out) == nil {
+			return out.Todos, nil
+		}
+	}
+	return nil, fmt.Errorf("待办回复里没有可解析的 JSON")
+}
+
 var fenceRe = regexp.MustCompile("(?s)```(?:json)?\\s*(.*?)```")
 var strayQuoteRe = regexp.MustCompile(`([\]\}])` + "\"")
 
