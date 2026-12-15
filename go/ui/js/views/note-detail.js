@@ -5,6 +5,7 @@
    S 直接读 statebox（不用 H.S），这样详情页的数据源与首页是同一份 reactive 对象。 */
 import { Vue } from '../vue.js'
 import { S, NOTE_DETAIL } from '../statebox.js'
+import { toast } from '../netflow.js'
 import { Ico, NoteMeta, NoteHits, NoteFacts, TodoRowCompact } from '../components/leaf.js'
 import { attachmentKind, attachmentTile } from '../filesflow.js'
 
@@ -47,7 +48,25 @@ export const NoteDetailView = {
       if (!n) return ''
       return savedFile.value ? (n.description || '') : (n.content || '(无正文)')
     })
-    return { H, note, hits, attachments, tiles, canAddAttachment, fileNote, savedFile, audio, todos, body }
+    const EMPTY_BODY = '(无正文)'
+    const canCopy = computed(() => !!body.value && body.value !== EMPTY_BODY)
+    function copyBody(){
+      const text = body.value
+      if (!text || text === EMPTY_BODY) return
+      if (window.Android && Android.clipCopy) {
+        Android.clipCopy(text)
+        toast('正文已复制')
+        return
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function(){ toast('正文已复制') },
+          function(){ toast('复制失败') })
+        return
+      }
+      toast('当前环境不支持复制')
+    }
+    return { H, note, hits, attachments, tiles, canAddAttachment, fileNote, savedFile, audio, todos, body, canCopy, copyBody }
   },
   template: `
 <div class="note-detail" v-if="note">
@@ -83,6 +102,7 @@ export const NoteDetailView = {
     <button class="btn sm" v-if="savedFile" @click="H.editNoteDescription(note)"><ico n="note"/>{{ note.description ? '编辑说明' : '添加说明' }}</button>
     <button class="btn sm" @click="H.addTodoSheet(note.id)"><ico n="plus"/>待办</button>
     <button class="btn sm dg" @click="H.delNote(note.id)"><ico n="trash"/>删除</button>
+    <button class="btn sm" v-if="canCopy" @click="copyBody"><ico n="clipboard"/>复制正文</button>
   </div>
 </div>
 <div class="empty" v-else>这条笔记已删除，或还没有加载完成</div>`

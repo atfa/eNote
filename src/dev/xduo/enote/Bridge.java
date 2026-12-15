@@ -1,5 +1,7 @@
 package dev.xduo.enote;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -481,6 +483,27 @@ public class Bridge {
     public String clipHint() {
         Context c = appCtx;
         return c != null && KeepAlive.clipHint(c) ? "1" : "0";
+    }
+
+    /** window.Android.clipCopy(text)：详情页正文的「复制正文」按钮，写系统剪贴板。 */
+    @JavascriptInterface
+    public void clipCopy(final String text) {
+        if (text == null) return;
+        MainActivity a = current.get();
+        if (a != null) {
+            a.runOnUiThread(new Runnable() {
+                @Override public void run() { clipSetText(text); }
+            });
+        } else {
+            clipSetText(text);
+        }
+    }
+
+    static void clipSetText(String text) {
+        Context c = appCtx;
+        if (c == null) return;
+        ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("enote", text));
     }
 
 

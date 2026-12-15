@@ -63,5 +63,6 @@
 .att-tile[data-kind=video]{--att-color:var(--bad)}
 .att-add{border-style:dashed;background:transparent}
 .att-add .att-mark{color:var(--acc)}
+.att-add .att-info{align-items:center;text-align:center}
 .note-detail .errbox{margin-top:var(--s2)}
 .detail-todos{margin-top:var(--s3)}
