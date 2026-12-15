@@ -70,7 +70,26 @@ export const AttachmentPreviewView = {
       document.removeEventListener('pointerdown', onOutside, true);
     });
 
-    return { H, preview, failed, audio,
+    const ocrOpen = ref(false);
+    /* 换附件时把展开状态收起来：上一张的原文不该直接顶在新图上。 */
+    watch(() => attachmentPreview.value && attachmentPreview.value.id,
+      function(){ ocrOpen.value = false });
+
+    /* 展开后把原文块滚进视野：按钮在图片下方，图片高时展开的内容会落在屏幕外，
+       用户点了看不到变化。要等 nextTick（v-if 刚挂上 DOM 才量得到位置）。 */
+    function toggleOcr(){
+      ocrOpen.value = !ocrOpen.value;
+      if(!ocrOpen.value) return;
+      Vue.nextTick(function(){
+        const el = document.querySelector('.aocr');
+        if(el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+
+    return { H, preview, failed, audio, ocrOpen, toggleOcr,
+      /* 识别原文：只有图片附件才有（noteOcr 来自 /api/attachments）。
+         默认收起，点一下展开——原文动辄几百字，不该一开预览就挤满屏。 */
+      hasOcr: computed(() => !!(attachmentPreview.value && attachmentPreview.value.noteOcr)),
       /* 截图预览专属的翻页、选中角标与三按钮。笔记附件预览不带 preview.shot，这些都不画。 */
       shotMode: computed(() => !!(attachmentPreview.value && attachmentPreview.value.shot)),
       picked: computed(isPicked),
@@ -101,6 +120,14 @@ export const AttachmentPreviewView = {
         </button>
       </div>
       <span v-if="preview.role" class="chip">{{ preview.role }}</span>
+      <!-- 识别原文：AI 整理会改写正文、删掉发件人之类的东西，这里给的是 OCR 出来的原字。
+           默认收起，避免一开预览就被大段文字挤满。 -->
+      <div class="aocr" v-if="hasOcr">
+        <button type="button" class="aocr-head" :aria-expanded="ocrOpen"
+                @click="toggleOcr"><ico n="scan"/>识别原文
+          <span class="aocr-chev" :class="{on: ocrOpen}">›</span></button>
+        <pre class="aocr-body" v-if="ocrOpen">{{ preview.noteOcr }}</pre>
+      </div>
       <!-- 已选中的角标：绿色园勾，压在图片右上角。它跟着「选择 / 不选」立即出现与消失，
            用户不用回头看底部按钮的文案才知道这张是什么状态。 -->
       <span class="shotpick" v-if="shotMode && picked" aria-label="已选中"><ico n="check"/></span>

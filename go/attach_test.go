@@ -237,3 +237,25 @@ func TestSearchFileFilterAndAttachmentNames(t *testing.T) {
 		t.Fatalf("attachment names must be searchable: %+v", res.Where)
 	}
 }
+
+// 附件页的关键词也要命中所属笔记的识别原文：OCR 出来的文字用户从没打过，
+// 但它正是「搜图里的名字」找得到那张截图的唯一途径，与笔记页的「来自图片文字」同一口径。
+func TestAttachmentSearchMatchesNoteOCRText(t *testing.T) {
+	img := attachFile(t, "Screenshot_1.jpg", 10)
+	testStore(t, note("a", "登记表填报", "整理后的正文",
+		"转发：收件人 XuJing 请填写登记表", "share-image", stDone, 10))
+	store.update("a", func(n *Note) {
+		attachTo(n, attachmentFor("a", img, "Screenshot_1.jpg", "", "share-image", n.CreatedAt))
+	})
+
+	hit := listAttachments("xujing", "", "", "", "", 0)
+	if hit.Total != 1 || hit.Items[0].Name != "Screenshot_1.jpg" {
+		t.Fatalf("q 应命中识别原文（大小写不敏感）：%+v", hit.Items)
+	}
+	if hit.Items[0].NoteOCR == "" {
+		t.Fatal("attachItem 必须带上所属笔记的识别原文，预览层要用它")
+	}
+	if miss := listAttachments("不存在的词", "", "", "", "", 0); miss.Total != 0 {
+		t.Fatalf("不匹配时不该返回条目：%+v", miss.Items)
+	}
+}

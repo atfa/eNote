@@ -13,6 +13,19 @@
 .attachment-preview .anative span{max-width:32rem;overflow-wrap:anywhere}
 .panel[data-kind="attachment-preview"] .phead>div{min-width:0;overflow-wrap:anywhere}
 
+/* 识别原文：图片附件的预览层里可展开的 OCR 原字。默认收起——原文动辄几百字，
+   一开预览就铺满屏会把图片挤下去。展开后限高并可滚动，长原文不会把底部按钮顶飞。 */
+.aocr{width:100%;max-width:32rem;border:var(--hair) solid var(--line);border-radius:var(--r2);
+  background:var(--card2);overflow:hidden}
+.aocr-head{display:flex;align-items:center;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);
+  border:0;background:none;color:var(--dim);font:inherit;font-size:var(--fs-sm);
+  text-align:left;cursor:pointer}
+.aocr-head .ic{width:14px;height:14px}
+.aocr-chev{margin-left:auto;transition:transform var(--d1) var(--ease)}
+.aocr-chev.on{transform:rotate(90deg)}
+.aocr-body{margin:0;padding:0 var(--s3) var(--s3);max-height:40vh;overflow:auto;
+  font-size:var(--fs-sm);line-height:1.6;color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
+
 /* 截图预览底部的三按钮（左到右）：删除 / 选择 / 不选。
    造型：一条毛玻璃底栏 + 三个等宽的「图标在上、文字在下」按钮。以前是三个满宽的
    实心色块，按钮的占地比要做的决定还显眼，和图片抢视觉重心。现在底色透明、

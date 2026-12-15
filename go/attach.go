@@ -148,6 +148,10 @@ type attachItem struct {
 	NoteAt    string `json:"noteAt,omitempty"`
 	Kind      string `json:"kind"`
 	Missing   bool   `json:"missing,omitempty"`
+	// NoteOCR / NoteRaw 是所属笔记的识别原文与原始文本（图片笔记两者相同）：
+	// 列表里搜索要命中它们，预览层也要能展开给用户看。
+	NoteOCR string `json:"noteOcr,omitempty"`
+	NoteRaw string `json:"noteRaw,omitempty"`
 }
 
 type attachRes struct {
@@ -193,9 +197,10 @@ func listAttachments(q, sortKey, dir, mime, noteID string, limit int) attachRes 
 }
 
 // newAttachItem 把一条附件连同所属笔记拼成 API 要的形状：标题空给占位、带上笔记时间、
-// 文件不在盘上标 missing。
+// 文件不在盘上标 missing，并把笔记的识别原文带上（搜索要命中它，预览要展示它）。
 func newAttachItem(n *Note, a Attachment) attachItem {
-	it := attachItem{Attachment: a, NoteTitle: n.Title, Kind: attachmentKind(a)}
+	it := attachItem{Attachment: a, NoteTitle: n.Title, Kind: attachmentKind(a),
+		NoteOCR: n.OCRText, NoteRaw: n.RawText}
 	if it.NoteTitle == "" {
 		it.NoteTitle = "(未命名笔记)"
 	}
@@ -209,7 +214,9 @@ func newAttachItem(n *Note, a Attachment) attachItem {
 }
 
 // matches 是 UI 的两个过滤器：mime 可以是 mime 前缀（"image/"）或类型名（"image"、"pdf"），
-// q 是名称 / mime / 笔记标题的小写子串。返回 false 表示这条不进列表。
+// q 是名称 / mime / 笔记标题 / 识别原文的小写子串。返回 false 表示这条不进列表。
+// 原文也要搜：OCR 出来的文字用户从没打过，但正是它让「搜图里的名字」找得到那张截图，
+// 与笔记页 searchableFields 的「来自图片文字」同一套口径。
 func (it attachItem) matches(mime, q string) bool {
 	switch mime {
 	case "", "all":
@@ -224,7 +231,8 @@ func (it attachItem) matches(mime, q string) bool {
 		}
 	}
 	if q != "" {
-		blob := strings.ToLower(it.Name + "\n" + it.MIME + "\n" + it.NoteTitle)
+		blob := strings.ToLower(it.Name + "\n" + it.MIME + "\n" + it.NoteTitle +
+			"\n" + it.NoteOCR + "\n" + it.NoteRaw)
 		if !strings.Contains(blob, q) {
 			return false
 		}

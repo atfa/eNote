@@ -146,7 +146,10 @@ function previewAttachment(attachment){
     kind: previewKind, id: attachment.id || '', mime: attachment.mime || '',
     name: attachment.name, role: attachmentRoleLabel(attachment),
     typeLabel: attachmentTypeLabel(attachment), sizeLabel: fmtSize(attachment.size),
-    src: src, native: !inApp
+    src: src, native: !inApp,
+    /* 识别原文：图片附件的预览层里可展开看 OCR 出来的原字（AI 整理会改写、
+       删掉发件人之类的东西，原文只在这里和搜索命中标签里看得见）。 */
+    noteOcr: attachment.noteOcr || ''
   };
   return subSheetVue('attachmentPreview', true, 'attachment-preview');
 }
