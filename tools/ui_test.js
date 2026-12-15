@@ -2943,7 +2943,8 @@ if (SPLIT) {
 {
   const envSrc = read('app.env');
   const buildSrc = read('build.sh');
-  const agentsSrc = read('AGENTS.md');
+  const agentsSrc = fs.readFileSync(path.join(process.env.HOME, '.pi/agent/AGENTS.md'), 'utf8');
+  const devDoc = read('docs/DEV.md');
   // 技能已迁到全局目录 ~/.pi/agent/skills/android-apk-on-device（仓内 .agents/ 已删）。
   const gSkill = p => fs.readFileSync(path.join(process.env.HOME, '.pi/agent/skills/android-apk-on-device', p), 'utf8');
   const skillSrc = gSkill('SKILL.md');
@@ -2961,8 +2962,10 @@ if (SPLIT) {
     d.push('build.sh 签完没比对证书摘要（用错 key 会拖到安装阶段才炸）');
   if (/apksigner sign/.test(buildSrc.slice(buildSrc.indexOf('SIGNED_CERT='))) )
     d.push('build.sh 在比对之后还签了第二次（谁后签谁生效，摘要检查形同虚设）');
-  /* AGENTS.md 是新 agent 唯一必然读到的文件，这一节必须自带可执行命令、硬禁令与三份
-     reference 的完整路径，而不是只说「看技能」。 */
+  /* 全局 AGENTS.md 指向本项目 docs/DEV.md，工程约束集中在 docs/DEV.md，必须自带可执行命令、
+     硬禁令与三份 reference 的完整路径，而不是只说「看技能」。 */
+  if (agentsSrc.indexOf('docs/DEV.md') < 0)
+    d.push('全局 AGENTS.md 缺少 docs/DEV.md 入口');
   const need = [
     ['./build.sh', '唯一打包路径'],
     ['bash -n build.sh', '脚本自查'],
@@ -2987,14 +2990,14 @@ if (SPLIT) {
     ['references/install.md', 'install 细节'],
     ['references/testing.md', 'testing 细节'],
   ];
-  const miss = need.filter(([txt]) => agentsSrc.indexOf(txt) < 0).map(([txt, why]) => why + '（缺 ' + txt + '）');
-  if (miss.length) d.push('AGENTS.md 工程约束缺少：' + miss.join('、'));
+  const miss = need.filter(([txt]) => devDoc.indexOf(txt) < 0).map(([txt, why]) => why + '（缺 ' + txt + '）');
+  if (miss.length) d.push('docs/DEV.md 工程约束缺少：' + miss.join('、'));
   if (!/Per-project pins and where the rules live/.test(skillSrc))
     d.push('SKILL.md 没有指向项目固定值的入口段');
   if (!/This project pins the keystore/.test(buildDoc) || !/signer ok/.test(buildDoc))
     d.push('references/build.md 没有「本项目钉死 keystore」的说明与自检命令');
   if (d.length) bad('闸门㛒 单一路径构建签名与摘要校验', d.join('；'));
-  else ok('闸门㛒 打包只用 app.env 钉死的 keystore，build.sh 签完比对证书摘要，AGENTS.md / SKILL.md / build.md 三处指路');
+  else ok('闸门㛒 打包只用 app.env 钉死的 keystore，build.sh 签完比对证书摘要，AGENTS.md / docs/DEV.md / SKILL.md / build.md 四处指路');
 }
 
 // ---------- 输出 ----------
