@@ -1647,10 +1647,10 @@ if (SPLIT) {
   const bar = shellView.match(/export const TabBar[\s\S]*?template: `([\s\S]*?)`\n/);
   const floating = shellView.match(/export const FloatingAction[\s\S]*?template: `([\s\S]*?)`\n/);
   const tabs = [...(bar?.[1].matchAll(/data-tab="(\w+)"/g) || [])].map(m => m[1]);
-  sig('底栏五个页签，记一笔独立浮动并支持长按',
-    tabs.join() === 'notes,todos,files,mail,mine' && !bar[1].includes('id="fab"')
+  sig('底栏六个页签，记一笔独立浮动并支持长按',
+    tabs.join() === 'notes,todos,files,mail,kb,mine' && !bar[1].includes('id="fab"')
       && /id="fab"[\s\S]*@pointerdown="H.fabHold/.test(floating?.[1] || '')
-      && /\.fab\{position:fixed[^}]+--tabbar-h/.test(src));
+      && /\.fab\{position:fixed[^}]+--compose-bottom/.test(src));
 
   // 指示条必须 left:0，否则它和按钮差一个 padding，看起来左对齐
   const indLeft = /\.tabbar \.ind\{position:absolute;left:0/.test(src);
@@ -2064,7 +2064,7 @@ if (SPLIT) {
   const panes = /var panes = \{\}, paneBuilt = \{\}/.test(src)
     && /function paneFor\(t\)/.test(src)
     && /function invalidatePanes\(keep\)/.test(src)
-    && /tabScroll = \{notes:0, *todos:0, *files:0, *mail:0, *mine:0\}/.test(src)
+    && /tabScroll = \{notes:0, *todos:0, *files:0, *mail:0, *kb:0, *mine:0\}/.test(src)
     && /if\(fresh\)\{[^}]{0,200}render\(\);\s*\} else \{\s*showPane\(\)/.test(src)
     && /tabScroll\[lastTab\] = window\.scrollY/.test(src);
   sig('切页复用面板 + 恢复各自的滚动位置', panes);

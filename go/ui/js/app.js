@@ -113,6 +113,9 @@ import { importOcrModel } from './ocrflow.js'
 import { mailSetSecurity, mailConfigSave, mailTest, mailLogout,
          mailSync, mailListLoad, mailOpen, mailToNote, MAILDETAIL } from './mailflow.js'
 import { subSheetVue } from './sheetflow.js'
+import { KB, KBDOC, kbQueryInput, kbQueryNow, kbRefresh,
+         kbSelectOpen, kbSelectLoad, kbSelectQuery, kbToggle, kbPickAll,
+         kbOrganize, kbOpenDoc } from './kbflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -197,6 +200,40 @@ function mailOpenRow(uid){
 }
 /* 设置 → 邮件（与设置首页的那个入口同一个弹层）。 */
 function mailSettingsSheet(){ return subSheetVue('mail') }
+/* 知识库页与两个子弹层的入口。视图模板只调 H.xxx，动作留在 app.js 这一层：
+   kbOpenDocView 先取详情再开弹层，避免弹层先出来、正文后到的闪烁。 */
+function kbSelectSheet(){
+  if (KB.job && KB.job.state === 'running') return Promise.resolve(null);
+  kbSelectOpen();
+  return subSheetVue('kbSelect', false, 'kb-select');
+}
+async function kbOpenDocView(key){
+  if (!key) return null;
+  const ok = await kbOpenDoc(key);
+  if (!ok) return null;
+  return subSheetVue('kbDetail', false, 'kb-detail');
+}
+async function kbOrganizeAndClose(){
+  const d = await kbOrganize();
+  if (d && d.ok) closeSubSheet();
+  return d;
+}
+function kbOpenSource(){
+  if (!KBDOC.key) return null;
+  if (KBDOC.kind === 'note') {
+    closeSubSheet();
+    return openNoteDetail(KBDOC.ref);
+  }
+  if (KBDOC.kind === 'mail' && !KBDOC.openable) {
+    toast('当前邮箱账号已变更，无法打开原邮件');
+    return null;
+  }
+  closeSubSheet();
+  const uid = parseInt(KBDOC.ref, 10) || 0;
+  if (!uid) return null;
+  mailOpen(uid);
+  return subSheetVue('mailDetail', false, 'mail-detail');
+}
 /* 正文页底部「添加到笔记」：存完换成「打开笔记」。打开时先关掉正文弹层，
    否则笔记详情会叠在邮件正文上 —— 用户看到的是两层内容叠在一起。 */
 function mailOpenSavedNote(){
@@ -252,6 +289,10 @@ var HOST = setHost({
   mailSyncNow: mailSync, mailLoadMore: function(){ return mailListLoad(false) },
   mailOpenRow: mailOpenRow, mailSettingsSheet: mailSettingsSheet,
   mailToNote: mailToNote, mailOpenSavedNote: mailOpenSavedNote,
+  kbRefresh: kbRefresh, kbQueryInput: kbQueryInput, kbQueryNow: kbQueryNow,
+  kbSelectSheet: kbSelectSheet, kbOpenDocView: kbOpenDocView,
+  kbSelectLoad: kbSelectLoad, kbSelectQuery: kbSelectQuery, kbToggle: kbToggle,
+  kbPickAll: function(kind){ return kbPickAll(kind) }, kbOrganizeAndClose: kbOrganizeAndClose, kbOpenSource: kbOpenSource,
   /* 步骤 8 加：ShotsView / FoldersView / TaskBanner 的宿主接口。漏一个的症状同步骤 6：
      Vue 渲染抛错 → 静默回退字符串渲染器，闸门⑮ 静态扇模板里的 H.xxx 钉住它。
      SHOTS.list / SHOTS.sel / FOLD.all / FOLD.sel / SHOTTASK 会被整体赋值，必须走 getter
@@ -371,6 +412,9 @@ var HOST_KEYS = {
   'view:mail': ['mailLoadMore', 'mailOpenRow', 'mailSettingsSheet', 'mailSyncNow'],
   /* view:mine      组件根 StatsView，6 个 key（P19：设置/截图/备份/诊断都搬进设置弹层，
      这一页只读统计 + 齿轮开设置） */
+  'view:kb': ['kbOpenDocView', 'kbQueryInput', 'kbQueryNow', 'kbRefresh', 'kbSelectSheet'],
+  'sheet:kbSelect': ['kbOrganizeAndClose', 'kbPickAll', 'kbSelectLoad', 'kbSelectQuery', 'kbToggle'],
+  'sheet:kbDetail': ['kbOpenSource'],
   'view:mine': ['ST', 'fmtSize', 'settingsSheet', 'stErr', 'statCls', 'statsNow'],
   /* sheet:shots    组件根 ShotsView，10 个 key（步骤：缩略图本体走预览，勾选只认 .shotck） */
   'sheet:shots': ['doImportShots', 'fmtClock', 'shotError', 'shotIgnoreSel', 'shotList',

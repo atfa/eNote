@@ -161,6 +161,7 @@ func apiMux() *http.ServeMux {
 	m.HandleFunc("/shotimg", handleShotImg)
 	m.HandleFunc("/sttaudio", handleSttAudio) // 语音暂存区回放（只发 inbox 内文件）
 	mailRoutes(m)
+	kbRoutes(m)
 	return m
 }
 

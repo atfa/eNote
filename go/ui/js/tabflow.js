@@ -22,6 +22,7 @@ import { settingsSheet, permissionsSheet } from './settingsflow.js'
 import { imeSelected } from './imesetflow.js'
 import { closeSwipeRow } from './swipe.js'
 import { mailSync } from './mailflow.js'
+import { kbEnter, kbRefresh } from './kbflow.js'
 
 var lastTab = 'notes';
 
@@ -37,7 +38,7 @@ function setTab(reset){
   var f = FABS[tab] || FABS.notes;
   shell.fab = { icon: f.icon, label: f.label };
   shell.placeholder = tab==='todos' ? '搜索待办' : tab==='files' ? '搜索附件'
-    : tab==='mail' ? '邮件不支持搜索' : '搜索笔记与待办';
+    : tab==='mail' ? '邮件不支持搜索' : tab==='kb' ? '搜索知识库' : '搜索笔记与待办';
   setQ(P().q || '');
   /* 切页签就把滑开态收回：否则回来时那行还停在「确认删除」，下一次误点就是真删。 */
   closeSwipeRow();
@@ -54,6 +55,7 @@ function setTab(reset){
   if(reset) tabScroll[tab] = 0;
   requestAnimationFrame(function(){ window.scrollTo(0, y) });
   if(tab==='mine' && !ST.v) statsNow();
+  if(tab==='kb') kbEnter();
   /* 指示条要量活动页签的真实几何，而 .tab.on 这个类是 Vue 在 nextTick 才落到 DOM 上的，
      所以测量也必须排在 nextTick 之后（同步量会量到上一个页签的位置）。 */
   nextTick(moveInd);
@@ -73,6 +75,7 @@ var FABS = {
   files:{icon:'clip', label:'加附件', fn:function(){ pickFile() }},
   /* 邮件页的 FAB 是「收取」：第一阶段只做手动刷新，后台收取在阶段二。 */
   mail:{icon:'refresh', label:'收取邮件', fn:function(){ mailSync() }},
+  kb:{icon:'refresh', label:'刷新知识库', fn:function(){ kbRefresh() }},
   mine:{icon:'mic', label:'记一笔', fn:addSheet}
 };
 /* 涟漪（R10）：只给“真按钮”——它们自带 position:relative + overflow:hidden。

@@ -19,6 +19,9 @@ import { AboutSheetView } from './views/about.js'
 import { MailSettingsView } from './views/mail-settings.js'
 import { MailView } from './views/mail.js'
 import { MailDetailView } from './views/mail-detail.js'
+import { KBView } from './views/kb.js'
+import { KBSelectView } from './views/kb-select.js'
+import { KBDetailView } from './views/kb-detail.js'
 import { ShotsView } from './views/shots.js'
 import FoldersView from './views/folders.js'
 import ClipSheetView from './views/clip.js'
@@ -44,7 +47,7 @@ import { KeyboardReturnView } from './views/keyboard-return.js'
 
 /* 每个 tab 一个常驻面板（R14）：来回切页不重绘整个页面，滚动位置也不会丢。
    数据变了才把「其它页」标记为待重绘，切过去时重建一次。 */
-var panes = {}, paneBuilt = {}, paneDirty = {}, tabScroll = {notes:0, todos:0, files:0, mail:0, mine:0};
+var panes = {}, paneBuilt = {}, paneDirty = {}, tabScroll = {notes:0, todos:0, files:0, mail:0, kb:0, mine:0};
 /* lastTab（上一个页签）只有 setTab 读写，跟着它搬进 js/tabflow.js（步骤 43）。 */
 function paneFor(t){
   if(!panes[t]){
@@ -66,7 +69,7 @@ function showPane(){
 }
 /* 已迁移到 Vue 的 tab（D14 混合期的唯一开关）：加一行就迁移一个视图，删掉一行就退回字符串路径。
    步骤 5 notes；6 todos；7 files；9 clip；10 stats/mine；步骤 11 删掉遗留路径。 */
-var VUE_VIEWS = { notes: NotesView, todos: TodosView, files: FilesView, mail: MailView, mine: StatsView };
+var VUE_VIEWS = { notes: NotesView, todos: TodosView, files: FilesView, mail: MailView, kb: KBView, mine: StatsView };
 /* 步骤 8：弹层（sheet）的注册表，与 VUE_VIEWS 同一套开关语义：加一行就迁移一个弹层，
    删掉一行就退回字符串路径。步骤 17j：progress（截图导入进度层）从这张表里没掉了 ——
    它不是弹层，现在住在外壳树的 <teleport> 里，不走 mountSheet 那张表。
@@ -84,7 +87,8 @@ var VUE_SHEETS = { shots: ShotsView, folders: FoldersView, clip: ClipSheetView,
   keyboardRow0: KeyboardRow0View, keyboardSymbols: KeyboardSymbolsView,
   keyboardDictionary: KeyboardDictionaryView, keyboardReturn: KeyboardReturnView,
   debug: DebugSheetView, backup: BackupSheetView, about: AboutSheetView,
-  mail: MailSettingsView, mailDetail: MailDetailView };
+  mail: MailSettingsView, mailDetail: MailDetailView,
+  kbSelect: KBSelectView, kbDetail: KBDetailView };
 
 /* app.js 把 VUE_SHEETS 原样再导出（js/sheetflow.js 从 './app.js' 拿它），VUE_VIEWS 由
    app.js 挂进 window.__enote.vue；paneBuilt / paneDirty / showPane / tabScroll 是

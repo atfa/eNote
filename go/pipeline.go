@@ -520,6 +520,7 @@ func openStores(dir string) map[string]any {
 	}
 	// 笔记已经引用的文件不归暂存区管：导入成功后清理暂存时不能把附件删掉
 	shotStore.setKeep(noteReferencedPaths)
+	kbStart()
 	return nil
 }
 

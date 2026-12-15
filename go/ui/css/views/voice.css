@@ -82,4 +82,4 @@
 .panel[data-kind="add"] .add-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:0 calc(var(--s3) + env(safe-area-inset-right)) var(--s3) calc(var(--s3) + env(safe-area-inset-left))}
 .add-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.add-foot{flex:none;display:grid;gap:var(--s2);padding:var(--s2) calc(var(--s3) + env(safe-area-inset-right)) calc(var(--s3) + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left));border-top:var(--hair) solid var(--line);background:var(--bg)}
+.add-foot{flex:none;display:grid;gap:var(--s2);padding:var(--s2) calc(var(--s3) + env(safe-area-inset-right)) calc(var(--compose-bottom) + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left));border-top:var(--hair) solid var(--line);background:var(--bg)}

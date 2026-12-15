@@ -25,6 +25,7 @@ var SHEET_TITLES = {
   missed: '错过的提醒', shots: '新截图', folders: '选择监控文件夹', add: '记一笔',
   addtodo: '添加待办', noteDescription: '编辑说明', mailDetail: '邮件详情',
   attachmentPreview: '附件预览', about: '关于', ai: '引擎与模型', featnote: '记事本',
+  kbSelect: '选择资料', kbDetail: '知识详情',
   mail: '邮件', keyboard: '键盘设置', permissions: '权限',
   keyboardSystem: '键盘与系统', keyboardPanel: '悬浮面板', keyboardLook: '键盘外观与分栏',
   keyboardFeedback: '按键反馈', keyboardRepair: '拼音纠错', keyboardPolish: '离线润色',
