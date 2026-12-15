@@ -52,16 +52,12 @@
 ```bash
 cd ~/eNote
 GO_TEST=1 ./build.sh      # 编译 Go（含单元测试）+ javac + d8 + aapt2 + 签名 → enote.apk
-./install.sh              # 有真 root 才静默装；只有 Shizuku/没 root 时拉起系统安装器（点一下）
-./test.sh                 # 端到端验收测试（需要 root，或 Shizuku 的 shell 能力）
-./test.sh --vd            # 同上，但跑在隐形后台屏上，手机面板归你（需要真 root）
 ```
 
-脚本都是 bash/sh，**必须写成 `./build.sh`**，不要 `sh build.sh`。
-Go 的构建与测试要在 root 下跑（普通 Termux 会话里 go 工具链不可用，见
-`.agents/go-toolchain-notes.md`），并加 `-buildvcs=false`；go.mod 在 `go/` 子目录里。
-工具链（android-33 jar、签名密钥）由全局技能 `android-apk-on-device` 与 `~/android-sdk` 提供；
-`vendor/vd/` 只放本项目后台屏要用的 `vd.jar` 与源码。
+- 界面（HTML / CSS / JS / 静态资源）改动默认先用 `tools/hotui.sh` 热加载并确认生效，再判断是否需要打包；安装新包后执行 `tools/hotui.sh --clear` 清除开发覆盖层。
+- 构建、安装、版本号与更新日志、运行态验证、声明完成前闸门的唯一入口见 `docs/DEV.md`。
+- 脚本用 bash/sh 执行，写成 `./build.sh`，不要 `sh build.sh`；`go.mod` 在 `go/` 子目录里。
+- 工具链（android-33 jar、签名密钥）由全局技能 `android-apk-on-device` 与 `~/android-sdk` 提供；`vendor/vd/` 只放本项目后台屏要用的 `vd.jar` 与源码。
 
 `app.env` 是唯一的配置入口：包名、Activity、API 级别、APK 名、Go 模块目录与 `.so` 名字。
 
@@ -195,8 +191,7 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
   `settings.json` 的 `ocrModelDir`；引擎用百度 PaddleOCR Android SDK
   （PP-OCRv6 ONNX + OpenCV，复用 APK 里的 onnxruntime，不额外带一份核心库）。内置 small 一套，
   也可从 `Download/` 导入模型目录（`det/` + `rec/` 形态，或平铺三个文件）——换模型不需要改代码，
-  通道数 / 字典 / 输入尺寸都在模型自己的文件里。vivo 内置引擎（`libocr_general.so` / `libvcap_*.so`
-  与 `com.vivo.aiocr`）于 2026-12-12 删除。
+  通道数 / 字典 / 输入尺寸都在模型自己的文件里。
 * **原生库的 16 KB 页兼容在构建时保证**：`tools/elf_pad_16k.py` 检查每个预编译 `.so` 的 PT_LOAD
   （`p_align ≥ 16384` 且 `vaddr-offset` 对 16384 取零），不合规的重排段偏移，`build.sh` 自动跑。
 * **OCR / 语音都在 Java 侧、入库前完成**：`ShareActivity` / 图片选择器 / `重新识别*` 都先在本机
@@ -224,8 +219,8 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
 
 推理运行时（都在 `jniLibs/arm64-v8a/`，随 APK 分发）：
 
-* **OCR**：vivo 离线识别 SDK（`libocr_general.so` / `libvcap_core.so` / `libvcap_opencl.so`
-  ≈ 6.9 MB + `assets/mdl_ocr/` 9 MB 模型），CPU 推理，一张证书约 150–320 ms。
+* **OCR**：PaddleOCR Android SDK（`assets/paddle/` 与 `assets/mdl_ocr/` 模型，复用 APK 内的
+  `libonnxruntime.so` / `libonnxruntime4j_jni.so` 与 `libopencv_java4.so`），CPU 推理，入口 `OcrRouter`。
 * **语音**：sherpa-onnx 2.0.3（`libsherpa-onnx-jni.so` 5.4 MB + `libonnxruntime.so` 22.2 MB，
   jar 在 `libs/`），SenseVoice-Small int8 模型首启用时下载。
 * **本机模型**：MNN 3.6.2 LLM 运行时（`libllm.so` / `libMNN*.so` ≈ 8.5 MB）+ 我们自己的
@@ -236,8 +231,7 @@ Java 壳 (src/dev/xduo/enote/)                Go 业务层 (go/, 编成 libenote
 服务只监听 `127.0.0.1`，端口在日志里（Termux 里可直接 curl，无需 root）：
 
 ```bash
-P=$(su --mount-master -c "grep -o '127.0.0.1:[0-9]*' \
-     /data/data/dev.xduo.enote/files/enote/enote.log" | tail -1 | cut -d: -f2)
+P=$(rish -c 'run-as dev.xduo.enote grep -o "127.0.0.1:[0-9]*" files/enote/enote.log | tail -1' | cut -d: -f2)
 curl -s "http://127.0.0.1:$P/api/state" | python3 -m json.tool
 ```
 
@@ -265,35 +259,22 @@ provider 为登录制（chatgpt / workbuddy）时要求请求来自 app 内的�
 | GET | `/api/export` | 全部笔记的 JSON 数组（备份用） |
 | GET | `/img` / `/file` / `/shotimg` / `/sttaudio` / `/icon.png` | 图片 / 附件原件 / 暂存截图 / 语音回放 / 图标 |
 
-## 5. 无头测试（手机照常能用）
+## 5. 测试与虚拟屏
 
-手机是你在用的，所以测试尽量跑在**隐形后台屏**上（需要真 root；只有 Shizuku 时
-`vd.sh` 起不来，只能用物理屏 `am start` / `input` / `screencap`）：
+界面查看、截图、点击与行为验证默认在虚拟屏执行，入口 `~/termuxtation/scripts/vd.sh`（`create` / `launch` / `shot` / `tap` / `destroy`）；结束时执行 `destroy`。仓库根目录的 `vd.sh` 与 `vendor/vd/` 是旧的 root 后台屏方案，Shizuku 环境不使用。
 
-```bash
-./vd.sh create            # 建一块 1080x2400 的虚拟屏（一次即可）
-./vd.sh launch            # 把 eNote 开在那块屏上
-./vd.sh shot out.png      # 截图（1080x2400）
-./vd.sh tap 540 1200      # 点击；swipe X1 Y1 X2 Y2 MS 同理
-./vd.sh destroy           # 用完销毁
-```
-
-三层闸门，验收一律全跑：
+声明完成前闸门（详见 `docs/DEV.md`）：
 
 ```bash
-GO_TEST=1 ./build.sh      # ① go test（go/ 目录）+ 整包构建
-./test.sh --vd            # ② 端到端：分享文本/图片/语音 → 待办 → 解析 → 设置回环 …
-node tools/ui_test.js     # ③ UI 静态闸门：导出表契约 + 结构签名（无浏览器，纯静态断言）
-./tools/ime_test.sh       # ④ 输入法子模块的 27 个桌面 JVM 测试（跑在整包 out/classes 上）
+bash -n build.sh
+node tools/ui_test.js
+node --experimental-vm-modules --test tools/*_test.js
+npx oxlint <改动的 js>
 ```
 
-WebView 里的断言用 `jseval` hook（私有目录里要有 `.devmode` 才启用，防止任意 app 借它读笔记）：
-
-```bash
-# 输出在 /data/data/dev.xduo.enote/files/testlog.txt
-```
-
-Vue 支持 dev 构建调试：私有目录放 `enote/.vuedev` 自动带 `?vue=dev`（与 `.devmode` 分开）。
+- 仓库 `test.sh` 需要真 root；本机只有 Shizuku shell 时不执行 `test.sh`。安装流程见 `docs/DEV.md`。
+- WebView 里的断言用 `jseval` hook（私有目录里要有 `.devmode` 才启用），输出在 `/data/data/dev.xduo.enote/files/testlog.txt`。
+- Vue 调试构建：私有目录放 `enote/.vuedev` 自动带 `?vue=dev`（与 `.devmode` 分开）。
 
 ## 6. 已知限制
 
@@ -324,7 +305,6 @@ libs/                   编进 APK 的 jar（sherpa-onnx + kotlin-stdlib + Shizu
 gen_icon.py             图标几何单一来源（矢量 XML + PNG 一起出）
 src/dev/xduo/enote/     Java 壳（17 个类）
 src/io/github/atfa/lazytype/  输入法子模块（原 lazytype 独立 app，包名原样保留）
-src/com/vivo/aiocr/general/   （已删）vivo OCR SDK 封装，2026-12-12 随引擎一并移除
 jni/                    输入法两个 JNI 壳（sime 拼音 / polish 润色）；tools/ime-native.sh 编进 jniLibs
 go/                     Go 业务层 + ui/（内嵌 UI）+ icon.png（go:embed）
 localllm/               本机模型：C shim、MNN 依赖获取与构建脚本（见 localllm/README.md）
@@ -334,9 +314,9 @@ assets/sime/ assets/pinyin/   输入法词典（SHA 固定）与音节表
 jniLibs/arm64-v8a/      推理运行时 .so（OCR / sherpa / MNN / sime / polish）
 ime-tests/              输入法的 27 个桌面 JVM 测试；tools/ime_test.sh 在整包 classes 上跑
 tools/                  ui_test.js 静态闸门、截图脚本等
+docs/DEV.md             构建、安装、版本、运行态验证与声明完成前闸门
 docs/shots/             README 截图
-vendor/vd/              后台屏守护进程的预编译 jar 与源码（本项目自持）
-.agents/go-toolchain-notes.md   本机 Go 工具链注意事项（root、-buildvcs=false 等）
+vendor/vd/              旧 root 后台屏守护进程的预编译 jar 与源码（Shizuku 环境不使用）
 ```
 
 `assets/mdl_ocr/`、`jniLibs/arm64-v8a/` 里的 OCR 与 MNN 文件是从官方发布包 / 本机缓存拷来的

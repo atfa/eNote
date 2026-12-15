@@ -208,7 +208,7 @@ func TestIndexServedFromDirectory(t *testing.T) {
 	// prod 路径保持字面量，上面那条顺序断言扫的就是它。
 	if !strings.Contains(body, "/vendor/vue.global.js") || !strings.Contains(body, "__VUE_DEV__") ||
 		strings.Index(body, "__VUE_DEV__") > strings.Index(body, `type="module" src="/js/app.js"`) {
-		t.Errorf("index.html 缺 Vue 构建选择器（?vue=dev → /vendor/vue.global.js，必须在 module 之前），见 README §5.2")
+		t.Errorf("index.html 缺 Vue 构建选择器（?vue=dev → /vendor/vue.global.js，必须在 module 之前），见 README §5")
 	}
 	// 步骤 18a：Vant 也是零构建链的全局构建（UMD 取全局 Vue），所以它同样必须在 module 之前；
 	// CSS 要在我们的 CSS 之前 —— 平手时我们的赢（vant.css 里有 html{tap-highlight} 与 a{text-decoration}）。
@@ -400,7 +400,7 @@ func TestVendorHashMatchesDoc(t *testing.T) {
 	}
 	// 两个构建的分工就是这套调试基建的全部理由：devtools hook 只在 dev 版里
 	// （prod 构建里它被编译期剪掉了），所以「看组件树」必须换文件，不是加开关。
-	// index.html 的选择器（?vue=dev）与 README §5.2 都建立在这条事实上。
+	// index.html 的选择器（?vue=dev）与 README §5 都建立在这条事实上。
 	if !strings.Contains(seen["vue.global.js"], "__VUE_DEVTOOLS_GLOBAL_HOOK__") {
 		t.Errorf("vue.global.js 里没有 __VUE_DEVTOOLS_GLOBAL_HOOK__，Vue Devtools 看不到组件树")
 	}

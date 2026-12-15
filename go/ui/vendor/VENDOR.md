@@ -14,7 +14,7 @@
 | 大小 | 174,069 字节 |
 | sha256 | `c2e4b888ecbb12c7b24fd5e8bf65483ceaab73c37b79402f7968023977ed3e81` |
 
-## 调试构建（`?vue=dev` 时加载，见 README §5.2）
+## 调试构建（`?vue=dev` 时加载，见 README §5）
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@
 所以 Chrome 的 Vue Devtools 扩展在 prod 下什么也看不见；dev 构建出现 1 次。更值钱的是**运行时警告**：
 步骤 16d 真机抓到的裸 `<ico>`（组件没声明 `components`）在 prod 里完全静默，dev 版会
 `console.warn(Failed to resolve component: ico)`，而 `MainActivity.onConsoleMessage` 把 console
-全写进 `testlog.txt`。开关与用法见 README §5.2；`go/web_test.go` 钉住「dev 有 hook、prod 没有」。
+全写进 `testlog.txt`。开关与用法见 README §5；`go/web_test.go` 钉住「dev 有 hook、prod 没有」。
 
 升级时两个文件一起换（版本号必须一致，`TestVendorHashMatchesDoc` 会查），两条命令：
 
@@ -136,7 +136,7 @@ D16 的 feature probe 已经覆盖 Proxy / Reflect / Symbol / Promise，正好�
 V=3.5.47                                   # 目标版本
 curl -sL -o go/ui/vendor/vue.global.prod.js https://unpkg.com/vue@$V/dist/vue.global.prod.js
 sha256sum go/ui/vendor/vue.global.prod.js  # 更新本文件的 sha256 与版本
-GO_TEST=1 ./build.sh && ./install.sh && ./test.sh --vd
+GO_TEST=1 ./build.sh   # 安装与验收按 docs/DEV.md
 ```
 
 ## 规则

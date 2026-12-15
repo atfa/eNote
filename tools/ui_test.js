@@ -2609,7 +2609,7 @@ if (SPLIT) {
    prod 构建里 devtools hook 被编译期剪掉（实测出现 0 次），所以「看组件树」必须换文件；
    更值钱的是运行时警告 —— 步骤 16d 的裸 <ico> 在 prod 里完全静默。
    这里钉住四件事：选择器在 module 之前、两个构建都在 VENDOR.md 里登记了 sha256、
-   Java 侧开了 setWebContentsDebuggingEnabled、README §5.2 写着怎么用。
+   Java 侧开了 setWebContentsDebuggingEnabled、README §5 写着怎么用。
    （vendor 内容本身的 sha256 由 go/web_test.go 逐文件核对。） */
 {
   const html = read('go/ui/index.html');
