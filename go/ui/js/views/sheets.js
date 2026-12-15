@@ -96,7 +96,7 @@ export const MissedSheetView = {
   template: `
 <empty-state v-if="!items.length" icon="check-circle" title="这批处理完了" sub="到点的待办会照常提醒"/>
 <div class="list card" v-else>
-  <div class="todo msrow" v-for="t in items" :key="t.id" @click="H.closeSheet();H.jump(t.nid)"><div class="cb" @click="H.missedDone($event,t.nid,t.id,$event.currentTarget)"><ico n="check"/></div><div class="tx"><span class="ttx">{{ t.text }}<small><span class="due over"><ico n="calendar"/>{{ H.fmtTime(t.due) }}</span><cd-chip :t="t"/><a href="#" @click.prevent="H.jump(t.nid)">{{ t.ntitle || '查看笔记' }}</a></small></span></div></div>
+  <div class="todo msrow" v-for="t in items" :key="t.id" @click="H.closeSheet();H.jump(t.noteId)"><div class="cb" @click="H.missedDone($event,t.noteId,t.id,$event.currentTarget)"><ico n="check"/></div><div class="tx"><span class="ttx">{{ t.text }}<small><span class="due over"><ico n="calendar"/>{{ H.fmtTime(t.due) }}</span><cd-chip :t="t"/><a href="#" @click.prevent="H.jump(t.noteId)">{{ t.noteTitle || '查看笔记' }}</a></small></span></div></div>
 </div>
 <div class="pfoot"><div class="count">点整行看笔记上下文<br>勾 ✓ 直接完成</div><button class="btn" @click="H.missedGoTodos()">去待办页</button><button class="btn pri" @click="H.missedDismiss()"><ico n="check"/>这批我知道了</button></div>
 `

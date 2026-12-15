@@ -2213,9 +2213,18 @@ if (SPLIT) {
   /* 步骤 17f：tab 的赋值走 syncBox 镜像，签名两种写法都认。
      步骤 36：missedGoTodos 搬进 js/missedflow.js，tab 的写入走 app.js 的 setTabTo()
      （ESM 的 import 绑定只读），签名第三种写法也认。 */
+  /* 跳转必须带真的笔记 id。服务端 /api/missed 返回的键是 noteId / noteTitle
+     （go/missed.go 的 missedTodos），模板里写 t.nid 时拿到的是 undefined，
+     toggle 发出去的 noteId 是 undefined、服务端返回 {"ok":false}，
+     用户看到划线动画但待办从未真完成（2026-12-15 实测）。 */
   const missedJump = /function missedGoTodos\(\)\{\s*closeSheet\(\); (?:tab = (?:syncBox\(TAB, )?'todos'\)?|setTabTo\('todos'\)); setTab\(true\)/.test(src)
-    && /@click\.prevent="H\.jump\(t\.nid\)"/.test(src) && !/function goTab\(/.test(src) && !/function goNote\(/.test(src);
+    && /@click\.prevent="H\.jump\(t\.noteId\)"/.test(src) && !/function goTab\(/.test(src) && !/function goNote\(/.test(src);
   sig('错过的提醒面板：跳转用真存在的函数（setTab / jump）', missedJump);
+  // 勾选与整行跳转都必须传 noteId：字段名写成 nid 时服务端 toggle 返回 ok:false，
+  // 界面却有划线动画，属于「点了看着成了、数据没变」那一类静默失效。
+  sig('错过的提醒面板：勾选传的是服务端真字段 noteId（nid 会拿到 undefined）',
+    /H\.missedDone\(\$event,t\.noteId,t\.id,\$event\.currentTarget\)/.test(src)
+    && /H\.jump\(t\.noteId\)/.test(src) && !/t\.nid/.test(src));
 
   // 勾 ✓ 要复用待办页那套划线 + 淡出动画，不能静默改状态（用户反馈：看不出点到没有）
   const missedAnim = /function missedDone\(ev, nid, tid, el\)[\s\S]{0,240}toggle\(nid, tid, el\)/.test(src);
@@ -2680,10 +2689,18 @@ if (SPLIT) {
       || /kind === 'text'/.test(ff) || /kind === 'pdf'/.test(ff)
       || !/function openAttachmentNative/.test(ff) || !/Android\.openAttachment/.test(ff))
     d.push('PDF/TXT 仍想在 App 内嵌预览，或 previewAttachment 丢了系统查看器兜底');
+  /* 预览页禁止在 WebView 里取文本渲染（PDF/TXT 交给系统查看器）：<iframe 与 fetch( 一律禁。
+     <pre 只留一个例外：识别原文区块 .aocr-body，它渲染的是 /api/attachments 已经返回的
+     noteOcr，不取新数据；除它之外的 <pre 仍然禁，否则 PDF 文本内嵌渲染会偷偷溜回来。 */
+  const apNoOcr = ap.replace(/<pre class="aocr-body"[^>]*>[^<]*<\/pre>/g, 'OK');
   if (!/<video/.test(ap) || !/anative/.test(ap)
       || !/H\.openAttachmentNative/.test(ap) || !/<ico n="share"\/>用其他应用打开/.test(ap)
-      || /<pre/.test(ap) || /<iframe/.test(ap) || /fetch\(/.test(ap))
+      || /<pre/.test(apNoOcr) || /<iframe/.test(ap) || /fetch\(/.test(ap))
     d.push('预览页仍有 iframe/文本 fetch，或「用其他应用打开」不是分享图标');
+  /* 识别原文必须真的在预览页里：这是用户唯一能直接看到 OCR 原字的地方，
+     删掉它就退回到「只能靠搜索命中标签间接感知」。 */
+  if (!/class="aocr"/.test(ap) || !/preview\.noteOcr/.test(ap))
+    d.push('预览页没有识别原文区块（用户看不到 OCR 原字）');
   if (!/id="i-share"/.test(read('go/ui/index.html')))
     d.push('图标库缺少 i-share');
   if (!/previewAttachment: previewAttachment/.test(app)

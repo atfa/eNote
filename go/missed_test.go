@@ -87,3 +87,37 @@ func TestLastOpenFile(t *testing.T) {
 		t.Fatal("坏内容应该当成没记录")
 	}
 }
+
+// 键名契约：前端模板直接读这些键（go/ui/js/views/sheets.js 的 MissedSheetView）。
+// 写成 nid / ntitle 时拿到的是 undefined，toggle 发出去的 noteId 就是 undefined、
+// 服务端返回 {"ok":false}，而界面已经画了划线动画 —— 用户看到「完成了」，
+// 笔记里的待办却一条没动（2026-12-15 真机反馈）。所以键名本身要有测试钉住。
+func TestMissedItemKeysMatchUI(t *testing.T) {
+	dir := t.TempDir()
+	s, err := openStore(dir)
+	if err != nil {
+		t.Fatalf("openStore: %v", err)
+	}
+	old := store
+	store = s
+	defer func() { store = old }()
+
+	now := time.Date(2026, 11, 22, 9, 0, 0, 0, time.Local)
+	since := now.Add(-3 * time.Hour)
+	store.add(&Note{ID: "n1", Title: "键名契约", Content: "x", Todos: []Todo{
+		{ID: "t1", Text: "到点的事", Due: time.Date(2026, 11, 22, 7, 0, 0, 0, time.Local).Format("2006-01-02T15:04")},
+	}})
+
+	got := missedTodos(since, now, 20)
+	if len(got) != 1 {
+		t.Fatalf("夹具没命中：%v", got)
+	}
+	for _, k := range []string{"id", "text", "due", "noteId", "noteTitle"} {
+		if _, ok := got[0][k]; !ok {
+			t.Fatalf("缺键 %q：前端模板读的就是这个名字，改了就是静默失效：%v", k, got[0])
+		}
+	}
+	if got[0]["noteId"] != "n1" || got[0]["noteTitle"] != "键名契约" {
+		t.Fatalf("noteId / noteTitle 的值不对：%v", got[0])
+	}
+}
