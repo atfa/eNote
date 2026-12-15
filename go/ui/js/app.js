@@ -91,7 +91,7 @@ import { cdText, cdCls, askExact, notifyGranted, askNotify, testNotify, testNoti
          notifyResult, keepAliveOn, batteryIgnoring, toggleKeepAlive, askBattery } from './remindflow.js'
 import { SFORM, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
          clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, aboutSheet,
-         aiSheet, featNoteSheet, keyboardSheet, keyboardSection, permissionsSheet, importVoiceModel,
+         aiSheet, featNoteSheet, mailSheet, keyboardSheet, keyboardSection, permissionsSheet, importVoiceModel,
          sttDownload, sttCancel } from './settingsflow.js'
 import { openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
          workBuddyLogin, workBuddyLogout } from './openaiflow.js'
@@ -108,6 +108,11 @@ import { testLocal, importModelFolder, removePolishModel } from './localllmflow.
 /* 设置页「本地 OCR」卡（ocrflow.js）：模型导入。它必须进 window.__enoteActions ——
    blocks.js 里的导入按钮是裸名调用，闸门⑮/① 按导出表解析。 */
 import { importOcrModel } from './ocrflow.js'
+/* 邮件（mailflow.js）：三个配置动作与列表/正文的宿主函数。前者被设置页模板直接调，
+   必须在导出表里；后者走 H.xxx（邮件页与正文弹层）。 */
+import { mailSetSecurity, mailConfigSave, mailTest, mailLogout,
+         mailSync, mailListLoad, mailOpen, mailToNote, MAILDETAIL } from './mailflow.js'
+import { subSheetVue } from './sheetflow.js'
 import { FA, fmtSize, filesNow, attachCardCls, attachGlyphName, openAttach, previewAttachment,
          openAttachmentNative, delAttach, pickNoteAttachments, noteAttachmentsSaved } from './filesflow.js'
 import { editNoteDescription } from './views/note-description.js'
@@ -183,6 +188,24 @@ window.uiBack = function(){ return uiBackKey() };
    组件不持有数据，只通过 H 读模块状态（getter 取当前值，因为 S / MISSED.v / SHOTFLAGS.v
    这些是会被整体赋值的 var）。必须在首次 refresh() 之前装好：render() 会 mount Vue 视图，
    组件 setup() 里就要读 H。 */
+/* 邮件页与正文弹层的两个入口。mailOpenRow 先把邮件标成“正在看”，
+   再开第二层弹层（subSheetVue 不动主层：关掉后邮件列表还在原处、不跳回顶部）。 */
+function mailOpenRow(uid){
+  if (!uid) return;
+  mailOpen(uid);
+  return subSheetVue('mailDetail', true, 'mail-detail');
+}
+/* 设置 → 邮件（与设置首页的那个入口同一个弹层）。 */
+function mailSettingsSheet(){ return subSheetVue('mail') }
+/* 正文页底部「添加到笔记」：存完换成「打开笔记」。打开时先关掉正文弹层，
+   否则笔记详情会叠在邮件正文上 —— 用户看到的是两层内容叠在一起。 */
+function mailOpenSavedNote(){
+  var id = MAILDETAIL.savedNoteId;
+  if (!id) return;
+  closeSubSheet();
+  return openNoteDetail(id);
+}
+
 var HOST = setHost({
   /* 步骤 17f：tab 是字符串，读原变量追踪不到（整包赋值换的是引用），必须读盒子。 */
   get S(){ return S }, get SR(){ return SR }, get tab(){ return TAB.v },
@@ -224,6 +247,11 @@ var HOST = setHost({
   attachCardCls: attachCardCls, attachGlyphName: attachGlyphName,
   openAttach: openAttach, previewAttachment: previewAttachment,
   openAttachmentNative: openAttachmentNative, delAttach: delAttach, filesNow: filesNow,
+  /* 邮件页与正文弹层的宿主函数。数据盒子（MAIL / MAILLIST / MAILDETAIL）由视图直接 import，
+     不进宿主：它们是 reactive，不需要 getter 中转，少一层就少一处漏同步。 */
+  mailSyncNow: mailSync, mailLoadMore: function(){ return mailListLoad(false) },
+  mailOpenRow: mailOpenRow, mailSettingsSheet: mailSettingsSheet,
+  mailToNote: mailToNote, mailOpenSavedNote: mailOpenSavedNote,
   /* 步骤 8 加：ShotsView / FoldersView / TaskBanner 的宿主接口。漏一个的症状同步骤 6：
      Vue 渲染抛错 → 静默回退字符串渲染器，闸门⑮ 静态扇模板里的 H.xxx 钉住它。
      SHOTS.list / SHOTS.sel / FOLD.all / FOLD.sel / SHOTTASK 会被整体赋值，必须走 getter
@@ -290,7 +318,7 @@ var HOST = setHost({
   saveSettings: saveSettings, testLLM: testLLM, showLog: showLog, showDebug: showDebug, refreshDebug: refreshDebug,
   exportJSON: exportJSON, importJSON: importJSON, clearAllNotes: clearAllNotes,
   settingsSheet: settingsSheet, aboutSheet: aboutSheet, scanShotsNow: scanShotsNow,
-  aiSheet: aiSheet, featNoteSheet: featNoteSheet, keyboardSheet: keyboardSheet,
+  aiSheet: aiSheet, featNoteSheet: featNoteSheet, mailSheet: mailSheet, keyboardSheet: keyboardSheet,
   permissionsSheet: permissionsSheet,
   permEnableIme: permEnableIme, permDefaultIme: permDefaultIme, permA11y: permA11y, askFiles: askFiles,
   keyboardSection: keyboardSection,
@@ -339,6 +367,8 @@ var HOST_KEYS = {
   /* view:files     组件根 FilesView，10 个 key */
   'view:files': ['FA', 'attachCardCls', 'attachGlyphName', 'delAttach', 'filesNow', 'fmtSize',
     'fmtTime', 'jump', 'openAttach', 'q'],
+  /* view:mail      组件根 MailView，5 个 key（列表数据由视图直接 import mailflow 的盒子） */
+  'view:mail': ['mailLoadMore', 'mailOpenRow', 'mailSettingsSheet', 'mailSyncNow'],
   /* view:mine      组件根 StatsView，6 个 key（P19：设置/截图/备份/诊断都搬进设置弹层，
      这一页只读统计 + 齿轮开设置） */
   'view:mine': ['ST', 'fmtSize', 'settingsSheet', 'stErr', 'statCls', 'statsNow'],
@@ -352,9 +382,13 @@ var HOST_KEYS = {
   'sheet:clip': ['clipDel', 'clipDelSel', 'clipError', 'clipItemCls', 'clipList', 'clipLoading',
     'clipMetaText', 'clipParse', 'clipPick', 'clipPrevText', 'clipSel',
     'clipSelAll', 'clipThumbText'],
-  /* sheet:settings 组件根 SettingsSheetView（四模块入口列表，2026-12-12 重排），6 个 key */
-  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet',
+  /* sheet:settings 组件根 SettingsSheetView（四模块入口列表，2026-12-12 重排），7 个 key */
+  'sheet:settings': ['aboutSheet', 'aiSheet', 'featNoteSheet', 'mailSheet',
     'keyboardSheet', 'permissionsSheet'],
+  /* sheet:mail     组件根 MailSettingsView（邮件账号配置），模板不调 H.xxx，0 个 key */
+  'sheet:mail': [],
+  /* sheet:mailDetail 组件根 MailDetailView，2 个 key（正文数据直接读 MAILDETAIL，下载走 <a href>） */
+  'sheet:mailDetail': ['mailOpenSavedNote', 'mailToNote'],
   /* sheet:keyboard 组件根 KeyboardSettingsView（键盘设置逐项重建的入口），2 个 key */
   'sheet:keyboard': ['keyboardSection'],
   /* sheet:keyboardSystem 组件根 KeyboardSystemView（第 1 项：键盘与系统），4 个 key */
@@ -523,6 +557,9 @@ window.__enoteActions = {
   openAILogin, openAILogout, pasteOpenAI, loadModels, setProvider, setChatGPTModel,
   workBuddyLogin, workBuddyLogout,
   testLocal, importModelFolder, importOcrModel,
+  /* 邮件账号配置（mailflow.js）：设置页的邮件面板直接调这三个，
+     名字必须在导出表里（闸门⑮），否则模板点了没反应。 */
+  mailSetSecurity, mailConfigSave, mailTest, mailLogout,
   clearShots,
   setPref, setTheme, shotIgnoreSel, shotTask, shotTaskDone, shotOcrProgress, draftOcrProgress,
   shotPick, shotSelAll, shotSetup,

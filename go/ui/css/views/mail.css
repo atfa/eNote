@@ -1,0 +1,84 @@
+/* go/ui/css/views/mail.css — 邮件页与正文弹层。
+   列表行复用笔记行的紧凑密度：发件人与时间一行、主题一行、附件标记一行，
+   未读用左侧圆点而不是整行加粗（中文主题加粗后笔画糊在一起）。 */
+
+.mailbar{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0}
+.mailbar-line{flex:1;min-width:0;font-size:var(--fs-xs);color:var(--dim2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mailnotice{font-size:var(--fs-sm);color:var(--acc);background:var(--acc-s);
+  border:var(--hair) solid var(--acc);border-radius:var(--r1);padding:var(--s2);margin-bottom:var(--s2)}
+
+.mailrow{display:flex;gap:var(--s2);width:100%;text-align:left;align-items:flex-start;
+  background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r);
+  padding:var(--s3);margin:var(--s2) 0;box-shadow:var(--sh);color:var(--fg)}
+.mailrow:active{transform:scale(.99)}
+.mdot{flex:0 0 var(--s2);height:var(--s2);border-radius:50%;margin-top:var(--s2);
+  background:transparent}
+.mailrow.unread .mdot{background:var(--acc)}
+.mmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--s0)}
+.mtop{display:flex;align-items:baseline;gap:var(--s2)}
+.mfrom{flex:1;min-width:0;font-size:var(--fs-md);color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mailrow.unread .mfrom{color:var(--fg);font-weight:700}
+.mtime{flex:0 0 auto;font-size:var(--fs-xs);color:var(--dim2);font-variant-numeric:tabular-nums}
+.msubj{font-size:var(--fs-base);line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mailrow.unread .msubj{font-weight:700}
+.mmeta{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-xs);color:var(--dim2)}
+.matt{display:inline-flex;align-items:center;gap:var(--s0)}
+
+.mailhead{margin-top:var(--s2)}
+.mailtitle{margin:0;font-size:var(--fs-lg);line-height:1.35}
+.mailfrom{margin-top:var(--s2);font-size:var(--fs-md);color:var(--fg)}
+.mailmeta{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s1);
+  font-size:var(--fs-xs);color:var(--dim2)}
+/* 正文保留换行与缩进：纯文本邮件的排版信息只有这两样 */
+.mailbody{margin-top:var(--s3);font-size:var(--fs-md);line-height:1.65;color:var(--fg);
+  white-space:pre-wrap;word-break:break-word;
+  background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r);
+  padding:var(--s3)}
+
+.mailatt{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 0;
+  border-bottom:var(--hair) solid var(--line)}
+.mailatt:last-child{border-bottom:0}
+.mailatt-ico{flex:0 0 auto;color:var(--acc);display:flex}
+.mailatt-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.mailatt-name{font-size:var(--fs-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mailatt-size{font-size:var(--fs-xs);color:var(--dim2)}
+
+/* 下载失败的那一行：与 .fhint 同字号，但用错误色。 */
+.dlbad{color:var(--bad)}
+
+/* 附件列表：与笔记详情的附件格子同一套密度，但按行排列 ——
+   邮件附件通常带长文件名，格子会把名字截成一截。 */
+.mailatts{padding:0 var(--s3)}
+.mailatt:last-child{border-bottom:0}
+
+/* 正文页的纵向布局：内容不足一屏时把底部操作区推到底，超出时它 sticky 贴底。
+   只靠 sticky 不够 —— sticky 的粘附点是滚动容器的底边，内容不满一屏时没有可粘的
+   滚动量，按钮就停在内容末尾（实测如此）。所以外层给一条 flex 列，
+   操作区用 margin-top:auto 吃掉剩余高度。 */
+.mailpage{display:flex;flex-direction:column;min-height:calc(88vh - var(--kb) - var(--s6))}
+.mailpage>.mailhead,.mailpage>.mailbody,.mailpage>.mailatts,.mailpage>.pgroup,
+.mailpage>.errbox,.mailpage>.fhint{flex:0 0 auto}
+
+/* 底部操作区：整宽圆角矩形按钮，浮在正文之上。
+   与 .pfoot 的分工：.pfoot 是「底部工具栏」，装计数与多个小按钮；
+   这里只有一个主操作，占满可用宽度，拇指在屏幕任意位置都容易够到。 */
+.mailfoot{position:sticky;bottom:0;z-index:2;margin-top:auto;
+  padding:var(--s3) 0 calc(var(--s3) + env(safe-area-inset-bottom))}
+/* 底条本身透明：按钮浮在正文之上，背后是页面底色而不是一条灰色横带。
+   按钮自己仍带渐变/灰色填充，所以可读性由按钮承担。 */
+.mailcta{display:flex;align-items:center;justify-content:center;gap:var(--s1);
+  width:100%;padding:var(--s3) var(--s4);border:0;border-radius:var(--r3);
+  background:var(--grad);color:var(--on-grad);
+  font-size:var(--fs-base);font-weight:700;font-family:inherit;
+  box-shadow:var(--sh1);transition:filter var(--d1) var(--ease),transform var(--d1) var(--ease)}
+.mailcta:active{transform:scale(.985)}
+.mailcta:disabled{opacity:.6}
+/* 已添加到笔记：灰色，点击仍然可用（打开那条笔记），但不应该再引导用户重复添加。 */
+.mailcta.done{background:var(--card2);color:var(--dim);box-shadow:none;
+  border:var(--hair) solid var(--line);font-weight:600}
+
+/* 列表行上的「已存笔记」标记：与未读点一样属于状态信息，用强调色但不出声。 */
+.msaved{color:var(--acc);font-size:var(--fs-xs)}

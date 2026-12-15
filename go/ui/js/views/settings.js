@@ -33,6 +33,7 @@ export const SettingsSheetView = {
 <div class="card mine-actions" style="margin-top:var(--s0)">
   <stats-li icon="chip" title="引擎与模型" sub="文字识别 · 语音 · 端侧与在线大语言模型" @go="H.aiSheet()"/>
   <stats-li icon="note" title="记事本" sub="外观 · 提醒与后台 · 采集截图 · 备份" @go="H.featNoteSheet()"/>
+  <stats-li icon="mail" title="邮件" sub="IMAP 收件服务器 · 账号与授权码" @go="H.mailSheet()"/>
   <stats-li icon="grid" title="键盘设置" sub="外观 · 键位 · 符号 · 词典 · 纠错 · 润色" @go="H.keyboardSheet()"/>
   <stats-li icon="check-circle" title="权限" sub="输入法 · 语音与提醒 · 存储与后台" @go="H.permissionsSheet()"/>
   <stats-li icon="info" title="关于" sub="版本信息与运行诊断" @go="H.aboutSheet()"/>

@@ -7,7 +7,7 @@
 // 两行 window 桥（uiDialog / uiBack）留在 app.js：Java 侧找的是全局名，闸门㉒ 的
 // APP_BRIDGES 钉住它们不许搬走，本模块只导出它们要调的实现。
 import { shell } from './shell.js'
-import { closeSheet } from './sheetflow.js'
+import { closeSheet, closeSubSheet } from './sheetflow.js'
 import { tab, setTab, setTabTo } from './app.js'
 /* ---------- 自绘对话框（代替原生 confirm/alert）----------
    WebView 的默认弹框会顶着一行“网址为 http://127.0.0.1 的网页显示：”，
@@ -39,9 +39,13 @@ function uiDialog(title, msg, id){
     onCancel:function(){ if(id && window.Android) Android.dialogResult(id, false) }});
 };
 
-/* 手机返回键：先关对话框/面板，再回笔记页，最后才退 app */
+/* 手机返回键：先关对话框 / 第二层弹层 / 面板，再回笔记页，最后才退 app。
+   顺序里 sub 必须在 sheet 前面：第二层叠在第一层上面，先关它才是用户看到的“上一层”。
+   漏了 sub 的症状是：侧滑一次页面还在（顶层弹层没关），系统已经开始数“再返回一次退出”，
+   第二次侧滑直接退 app —— 邮件正文、附件预览、设置里的二级页都走 sub，全部受影响。 */
 function uiBackKey(){
   if(shell.dlg.on){ closeDlg(false); return 1; }
+  if(shell.sub.on){ closeSubSheet(); return 1; }
   if(shell.sheet.on){ closeSheet(); return 1; }
   if(tab !== 'notes'){ setTabTo('notes'); setTab(true); return 1; }
   return 0;

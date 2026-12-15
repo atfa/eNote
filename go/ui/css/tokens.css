@@ -59,10 +59,15 @@
 
   /* ---- S2 新增：间距刻度。基准 4，半档 2 只用于图标与文字的视觉对齐 ---- */
   --s0:2px; --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;;
-  /* 首页浮动按钮和面板圆钮共享尺寸及底部偏移。 */
+  /* 首页浮动按钮和面板圆钮共享尺寸及底部偏移。
+     五个页签之后 FAB 不再嵌在底栏中间：5 等分下没有哪一格能让出居中位置
+     （3u+44 = 2.5u+44 只在 u=0 时成立），所以它上移到底栏上方居中。
+     --tabbar-h 是底栏自身高度（上下内边距 + 图标行 + 文字行 + 上边框），
+     FAB 与列表的底部留白都从它派生，改底栏只需改这一处。 */
   --compose-button-size:calc(var(--s6) * 2 + var(--s5));
   --compose-bottom:var(--s6);
-  --clear-bottom:calc(var(--compose-bottom) + var(--compose-button-size) + var(--s3));
+  --tabbar-h:calc(var(--s2) * 2 + 22px + var(--fs-xs) + var(--s0) + var(--s1) + 1px);
+  --clear-bottom:calc(var(--tabbar-h) + var(--s2) + var(--compose-button-size) + var(--s3));
   /* 附件列表的缩略图和文件图标共用方块尺寸。 */
   --tile-h:64px;
   /* 详情页附件格子的类型色（Word 蓝 / Excel 绿 / PPT 橙 / PDF 红…）。 */

@@ -105,6 +105,9 @@ async function importVoiceModel(){
    第三层顶替第二层，关闭后回设置首页。 */
 function aiSheet(){ return subSheetVue('ai') }
 function featNoteSheet(){ return subSheetVue('featnote') }
+/* 邮件设置（第一阶段）：只配 IMAP 收件账号。凭据存在独立的 account.json，
+   不进 settings.json（后者会被导出备份带走）。 */
+function mailSheet(){ return subSheetVue('mail') }
 /* 键盘设置（新）：逐项重建的入口。10 项全部搬进 WebView，旧的原生页只剩
    「自动恢复无障碍」的 Shizuku 授权对话框（系统回调需要原生 Activity）。 */
 function keyboardSheet(){ return subSheetVue('keyboard') }
@@ -176,5 +179,5 @@ function sttCancel(){
    views/settings.js 与 views/sheets.js 通过 H.xxx 读它们。 */
 export { SFORM, formFill, formInput, settingsSheet, settingsRefresh, exportJSON, importJSON,
   clearAllNotes, sortSheet, setPref, resetPrefs, saveSettings, refreshAfterRestore, aboutSheet,
-  aiSheet, featNoteSheet, keyboardSheet, keyboardSection, permissionsSheet, VOICEIMP, importVoiceModel,
+  aiSheet, featNoteSheet, mailSheet, keyboardSheet, keyboardSection, permissionsSheet, VOICEIMP, importVoiceModel,
   sttDownload, sttRedownload, sttCancel }

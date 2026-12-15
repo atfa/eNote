@@ -85,3 +85,20 @@ func TestEnqueueDeferredImageThenReingest(t *testing.T) {
 		t.Fatalf("want stError preserving imagePath, got %+v", nErr)
 	}
 }
+
+// 第二段待办提取回空时不能抹掉第一段已提取的待办（真机撞过：转发通知的邮件正文
+// 带大段收件人名单，小模型第二段回 {"todos":[]}，把正确结果覆盖成 0 条）。
+func TestMergeTodoPassKeepsFirstOnEmptySecond(t *testing.T) {
+	first := []parsedTodo{{Text: "填写登记表", Due: "2026-12-28T09:00", Priority: "high"}}
+	empty := []parsedTodo{}
+	if got := mergeTodoPass(first, empty); len(got) != 1 || got[0].Text != "填写登记表" {
+		t.Errorf("空第二段覆盖了第一段：%+v", got)
+	}
+	second := []parsedTodo{{Text: "参加沙龙", Due: "2026-12-22T14:30", Priority: "normal"}}
+	if got := mergeTodoPass(first, second); len(got) != 1 || got[0].Text != "参加沙龙" {
+		t.Errorf("非空第二段应该接管：%+v", got)
+	}
+	if got := mergeTodoPass(nil, empty); len(got) != 0 {
+		t.Errorf("两段都空时应为空：%+v", got)
+	}
+}

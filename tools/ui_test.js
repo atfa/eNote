@@ -1647,10 +1647,10 @@ if (SPLIT) {
   const bar = shellView.match(/export const TabBar[\s\S]*?template: `([\s\S]*?)`\n/);
   const floating = shellView.match(/export const FloatingAction[\s\S]*?template: `([\s\S]*?)`\n/);
   const tabs = [...(bar?.[1].matchAll(/data-tab="(\w+)"/g) || [])].map(m => m[1]);
-  sig('底栏四个页签，记一笔独立浮动并支持长按',
-    tabs.join() === 'notes,todos,files,mine' && !bar[1].includes('id="fab"')
+  sig('底栏五个页签，记一笔独立浮动并支持长按',
+    tabs.join() === 'notes,todos,files,mail,mine' && !bar[1].includes('id="fab"')
       && /id="fab"[\s\S]*@pointerdown="H.fabHold/.test(floating?.[1] || '')
-      && /\.fab\{position:fixed[^}]+--compose-bottom/.test(src));
+      && /\.fab\{position:fixed[^}]+--tabbar-h/.test(src));
 
   // 指示条必须 left:0，否则它和按钮差一个 padding，看起来左对齐
   const indLeft = /\.tabbar \.ind\{position:absolute;left:0/.test(src);
@@ -1673,6 +1673,19 @@ if (SPLIT) {
   sig('返回键先关面板再退 app', back);
   const back2 = /public void onBackPressed\(\)/.test(java) && /再返回一次退出/.test(java);
   sig('侧滑返回走同一逻辑，主页连返两次才退出', back2);
+  /* 返回键必须处理第二层弹层（shell.sub）：邮件正文、附件预览、设置里的二级页都叠在主弹层
+     之上。漏了它的症状是：侧滑一次页面还在（顶层没关），系统却开始数「再返回一次退出」，
+     第二次侧滑直接退 app，而关闭正文后看到的是 app 首页（tab 已被换掉）。 */
+  const dlgflow = read('go/ui/js/dlgflow.js');
+  const backOrder = (() => {
+    const body = /function uiBackKey\(\)\{([\s\S]*?)\n\}/.exec(dlgflow);
+    if (!body) return false;
+    const iSub = body[1].indexOf('shell.sub.on');
+    const iSheet = body[1].indexOf('shell.sheet.on');
+    return iSub >= 0 && iSheet >= 0 && iSub < iSheet
+      && /closeSubSheet\(\)/.test(body[1]);
+  })();
+  sig('返回键先关第二层弹层（邮件正文/附件预览），再关主弹层', backOrder);
 
   // “我的”页是最后一页，左滑不该拉伸回弹
   const noStretch = /setOverScrollMode\(View\.OVER_SCROLL_NEVER\)/.test(java);
@@ -2036,7 +2049,7 @@ if (SPLIT) {
   const panes = /var panes = \{\}, paneBuilt = \{\}/.test(src)
     && /function paneFor\(t\)/.test(src)
     && /function invalidatePanes\(keep\)/.test(src)
-    && /tabScroll = \{notes:0, *todos:0, *files:0, *mine:0\}/.test(src)
+    && /tabScroll = \{notes:0, *todos:0, *files:0, *mail:0, *mine:0\}/.test(src)
     && /if\(fresh\)\{[^}]{0,200}render\(\);\s*\} else \{\s*showPane\(\)/.test(src)
     && /tabScroll\[lastTab\] = window\.scrollY/.test(src);
   sig('切页复用面板 + 恢复各自的滚动位置', panes);

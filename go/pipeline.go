@@ -424,15 +424,24 @@ func runNoteAI(id string, n *Note, text string) {
 		return
 	}
 	// 第二段：待办专项提取，仅本机小模型需要（在线模型一次调用就能稳定遵循待办规则，
-	// 多一段只是白付一次往返）；输入用原文（总结可能丢时限细节）；失败则保留第一段的 todos。
+	// 多一段只是白付一次往返）；输入用原文（总结可能丢时限细节）。
+	//
+	// 空的 todos 不能覆盖第一段：小模型对带大段转发名单的邮件正文（常见的转发通知）
+	// 容易回空 todos，而第一段已正确提取待办；直接赋值会把它们抹成 0 条（真机撞过）。
+	// 第二段只在拿到非空结果、或第一段本来就没有待办时才能接管。
 	var todoMS int64
 	if config.get().Provider == "local" {
 		call2, err2 := callLLM(todoSystemPrompt(), clip(text, 6000))
 		todoMS = call2.MS
 		if err2 == nil {
 			if todos, terr := parseTodosJSON(call2.Raw); terr == nil {
-				p.Todos = todos
-				logf("note %s todo pass: todos=%d in %dms", id, len(todos), call2.MS)
+				merged := mergeTodoPass(p.Todos, todos)
+				if len(todos) == 0 && len(merged) > 0 {
+					logf("note %s todo pass: 空结果，保留第一段 todos=%d", id, len(merged))
+				} else {
+					logf("note %s todo pass: todos=%d in %dms", id, len(merged), call2.MS)
+				}
+				p.Todos = merged
 			} else {
 				logf("note %s todo pass 解析失败：%v", id, terr)
 			}
@@ -505,6 +514,9 @@ func openStores(dir string) map[string]any {
 	}
 	if shotStore, err = openShotStore(dir + "/enote"); err != nil {
 		return map[string]any{"ok": false, "error": "shot store: " + err.Error()}
+	}
+	if mailbox, err = openMailStore(); err != nil {
+		return map[string]any{"ok": false, "error": "mail store: " + err.Error()}
 	}
 	// 笔记已经引用的文件不归暂存区管：导入成功后清理暂存时不能把附件删掉
 	shotStore.setKeep(noteReferencedPaths)

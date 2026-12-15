@@ -81,10 +81,15 @@ type Note struct {
 	AIModel     string       `json:"aiModel,omitempty"`
 	AIMs        int64        `json:"aiMs,omitempty"`
 	AIRaw       string       `json:"aiRaw,omitempty"` // raw model output, for the debug tab
-	Status      string       `json:"status"`
-	Error       string       `json:"error,omitempty"`
-	CreatedAt   time.Time    `json:"createdAt"`
-	UpdatedAt   time.Time    `json:"updatedAt"`
+	/* 来自邮件的笔记：记下来源邮件，用于「这封邮件已存成哪条笔记」的反查。
+	   邮件缓存里的 NoteID 是正向记录，这个是反向记录：缓存重建或清空后，
+	   仍能从笔记找回关联，不会又建一条重复的。 */
+	MailUID   uint32    `json:"mailUid,omitempty"`
+	MailAcct  string    `json:"mailAcct,omitempty"`
+	Status    string    `json:"status"`
+	Error     string    `json:"error,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 type Store struct {

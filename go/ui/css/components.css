@@ -222,7 +222,6 @@
   background:var(--nav-bg);backdrop-filter:blur(16px);border-top:var(--hair) solid var(--line)}
 .tabbar .tab{flex:1;position:relative;background:none;border:0;color:var(--dim);font-size:var(--fs-xs);padding:var(--s2) 0 var(--s1);display:flex;flex-direction:column;align-items:center;gap:var(--s0);font-weight:600;
   overflow:hidden;border-radius:var(--r2);transition:color var(--d2) var(--ease)}
-.tabbar .tab[data-tab="files"]{margin-inline-start:var(--compose-button-size)}
 .tabbar .tab::before{content:"";position:absolute;top:5px;left:50%;width:50px;height:28px;border-radius:var(--r-pill);
   background:var(--acc-s);transform:translateX(-50%) scale(.4);opacity:0;
   transition:transform var(--d2) var(--spring),opacity var(--d2) var(--ease)}
@@ -239,7 +238,7 @@
   transition:transform var(--d2) var(--ease),width var(--d2) var(--ease);will-change:transform,width}
 
 .fab{position:fixed;left:calc(50% - var(--compose-button-size) / 2);z-index:31;overflow:hidden;
-  bottom:calc(var(--compose-bottom) + env(safe-area-inset-bottom) + var(--kb))}
+  bottom:calc(var(--tabbar-h) + var(--s2) + env(safe-area-inset-bottom) + var(--kb))}
 .fab.vrec{border-color:var(--bg)}
 .fab.hide{opacity:0;pointer-events:none}
 

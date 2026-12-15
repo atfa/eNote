@@ -475,3 +475,13 @@ func userPromptFor(n *Note) string {
 	}
 	return b.String()
 }
+
+// mergeTodoPass 决定第二段（待办专项提取）能不能接管第一段的 todos。
+// 小模型对带大段转发名单的邮件正文容易回空 todos，而第一段已经提取对了；
+// 空的第二段结果不能把已有的抹掉。第一段也没有时，第二段的空结果原样接受。
+func mergeTodoPass(first, second []parsedTodo) []parsedTodo {
+	if len(second) == 0 && len(first) > 0 {
+		return first
+	}
+	return second
+}

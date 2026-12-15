@@ -132,6 +132,9 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(new Bridge(), "Android");
         // 页面没有横向滚动，但 WebView 自己的滑动拉伸效果还在：在“我的”页左滑会拉伸半个屏再弹回
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        /* 邮件附件（以及将来其它附件）的下载：WebView 默认不会处理下载，
+           没有这一行的话点「下载」什么都不发生 —— 无提示、无日志。 */
+        w.setDownloadListener(new WebDownloads(this, w));
     }
 
     /** 页面加载完了才算就绪，把排队要开的页放出去；加载失败只记日志（页面自己有重试）。 */

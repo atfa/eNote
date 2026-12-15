@@ -21,6 +21,7 @@ import { tab, setTabTo, setQ, ST, render, showPane, paneBuilt, paneDirty,
 import { settingsSheet, permissionsSheet } from './settingsflow.js'
 import { imeSelected } from './imesetflow.js'
 import { closeSwipeRow } from './swipe.js'
+import { mailSync } from './mailflow.js'
 
 var lastTab = 'notes';
 
@@ -35,7 +36,8 @@ function setTab(reset){
   shell.tab = tab;
   var f = FABS[tab] || FABS.notes;
   shell.fab = { icon: f.icon, label: f.label };
-  shell.placeholder = tab==='todos' ? '搜索待办' : tab==='files' ? '搜索附件' : '搜索笔记与待办';
+  shell.placeholder = tab==='todos' ? '搜索待办' : tab==='files' ? '搜索附件'
+    : tab==='mail' ? '邮件不支持搜索' : '搜索笔记与待办';
   setQ(P().q || '');
   /* 切页签就把滑开态收回：否则回来时那行还停在「确认删除」，下一次误点就是真删。 */
   closeSwipeRow();
@@ -69,6 +71,8 @@ var FABS = {
   notes:{icon:'mic', label:'记一笔', fn:addSheet},
   todos:{icon:'plus', label:'记待办', fn:function(){ addSheet() }},
   files:{icon:'clip', label:'加附件', fn:function(){ pickFile() }},
+  /* 邮件页的 FAB 是「收取」：第一阶段只做手动刷新，后台收取在阶段二。 */
+  mail:{icon:'refresh', label:'收取邮件', fn:function(){ mailSync() }},
   mine:{icon:'mic', label:'记一笔', fn:addSheet}
 };
 /* 涟漪（R10）：只给“真按钮”——它们自带 position:relative + overflow:hidden。
