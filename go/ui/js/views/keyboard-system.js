@@ -54,7 +54,6 @@ export const KeyboardSystemView = {
     return { H, status, statusTone, rows, targets, current, retReady, retText, retSwCls };
   },
   template: `
-<h2>键盘与系统</h2>
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)">
     <div style="flex:1;min-width:0">

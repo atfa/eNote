@@ -42,7 +42,6 @@ export const KeyboardDictionaryView = {
     return { H, all, shown, counts, draft, filter, canAdd };
   },
   template: `
-<h2>个人词典</h2>
 <div class="pgroup">新增</div>
 <div class="card">
   <div style="font-size:var(--fs-xs);color:var(--dim);line-height:1.7;margin-top:var(--s0)">词条是你在键盘上选中过、希望下次优先出现的文字。中文名、英文产品名都行。拼写留空时用文字本身当拼写。</div>

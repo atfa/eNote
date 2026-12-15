@@ -2,8 +2,17 @@
    S1a 建的是空文件：规则还在 css/views.css 里，S2 才按视图搬进来。
    搬动时保持层叠顺序：tokens → base → components → views/* 的加载顺序（见 index.html）。 */
 
-.attachment-preview{position:relative;display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0}
-.attachment-preview img{display:block;max-width:100%;max-height:78vh;object-fit:contain}
+.attachment-preview{position:relative;display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0;
+  /* 图片区高度给吸顶头部、正文内边距、标签与识别原文开关留位，收起态开关在首屏可见；
+     全屏展开时把多出的高度还给图片。 */
+  --ap-img-h:min(78vh, calc(92vh - 230px - var(--safe-b)))}
+@supports (height:100dvh){
+  .attachment-preview{--ap-img-h:min(78vh, calc(92dvh - 230px - var(--safe-b)))}
+  .sheet .panel.full .attachment-preview{--ap-img-h:min(78vh, calc(100dvh - 230px - var(--safe-t) - var(--safe-b)))}
+}
+.sheet .panel.full .attachment-preview{--ap-img-h:min(78vh, calc(100vh - 230px - var(--safe-t) - var(--safe-b)))}
+.attachment-preview .imgzoom{height:var(--ap-img-h)}
+.attachment-preview img{display:block;max-width:100%;max-height:100%;object-fit:contain}
 .attachment-preview audio{width:100%;max-width:32rem}
 .attachment-preview video{display:block;width:100%;max-width:32rem;max-height:70vh;border-radius:var(--r2);background:var(--mask-opaque)}
 .attachment-preview .anative{display:flex;flex-direction:column;align-items:center;gap:var(--s2);
@@ -14,7 +23,8 @@
 .panel[data-kind="attachment-preview"] .phead>div{min-width:0;overflow-wrap:anywhere}
 
 /* 识别原文：图片附件的预览层里可展开的 OCR 原字。默认收起——原文动辄几百字，
-   一开预览就铺满屏会把图片挤下去。展开后限高并可滚动，长原文不会把底部按钮顶飞。 */
+   一开预览就铺满屏会把图片挤下去。展开后由预览面板单一滚动，不再套内层滚动
+   截获触摸；长原文能连续滚到末尾并返回。 */
 .aocr{width:100%;max-width:32rem;border:var(--hair) solid var(--line);border-radius:var(--r2);
   background:var(--card2);overflow:hidden}
 .aocr-head{display:flex;align-items:center;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);
@@ -23,7 +33,7 @@
 .aocr-head .ic{width:14px;height:14px}
 .aocr-chev{margin-left:auto;transition:transform var(--d1) var(--ease)}
 .aocr-chev.on{transform:rotate(90deg)}
-.aocr-body{margin:0;padding:0 var(--s3) var(--s3);max-height:40vh;overflow:auto;
+.aocr-body{margin:0;padding:0 var(--s3) var(--s3);max-height:none;overflow:visible;
   font-size:var(--fs-sm);line-height:1.6;color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* 截图预览底部的三按钮（左到右）：删除 / 选择 / 不选。
@@ -32,7 +42,8 @@
    只有图标与文字，选中态用绿色（--ok）而不是整块填色。
    sticky 是为了让图片比屏幕高时按钮也一直在底部；touch-action 只属于图片手势层。 */
 .attachment-preview .shotacts{position:sticky;bottom:0;z-index:2;display:flex;gap:var(--s1);
-  width:100%;margin-top:var(--s2);padding:var(--s1) 0 calc(var(--s2) + env(safe-area-inset-bottom));
+  width:100%;margin-top:var(--s2);margin-bottom:calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));
+  padding:var(--s1) 0 calc(var(--s3) + env(safe-area-inset-bottom));
   background:var(--header-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
   border-top:var(--hair) solid var(--line)}
 .attachment-preview .shotacts .sa{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--s0);
@@ -54,8 +65,8 @@
 
 /* 截图翻页轨道：三张幻灯片绝对定位叠在同一条轨道上（prev / cur / next），
    拖动时只改 track 的 transform。overflow 裁掉轨道外的邻居，否则第二张会从右侧
-   露出边缘。height 与 ImageZoom 的 .imgzoom 对齐（78vh）。 */
-.attachment-preview .imgpager{position:relative;width:100%;height:78vh;overflow:hidden}
+   露出边缘。height 跟 ImageZoom 的 .imgzoom 共用 --ap-img-h。 */
+.attachment-preview .imgpager{position:relative;width:100%;height:var(--ap-img-h);overflow:hidden}
 .attachment-preview .imgtrack{position:relative;width:100%;height:100%;will-change:transform}
 .attachment-preview .imgslide{position:absolute;top:0;left:0;width:100%;height:100%;
   display:flex;align-items:center;justify-content:center}
@@ -67,7 +78,7 @@
    top 要避让弹层右上角的 ✕（.pclose 占 10px + 32px），否则两个都挤在同一个角上。 */
 .attachment-preview .shotpick{position:absolute;top:calc(var(--s6) + var(--s2));right:var(--s3);z-index:3;
   width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:var(--ok);color:var(--on-solid);box-shadow:var(--sh);
+  background:var(--ok);color:var(--on-solid);box-shadow:var(--sh1);
   animation:shotpick-in var(--d2) var(--spring) both}
 .attachment-preview .shotpick .ic{width:16px;height:16px;stroke-width:2.6}
 @keyframes shotpick-in{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}

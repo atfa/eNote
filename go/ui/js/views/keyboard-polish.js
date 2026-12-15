@@ -47,7 +47,6 @@ export const KeyboardPolishView = {
     return { H, LEVELS, level, levelName, prompts, editing, editingText, editingName };
   },
   template: `
-<h2>离线润色</h2>
 <div class="pgroup">强度</div>
 <div class="card">
   <div class="seg" style="margin-top:var(--s0)">

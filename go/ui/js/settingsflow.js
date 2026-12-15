@@ -6,7 +6,7 @@
 // `q` 是只读绑定，resetPrefs 要清它，走 app.js 的 setQ()（同 SRK 装盒那条教训）。
 import { Vue, sheetPaint } from './vue.js'
 import { shell } from './shell.js'
-import { subSheetVue } from './sheetflow.js'
+import { subSheetVue, sheetVue } from './sheetflow.js'
 import { S, tab, prefs, P, savePrefs, searchNow, setQ, closeSheet, askDel, refresh, ST, statsNow, pageSheetVue, render, hbKick } from './app.js'
 import { $ } from './domutil.js'
 import { api, toast } from './netflow.js'
@@ -71,7 +71,7 @@ function clearAllNotes(){
    比对过迁移前的字符串），本文件只留「开哪个弹层」。setPref / resetPrefs 的副作用
    （写 prefs → 关弹层 → searchNow → savePrefs）没动：test.sh 的排序页用例直接点那些按钮。 */
 function sortSheet(){
-  return pageSheetVue('sort', '排序与筛选');
+  return sheetVue('sort');
 }
 function aboutSheet(){
   return subSheetVue('about');

@@ -30,7 +30,6 @@ export const KeyboardRow0View = {
     return { H, slots, picking, choices, currentId, micCount, spaceHold, spaceCls };
   },
   template: `
-<h2>自定义键盘控制键</h2>
 <div class="pgroup">第零排</div>
 <div class="card">
   <div style="font-size:var(--fs-xs);color:var(--dim);line-height:1.7;margin-top:var(--s0)">这是底部字母键盘最上面那一排的 10 个键。点任意一格换它的功能，改过的格子标「已改」。当前有 {{ micCount }} 个麦克风键。</div>

@@ -75,21 +75,31 @@ export const AttachmentPreviewView = {
     watch(() => attachmentPreview.value && attachmentPreview.value.id,
       function(){ ocrOpen.value = false });
 
-    /* 展开后把原文块滚进视野：按钮在图片下方，图片高时展开的内容会落在屏幕外，
-       用户点了看不到变化。要等 nextTick（v-if 刚挂上 DOM 才量得到位置）。 */
+    /* 展开后把原文块的标题滚到吸顶头部下方：按钮在图片下方，长原文展开后需要让
+       起点落在可见区；收起不动滚动位置。 */
     function toggleOcr(){
       ocrOpen.value = !ocrOpen.value;
       if(!ocrOpen.value) return;
       Vue.nextTick(function(){
-        const el = document.querySelector('.aocr');
-        if(el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const head = document.querySelector('.aocr-head');
+        const panel = head && head.closest('.sheet .panel');
+        if(!head || !panel) return;
+        const top = panel.querySelector('.ptop');
+        const sticky = top ? top.getBoundingClientRect().height : 0;
+        const headTop = head.getBoundingClientRect().top;
+        const panelTop = panel.getBoundingClientRect().top;
+        if(headTop < panelTop + sticky || headTop + head.getBoundingClientRect().height > panel.getBoundingClientRect().bottom)
+          panel.scrollTop += headTop - (panelTop + sticky);
       });
     }
 
     return { H, preview, failed, audio, ocrOpen, toggleOcr,
-      /* 识别原文：只有图片附件才有（noteOcr 来自 /api/attachments）。
+      /* 识别原文：只有图片附件才有（noteOcr 来自 /api/attachments 或笔记的 ocrText）。
          默认收起，点一下展开——原文动辄几百字，不该一开预览就挤满屏。 */
-      hasOcr: computed(() => !!(attachmentPreview.value && attachmentPreview.value.noteOcr)),
+      hasOcr: computed(function(){
+        const p = attachmentPreview.value;
+        return !!(p && p.kind === 'image' && p.noteOcr && String(p.noteOcr).trim());
+      }),
       /* 截图预览专属的翻页、选中角标与三按钮。笔记附件预览不带 preview.shot，这些都不画。 */
       shotMode: computed(() => !!(attachmentPreview.value && attachmentPreview.value.shot)),
       picked: computed(isPicked),

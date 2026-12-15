@@ -20,7 +20,6 @@ export const KeyboardFeedbackView = {
     return { H, vib, snd, vibCls, sndCls };
   },
   template: `
-<h2>按键反馈</h2>
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)">
     <div style="flex:1;min-width:0">

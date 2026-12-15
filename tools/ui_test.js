@@ -1754,9 +1754,10 @@ if (SPLIT) {
   const goRoutes = /m\.HandleFunc\("\/api\/stats", handleStats\)/.test(read('go/web.go'))
     && /func stats\(\) statsRes/.test(go) && /func handleImport/.test(read('go/backup.go'));
   sig('Go 侧 /api/stats + /api/import + /api/clear 已注册', goRoutes);
-  const panel = /function pageSheetVue\(name, title, kind, onBack\)/.test(src) && /\.panel\.page\{/.test(src)
+  const panel = /function pageSheetVue\(name, title, kind, onBack\)/.test(src)
+    && /\.sheet \.panel\{[^}]*max-width:none/.test(src)
     && /settingsSheet\(\)\{[\s\S]{0,400}?pageSheetVue\('settings', '设置'/.test(src);
-  sig('设置是全屏面板（顶栏固定 + 分组）', panel);
+  sig('设置是子页面（统一 92% 底部面板 + 固定头部 + 分组）', panel);
   const settingsView = read('go/ui/js/views/settings.js');
   const mineView = read('go/ui/js/views/stats.js');
   /* 2026-12-14：键盘设置全部搬进 WebView，首页那一行旧的「输入法」入口删掉，一级五项：
@@ -2039,11 +2040,25 @@ if (SPLIT) {
     && /\.dacts \.btn\{/.test(src);
   sig('所有按钮文字居中（inline-flex + justify-content）', btnCenter);
 
-  // 二级页面 = 整页，不是底部弹层：不要 grip，也不要有 border-top 的那条缝
-  const pageSheetCss = /\.panel\.page\{[^}]*border-top:0/.test(src)
-    && /\.panel\.page \.grip\{display:none\}/.test(src);
+  // 子页面与菜单共用同一套底部容器：全宽、无最大宽度、默认 92% 高度、顶部圆角、
+  // 拖动条 + 左标题右关闭的吸顶头部；菜单高度随内容自适应。
+  const sheetBox = /\.sheet \.panel\{[^}]*width:100%;max-width:none[^}]*height:92vh;max-height:92vh[^}]*border-radius:var\(--r3\) var\(--r3\) 0 0/.test(src)
+    && /\.sheet \.panel\{height:92dvh;max-height:92dvh\}/.test(src)
+    && /\.sheet \.panel\.menu\{height:auto;max-height:92vh\}/.test(src)
+    && /\.sheet \.panel\.menu\{max-height:92dvh\}/.test(src);
+  const sheetHead = /\.ptop\{position:sticky;top:0/.test(src)
+    && /\.phead\{display:flex;align-items:center/.test(src)
+    && /\.ptitle\{flex:1;min-width:0/.test(src)
+    && /\.pbody\{padding:/.test(src);
+  const sheetMarkup = /class="ptop"/.test(read('go/ui/js/shell.js'))
+    && /class="grip" v-on="grip\('sheet'\)"/.test(read('go/ui/js/shell.js'))
+    && /class="grip" v-on="grip\('sub'\)"/.test(read('go/ui/js/shell.js'))
+    && /class="ptitle" id="sheetTitle"/.test(read('go/ui/js/shell.js'))
+    && /class="ptitle" id="subTitle"/.test(read('go/ui/js/shell.js'))
+    && /class="pclose" @click="H\.closeSubSheet\(\)"/.test(read('go/ui/js/shell.js'));
   const noGripInPageSheet = !/p\.innerHTML = '<div class="grip"><\/div><div class="phead">/.test(src);
-  sig('二级页面贴顶（无 grip / 无分隔缝）', (pageSheetCss && noGripInPageSheet));
+  sig('子页面统一容器（全宽 / 无 max-width / 默认 92% / 圆角 / 拖动条 / 左标题右关闭 / 菜单自适应高度）',
+    (sheetBox && sheetHead && sheetMarkup && noGripInPageSheet));
 
   // 切页不重绘：每个 tab 一个常驻面板 + 各自记住滚动位置
   const panes = /var panes = \{\}, paneBuilt = \{\}/.test(src)

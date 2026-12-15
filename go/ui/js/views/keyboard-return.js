@@ -23,7 +23,6 @@ export const KeyboardReturnView = {
     return { H, ready, stateText, keeper, keeperOn };
   },
   template: `
-<h2>回切与自动恢复</h2>
 <div class="pgroup">回切服务</div>
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)">

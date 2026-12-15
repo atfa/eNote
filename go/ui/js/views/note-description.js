@@ -8,7 +8,8 @@ const descriptionNote = Vue.shallowRef(null);
 
 export function editNoteDescription(note){
   descriptionNote.value = { id: note.id, description: note.description || '' };
-  return sheetVue('noteDescription');
+  return sheetVue('noteDescription', false, '', null,
+    descriptionNote.value.description ? '编辑说明' : '添加说明');
 }
 
 export const NoteDescriptionView = {
@@ -42,8 +43,7 @@ export const NoteDescriptionView = {
     return { description, error, save, saving, title };
   },
   template: `
-<form @submit.prevent="save">
-  <h2>{{ title }}</h2>
+<form @submit.prevent="save" :aria-label="title">
   <textarea v-model="description" aria-label="说明" placeholder="写下与这个文件有关的内容" :disabled="saving"></textarea>
   <div v-if="error" class="errbox" role="status">{{ error }}</div>
   <div class="acts"><button type="submit" class="btn pri" :disabled="saving">{{ saving ? '保存中…' : '保存' }}</button></div>

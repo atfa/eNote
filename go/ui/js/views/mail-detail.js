@@ -52,6 +52,7 @@ export const MailDetailView = {
   },
   template: `
 <div class="mailpage">
+<div class="mailscroll">
 <div class="mailhead">
   <h2 class="mailtitle" id="mailTitle">{{ d.subject }}</h2>
   <div class="mailfrom" id="mailFrom">{{ fromText }}</div>
@@ -80,8 +81,8 @@ export const MailDetailView = {
   </template>
   <div :class="'fhint' + (d.downloadOK ? '' : ' dlbad')" v-if="d.downloadLine" id="mailDlLine">{{ d.downloadLine }}</div>
 </template>
-<!-- 底部固定操作区：整宽的圆角矩形浮动按钮，不是右侧单个小按钮。
-     长正文滑到哪儿都能点；已存过之后按钮变灰、只做「打开笔记」。 -->
+</div>
+<!-- 底部固定操作区：整宽圆角矩形按钮，独立于滚动正文之外，长正文滑到哪儿都能点。 -->
 <div class="mailfoot">
   <button v-if="!d.savedNoteId" class="mailcta" id="mailToNote"
           @click="H.mailToNote()" :disabled="d.saving">

@@ -56,9 +56,8 @@ export const shell = reactive({
     /* 步骤 18d：节点在不在（v-if）。on 是「看得见」，mounted 是「节点存在」——
        关掉时先 on=false 播收场动画，动画跑完才 mounted=false 摘节点（app.js closeSheet） */
     mounted: false,
-    /* page: true = 全屏页形态（.phead + .pbody），false = 底部卡片形态（.grip + .pclose）
-       kind: #panel 的 data-kind（CSS 钩子，见 SheetHost 注释），空 = 不写这个属性
-       步骤 16c：内容只剩 Vue 挂载一条路，mode:'html' 与 html 字段随六个字符串弹层一起删掉。 */
+    /* page: true = 子页面（默认 92% 高度 + 固定头部 + 滚动正文）；false = 菜单（全宽自适应高度）。
+       kind: #panel 的 data-kind（CSS 钩子），空 = 不写这个属性。 */
     page: false, full: false, title: '', kind: '',
     /* 把手拖动：dragH 是拖动中面板的实际高度（px），0 表示没在拖（按 CSS 的默认高度）。
        拖到顶部以上展开成全屏，拖过下方阈值则关闭。 */
@@ -69,7 +68,7 @@ export const shell = reactive({
      开日志就把设置页顶掉：半透明遮罩后面是「我的」页，关掉后设置页重建、滚回顶部。
      这一层是独立的 van-popup（Vant 的全局 z-index 递增，后开的天然在上面），
      设置页不拆不重建，遮罩后面就是它，关掉后停在原来的滚动位置。 */
-  sub: { on: false, mounted: false, full: false, kind: '', dragH: 0 },
+  sub: { on: false, mounted: false, full: false, kind: '', title: '', dragH: 0 },
   toast: { on: false, msg: '' },
   dlg: { on: false, title: '', body: '', ok: '确定', cancel: '取消', danger: false, noCancel: false }
 });
@@ -184,38 +183,40 @@ export const SheetHost = {
   },
   template: `
 <van-popup v-if="s.sheet.mounted" id="sheet" :show="true" position="bottom"
-           :class="['sheet', s.sheet.on ? 'on' : 'closing', s.sheet.page ? 'page' : '']"
+           :class="['sheet', s.sheet.on ? 'on' : 'closing']"
            :overlay-class="s.sheet.on ? 'sheet-ovl' : 'sheet-ovl sheet-closing'"
            :close-on-click-overlay="true" @click-overlay="H.closeSheet()"
            @vue:unmounted="H.sheetLeft">
   <!-- 收场动画：.closing 挂在 #sheet 上（app.js closeSheet 的定时器决定它挂多久），
-       面板下滑 + 遮罩淡出的规则在 css/components.css，关键帧与时长沿用迁移前的
-       down / --d1，像素与动效零变化。入场动画是 .sheet .panel{animation:up}，
-       节点新建就自己跑，不需要任何 JS 参与。 -->
-  <!-- data-kind 是 CSS 钩子（css/views/settings.css 靠它定位设置页）。步骤 15 之前面板是
-       index.html 里的常驻元素，调用方直接写 #panel.dataset.kind 就行；现在面板随弹层开合被
-       创建/销毁，钩子必须进状态，否则设置页样式全丢（真机验收抓到）。空串时不写这个属性。 -->
-  <div class="panel page" id="panel" :data-kind="s.sheet.kind || null" v-if="s.sheet.page">
-    <div class="phead"><button class="iconbtn" aria-label="返回" @click="H.closeSheet()"><svg class="ic"><use href="#i-chev"/></svg></button><div style="flex:1">{{ s.sheet.title }}</div></div>
+       面板下滑 + 遮罩淡出的规则在 css/components.css。入场动画是 .sheet .panel{animation:up}。 -->
+  <div class="panel" id="panel" :class="{page: s.sheet.page, menu: !s.sheet.page, full: s.sheet.full, dragging: s.sheet.dragH > 0}"
+       :data-kind="s.sheet.kind || null" :style="panelStyle('sheet')">
+    <div class="ptop">
+      <div class="grip" v-on="grip('sheet')" aria-label="拖动把手：上滑全屏，下滑关闭"></div>
+      <div class="phead">
+        <div class="ptitle" id="sheetTitle">{{ s.sheet.title }}</div>
+        <button type="button" class="pclose" @click="H.closeSheet()" aria-label="关闭">✕</button>
+      </div>
+    </div>
     <div class="pbody" id="sheetBody"></div>
   </div>
-  <div class="panel" id="panel" v-else :class="{full: s.sheet.full, dragging: s.sheet.dragH > 0}"
-       :data-kind="s.sheet.kind || null" :style="panelStyle('sheet')">
-    <div class="grip" v-on="grip('sheet')" aria-label="拖动把手：上滑全屏，下滑关闭"></div>
-    <button class="pclose" @click="H.closeSheet()" aria-label="关闭">✕</button><div id="sheetBody"></div>
-  </div>
 </van-popup>
-<!-- P19：第二层弹层（运行日志 / AI 调用记录）。结构、动画、收场与主层同款（同一套
-     .sheet / .panel / .sheet-ovl 规则），只是挂在主层之上、关掉只拆自己。 -->
+<!-- P19：第二层弹层（运行日志 / AI 调用记录）。结构与主层同款，只是挂在主层之上、关掉只拆自己。 -->
 <van-popup v-if="s.sub.mounted" id="subsheet" :show="true" position="bottom"
            :class="['sheet', s.sub.on ? 'on' : 'closing']"
            :overlay-class="s.sub.on ? 'sheet-ovl' : 'sheet-ovl sheet-closing'"
            :close-on-click-overlay="true" @click-overlay="H.closeSubSheet()"
            @vue:unmounted="H.subSheetLeft">
-  <div class="panel" id="subpanel" :class="{full: s.sub.full, dragging: s.sub.dragH > 0}"
+  <div class="panel page" id="subpanel" :class="{full: s.sub.full, dragging: s.sub.dragH > 0}"
        :data-kind="s.sub.kind || null" :style="panelStyle('sub')">
-    <div class="grip" v-on="grip('sub')" aria-label="拖动把手：上滑全屏，下滑关闭"></div>
-    <button class="pclose" @click="H.closeSubSheet()" aria-label="关闭">✕</button><div id="subSheetBody"></div>
+    <div class="ptop">
+      <div class="grip" v-on="grip('sub')" aria-label="拖动把手：上滑全屏，下滑关闭"></div>
+      <div class="phead">
+        <div class="ptitle" id="subTitle">{{ s.sub.title }}</div>
+        <button type="button" class="pclose" @click="H.closeSubSheet()" aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div class="pbody" id="subSheetBody"></div>
   </div>
 </van-popup>
 <!-- 长任务横幅（取代原来的全屏进度浮层）：OCR 期间挂在 body 级容器里，

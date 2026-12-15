@@ -47,7 +47,6 @@ export const KeyboardPanelView = {
     return { H, floating, swCls, slots, topRow, bottomRow, picking, choices, currentId, retReady, tap, tapCls };
   },
   template: `
-<h2>悬浮面板</h2>
 <div class="card">
   <div class="row between" style="margin-top:var(--s0)">
     <div style="flex:1;min-width:0">

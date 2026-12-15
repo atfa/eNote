@@ -58,7 +58,6 @@ export const KeyboardLookView = {
              previewVars, rows: ROWS, SPLIT_LABELS };
   },
   template: `
-<h2>键盘外观与分栏</h2>
 <div class="pgroup">分栏</div>
 <div class="card">
   <div class="row between">

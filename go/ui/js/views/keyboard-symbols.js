@@ -34,7 +34,6 @@ export const KeyboardSymbolsView = {
     return { H, letters, picking, choices, current, isCustom };
   },
   template: `
-<h2>自定义字母键符号</h2>
 <div class="pgroup">字母</div>
 <div class="card">
   <div style="font-size:var(--fs-xs);color:var(--dim);line-height:1.7;margin-top:var(--s0)">长按字母键会输入它的符号。每个字母配两个：第一个是长按默认出的，第二个备用。点一个字母改它的符号。</div>

@@ -131,9 +131,16 @@ function noteAttachmentsSaved(ok, message){
    文本动辄几 MB 也不该在 WebView 里 fetch 回来渲染。
 
    开法与截图整理那边逐字一样（subSheetVue 第二层，不是整页）：两个入口共用同一个组件、同一个外壳，
-   预览一关底下那张笔记还在原处（不重建、不跳回顶部），也不再需要 onBack 把「返回」接回详情页。
-   详情页仍传 note.id（闸门㉗ 钉着那个调用形状），这里不再用它。 */
-function previewAttachment(attachment){
+   预览一关底下那张笔记还在原处（不重建、不跳回顶部）。详情页传 note.id，用来在笔记附件
+   缺少 noteOcr 时回落到该笔记的 ocrText（闸门㉗ 钉着调用形状）。 */
+function attachmentOcrText(attachment, noteId){
+  if (!attachment || attachmentKind(attachment) !== 'image') return '';
+  if (attachment.noteOcr) return attachment.noteOcr;
+  var id = noteId || attachment.noteId || attachment.id || '';
+  var note = id && (S.notes || []).find(function(n){ return n.id === id });
+  return (note && note.ocrText) || '';
+}
+function previewAttachment(attachment, noteId){
   if (!attachment || attachment.missing) {
     toast('附件文件已不在');
     return;
@@ -148,10 +155,12 @@ function previewAttachment(attachment){
     typeLabel: attachmentTypeLabel(attachment), sizeLabel: fmtSize(attachment.size),
     src: src, native: !inApp,
     /* 识别原文：图片附件的预览层里可展开看 OCR 出来的原字（AI 整理会改写、
-       删掉发件人之类的东西，原文只在这里和搜索命中标签里看得见）。 */
-    noteOcr: attachment.noteOcr || ''
+       删掉发件人之类的东西，原文只在这里和搜索命中标签里看得见）。
+       /api/attachments 直接带 noteOcr；笔记详情走的是 /api/state 的 notes，
+       附件上没有该字段，按 noteId 回落到笔记的 ocrText。 */
+    noteOcr: previewKind === 'image' ? attachmentOcrText(attachment, noteId) : ''
   };
-  return subSheetVue('attachmentPreview', true, 'attachment-preview');
+  return subSheetVue('attachmentPreview', false, 'attachment-preview');
 }
 function openAttach(attachment){
   return previewAttachment(attachment);

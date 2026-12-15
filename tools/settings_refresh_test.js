@@ -37,7 +37,7 @@ async function fixture() {
     sheetPaint(){ state.paints++; state.panel.scrollTop = 0; return Promise.resolve() }
   }, context);
   const shell = stub({ shell: state.shell }, context);
-  const sheet = stub({ subSheetVue(){}, closeSubSheet(){}, pageSheetVue(){} }, context);
+  const sheet = stub({ subSheetVue(){}, closeSubSheet(){}, pageSheetVue(){}, sheetVue(){} }, context);
   const app = stub({
     S: {}, tab: 'notes', prefs: {}, P(){ return {} }, savePrefs(){}, searchNow(){}, setQ(){},
     closeSheet(){}, askDel(){}, refresh(){}, ST: {}, statsNow(){}, pageSheetVue(){},

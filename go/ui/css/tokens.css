@@ -47,9 +47,9 @@
   /* 遮罩蒙版用的不透明黑（mask-image 的几何参数，不是调色板：暗色下也必须是纯黑）。 */
   --mask-opaque:#000000;
   --header-bg:rgba(245,247,251,.86); --nav-bg:rgba(255,255,255,.92);
+  --scrim:rgba(10,16,26,.42); --sheet-sh:0 -8px 40px rgba(12,22,40,.16);
   --toast-bg:#131a24; --toast-fg:#ffffff;
   --pre-bg:#f1f4f9; --pre-fg:#2a3a52; --thumb-bg:#eef1f6; --grip:#c9d1de;
-  --r:16px; --sh:0 6px 22px rgba(16,24,40,.07);
   /* 动画 token：全应用只用这三个时长（R10）。
      --spring 是回弹曲线（overshoot）。它以前被 .cb .ic 和 #toast 的 transition 引用
      但**从未定义**：自定义属性未定义会让整条 transition 在计算值阶段失效，
@@ -108,7 +108,7 @@
   --van-dialog-has-title-message-text-color:var(--dim);
   /* 遮罩：旧版 .dlg 是 rgba(0,0,0,.45)，Vant 默认 .7。这是全局变量，
      18d 的 van-popup（底部弹层）旧版是 .5，到时候用 overlay-class 单独盖。 */
-  --van-overlay-background:rgba(0,0,0,.45);
+  --van-overlay-background:var(--scrim);
 
   /* 步骤 18e：van-switch 的映射表（设置页「常驻后台」「启用 AI」两个开关）。
      旧 .sw：46×26 胶囊、20px 白点走 20px（left 3px→23px）、无阴影、时长 var(--d2)。
@@ -179,11 +179,11 @@ html[data-theme=dark]{
   --grad-hot:linear-gradient(135deg,#ff7b88,#ffb45c);
   --on-grad:#06121f;
   --header-bg:rgba(13,19,27,.86); --nav-bg:rgba(13,19,27,.94);
+  --scrim:rgba(0,0,0,.58); --sheet-sh:0 -8px 40px rgba(0,0,0,.5);
   --toast-bg:#22303f; --toast-fg:#ffffff;
   --pre-bg:#0a0e13; --pre-fg:#9fd0ff; --thumb-bg:#000000; --grip:#39424f;
   --file-doc:#8ab4ff; --file-sheet:#5ddb9a; --file-slides:#ffab8f;
   --file-pdf:#ff8a8a; --file-archive:#ffc266;
-  --sh:0 6px 24px rgba(0,0,0,.35);
   /* 暗色下阴影几乎不可见，层级靠"更亮的边 + 更深的底"表达 */
   --sh1:0 1px 2px rgba(0,0,0,.40), 0 4px 14px rgba(0,0,0,.30);
   --sh2:0 2px 6px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.40);

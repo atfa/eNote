@@ -9,8 +9,8 @@
   border:var(--hair) solid var(--acc);border-radius:var(--r1);padding:var(--s2);margin-bottom:var(--s2)}
 
 .mailrow{display:flex;gap:var(--s2);width:100%;text-align:left;align-items:flex-start;
-  background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r);
-  padding:var(--s3);margin:var(--s2) 0;box-shadow:var(--sh);color:var(--fg)}
+  background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r3);
+  padding:var(--s3);margin:var(--s2) 0;box-shadow:var(--sh1);color:var(--fg)}
 .mailrow:active{transform:scale(.99)}
 .mdot{flex:0 0 var(--s2);height:var(--s2);border-radius:50%;margin-top:var(--s2);
   background:transparent}
@@ -35,7 +35,7 @@
 /* 正文保留换行与缩进：纯文本邮件的排版信息只有这两样 */
 .mailbody{margin-top:var(--s3);font-size:var(--fs-md);line-height:1.65;color:var(--fg);
   white-space:pre-wrap;word-break:break-word;
-  background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r);
+  background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r3);
   padding:var(--s3)}
 
 .mailatt{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 0;
@@ -58,17 +58,16 @@
    只靠 sticky 不够 —— sticky 的粘附点是滚动容器的底边，内容不满一屏时没有可粘的
    滚动量，按钮就停在内容末尾（实测如此）。所以外层给一条 flex 列，
    操作区用 margin-top:auto 吃掉剩余高度。 */
-.mailpage{display:flex;flex-direction:column;min-height:calc(88vh - var(--kb) - var(--s6))}
-.mailpage>.mailhead,.mailpage>.mailbody,.mailpage>.mailatts,.mailpage>.pgroup,
-.mailpage>.errbox,.mailpage>.fhint{flex:0 0 auto}
-
-/* 底部操作区：整宽圆角矩形按钮，浮在正文之上。
-   与 .pfoot 的分工：.pfoot 是「底部工具栏」，装计数与多个小按钮；
-   这里只有一个主操作，占满可用宽度，拇指在屏幕任意位置都容易够到。 */
-.mailfoot{position:sticky;bottom:0;z-index:2;margin-top:auto;
-  padding:var(--s3) 0 calc(var(--s3) + env(safe-area-inset-bottom))}
-/* 底条本身透明：按钮浮在正文之上，背后是页面底色而不是一条灰色横带。
-   按钮自己仍带渐变/灰色填充，所以可读性由按钮承担。 */
+.panel[data-kind="mail-detail"]{display:flex;flex-direction:column;overflow:hidden}
+.panel[data-kind="mail-detail"]>.pbody{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;padding:0}
+.mailpage{display:flex;flex:1;flex-direction:column;min-height:0}
+.mailscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:var(--s3) calc(var(--s3) + env(safe-area-inset-right)) calc(var(--s6) + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left))}
+/* 底部操作区：整宽圆角矩形按钮，独立于正文滚动区之外，不覆盖正文。 */
+.mailfoot{flex:none;z-index:2;
+  padding:var(--s3) calc(var(--s3) + env(safe-area-inset-right)) calc(var(--s3) + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left));
+  background:var(--header-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-top:var(--hair) solid var(--line)}
 .mailcta{display:flex;align-items:center;justify-content:center;gap:var(--s1);
   width:100%;padding:var(--s3) var(--s4);border:0;border-radius:var(--r3);
   background:var(--grad);color:var(--on-grad);

@@ -19,6 +19,19 @@ var sheetGen = 0;
 var sheetBack = null;
 var subGen = 0, subName = '', subMountedName = '';
 var subStack = [];
+/* 弹层标题统一由外壳左标题右关闭的头部渲染，组件正文不再重复画自己的 h2。 */
+var SHEET_TITLES = {
+  noteDetail: '笔记详情', settings: '设置', sort: '排序与筛选', clip: '剪贴板暂存',
+  missed: '错过的提醒', shots: '新截图', folders: '选择监控文件夹', add: '记一笔',
+  addtodo: '添加待办', noteDescription: '编辑说明', mailDetail: '邮件详情',
+  attachmentPreview: '附件预览', about: '关于', ai: '引擎与模型', featnote: '记事本',
+  mail: '邮件', keyboard: '键盘设置', permissions: '权限',
+  keyboardSystem: '键盘与系统', keyboardPanel: '悬浮面板', keyboardLook: '键盘外观与分栏',
+  keyboardFeedback: '按键反馈', keyboardRepair: '拼音纠错', keyboardPolish: '离线润色',
+  keyboardRow0: '自定义键盘控制键', keyboardSymbols: '自定义字母键符号',
+  keyboardDictionary: '个人词典', keyboardReturn: '回切与自动恢复',
+  log: '运行日志', debug: 'AI 调用记录'
+};
 function sheetVersion(){ return sheetGen }
 function resetSubSheet(){
   ++subGen;
@@ -49,7 +62,7 @@ function pageSheetVue(name, title, kind, onBack){
   shell.sheet.page = true;
   shell.sheet.kind = kind || '';
   shell.sheet.full = false;
-  shell.sheet.title = title;
+  shell.sheet.title = title || SHEET_TITLES[name] || '';
   shell.sheet.mounted = true;
   shell.sheet.on = true;
   return nextTick(function(){
@@ -67,7 +80,7 @@ function pageSheetVue(name, title, kind, onBack){
    第 4 个参数 onBack 与 pageSheetVue 同义（P19）：从某个弹层里再开的弹层（设置弹层里的
    运行日志 / AI 调用记录）靠它把「关闭」接回上一层，否则 closeSheet 直接把整个弹层收掉，
    用户看到的是「关掉日志回到我的页」。 */
-function sheetVue(name, full, kind, onBack){
+function sheetVue(name, full, kind, onBack, title){
   resetSubSheet();
   sheetBack = onBack || null;
   sheetGen++;
@@ -76,7 +89,7 @@ function sheetVue(name, full, kind, onBack){
   shell.sheet.page = false;
   shell.sheet.kind = kind || '';
   shell.sheet.full = !!full;
-  shell.sheet.title = '';
+  shell.sheet.title = title || SHEET_TITLES[name] || '';
   shell.sheet.mounted = true;
   shell.sheet.on = true;
   return nextTick(function(){
@@ -109,6 +122,7 @@ function showSubSheet(name, full, kind){
   var gen = ++subGen;
   subName = name;
   shell.sub.kind = kind || '';
+  shell.sub.title = SHEET_TITLES[name] || '';
   shell.sub.full = !!full;
   shell.sub.mounted = true;
   shell.sub.on = true;

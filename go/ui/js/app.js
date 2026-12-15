@@ -193,7 +193,7 @@ window.uiBack = function(){ return uiBackKey() };
 function mailOpenRow(uid){
   if (!uid) return;
   mailOpen(uid);
-  return subSheetVue('mailDetail', true, 'mail-detail');
+  return subSheetVue('mailDetail', false, 'mail-detail');
 }
 /* 设置 → 邮件（与设置首页的那个入口同一个弹层）。 */
 function mailSettingsSheet(){ return subSheetVue('mail') }

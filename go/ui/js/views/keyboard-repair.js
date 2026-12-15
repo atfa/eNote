@@ -39,7 +39,6 @@ export const KeyboardRepairView = {
     return { H, rows, combinedOrphan };
   },
   template: `
-<h2>拼音纠错</h2>
 <div class="card">
   <div class="body" style="margin-top:var(--s0);line-height:1.8">打字时按这些规则尝试把打错的拼音串修回可切分的状态。全部关闭时不做任何尝试，原串直接当候选。</div>
 </div>

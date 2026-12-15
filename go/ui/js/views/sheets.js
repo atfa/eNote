@@ -65,8 +65,6 @@ export const SortSheetView = {
     }
   },
   template: `
-<h2>排序与筛选</h2>
-<div style="height:6px"></div>
 <template v-for="g in groups" :key="g.key">
 <label>{{ g.label }}</label>
 <div class="seg"><button v-for="o in g.opts" :key="o[0]" :class="o[0]===g.cur?'on':''" @click="H.setPref(g.key,o[0])"><ico v-if="o[1]" :n="o[1]"/>{{ o[2] }}</button></div>
@@ -121,7 +119,6 @@ export const AddSheetView = {
     }
   },
   template: `
-<h2>记一笔</h2>
 <div class="add-scroll">
 <label for="addText">文字</label>
 <div class="add-text-field">
@@ -186,7 +183,7 @@ export const AddTodoSheetView = {
     }
   },
   template: `
-<h2>添加待办</h2><label>事项</label><input id="tText" :value="f.text" @input="H.formSet('todo','text',$event.target.value)" placeholder="要做什么"><div class="grid2"><div><label>日期</label><input type="date" id="tDate" :value="f.date" @input="H.formSet('todo','date',$event.target.value)"></div><div><label>时间</label><input type="time" id="tTime" :value="f.time" @input="H.formSet('todo','time',$event.target.value)"></div></div><label>优先级</label><select id="tPri" :value="f.pri" @change="H.formSet('todo','pri',$event.target.value)"><option value="normal">普通</option><option value="high">重要</option><option value="low">低</option></select><div class="acts"><button class="btn pri" @click="H.addTodo(nid)">添加</button></div>
+<label>事项</label><input id="tText" :value="f.text" @input="H.formSet('todo','text',$event.target.value)" placeholder="要做什么"><div class="grid2"><div><label>日期</label><input type="date" id="tDate" :value="f.date" @input="H.formSet('todo','date',$event.target.value)"></div><div><label>时间</label><input type="time" id="tTime" :value="f.time" @input="H.formSet('todo','time',$event.target.value)"></div></div><label>优先级</label><select id="tPri" :value="f.pri" @change="H.formSet('todo','pri',$event.target.value)"><option value="normal">普通</option><option value="high">重要</option><option value="low">低</option></select><div class="acts"><button class="btn pri" @click="H.addTodo(nid)">添加</button></div>
 `
 };
 
@@ -202,7 +199,7 @@ export const LogSheetView = {
     }
   },
   template: `
-<h2>运行日志</h2><div class="meta"><span class="chip">OCR {{ r.ocrReady ? 'ready' : '…' }}</span><span class="chip">语音 {{ r.sttReady ? 'ready' : '…' }}</span><span class="chip">{{ r.server || '' }}</span></div><pre>{{ r.log }}</pre>
+<div class="meta"><span class="chip">OCR {{ r.ocrReady ? 'ready' : '…' }}</span><span class="chip">语音 {{ r.sttReady ? 'ready' : '…' }}</span><span class="chip">{{ r.server || '' }}</span></div><pre>{{ r.log }}</pre>
 `
 };
 
@@ -219,7 +216,6 @@ export const DebugSheetView = {
     }
   },
   template: `
-<h2>AI 调用记录</h2>
 <div class="empty" v-if="data.loading" role="status">正在加载调用记录…</div>
 <div class="empty" v-else-if="data.error" role="alert">{{ data.error }}，请重试。</div>
 <div class="empty" v-else-if="!calls.length" role="status">

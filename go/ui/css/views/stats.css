@@ -20,7 +20,7 @@
    齿轮尺寸跟 .iconbtn（38px）对齐取 40px：34px 在手机上明显偏小，指尖对不准。 */
 .hero{position:sticky;top:var(--s3);z-index:20;overflow:hidden;border-radius:var(--r3);
   padding:calc(var(--s4) + var(--safe-t)) var(--s4) var(--s4);margin:var(--s3) 0 var(--s2);
-  background:var(--grad);color:var(--on-grad);box-shadow:var(--sh)}
+  background:var(--grad);color:var(--on-grad);box-shadow:var(--sh1)}
 .hero:after{content:"";position:absolute;right:-46px;top:-56px;width:190px;height:190px;border-radius:50%;
   background:radial-gradient(circle,rgba(255,255,255,.26),rgba(255,255,255,0) 70%);pointer-events:none}
 .hero .hrow{display:flex;align-items:center;gap:var(--s3);position:relative;z-index:1;
@@ -47,7 +47,7 @@
 .hero .hero-gear:active{background:rgba(255,255,255,.36);transform:scale(.9)}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin:var(--s2) 0}
 .stat{background:var(--card);border:var(--hair) solid var(--line);border-radius:var(--r2);padding:var(--s3) var(--s2);text-align:center;
-  box-shadow:var(--sh)}
+  box-shadow:var(--sh1)}
 .stat .si{width:22px;height:22px;margin:0 auto var(--s1);border-radius:var(--r1);display:flex;align-items:center;
   justify-content:center;background:var(--acc-s);color:var(--acc)}
 .stat .si .ic{width:13px;height:13px}

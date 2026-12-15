@@ -134,7 +134,7 @@ function shotPick(id){
 function shotPreview(id){
   if(shotPreviewIndexOfId(id) < 0) return toast('截图已不在暂存区');
   setShotPreview(shotPreviewIndexOfId(id));
-  return subSheetVue('attachmentPreview', true, 'attachment-preview');
+  return subSheetVue('attachmentPreview', false, 'attachment-preview');
 }
 function shotPreviewIndexOfId(id){
   for(var i = 0; i < SHOTS.list.length; i++) if(SHOTS.list[i].id === id) return i;

@@ -23,7 +23,18 @@ const { ref, nextTick, watch } = Vue
 const MAX_SCALE = 5;                 // 再大只是把位图糊到屏幕上，没意义
 const SWIPE_MIN = 48;                // 横向滑动判定阈值（px）：小于这个距离归为“没动”
 const SWIPE_RATIO = 1.2;             // 横向位移要明显大于纵向，否则算斜推，不算翻页
+const AXIS_SLOP = 6;                 // 单指未放大时先判方向，避免斜向滚动同时扯动翻页轨道
 function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v) }
+function scrollParent(el){
+  if(!el || typeof document === 'undefined' || !document.defaultView) return null;
+  const view = document.defaultView;
+  for(let n = el.parentElement; n && n !== document.body; n = n.parentElement){
+    if(n.scrollHeight <= n.clientHeight + 1) continue;
+    const overflow = view.getComputedStyle(n).overflowY;
+    if(overflow === 'auto' || overflow === 'scroll') return n;
+  }
+  return null;
+}
 
 export const ImageZoom = {
   name: 'ImageZoom',
@@ -67,7 +78,8 @@ export const ImageZoom = {
       if(pts.size > 2) return;        // 第三根手指起不算，两指的基准不动，免得画面跳一下
       if(pts.size === 1){
         swipe = { x: e.clientX, y: e.clientY };
-        base = { s: view.s, x: view.x, y: view.y, px: e.clientX, py: e.clientY };
+        base = { s: view.s, x: view.x, y: view.y, px: e.clientX, py: e.clientY,
+                 axis: '', lastY: e.clientY };
       }else{
         swipe = null;
         base = pinchBase();
@@ -80,6 +92,23 @@ export const ImageZoom = {
       if(!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if(!base) return;
+      /* 未放大时的单指：先判主轴。竖向交给最近的滚动容器（预览面板），
+         横向仍是翻页位移。不抢捏合/放大后的单指平移。 */
+      if(pts.size === 1 && view.s <= 1.01){
+        const dx = e.clientX - base.px, dy = e.clientY - base.py;
+        if(!base.axis){
+          if(Math.abs(dx) < AXIS_SLOP && Math.abs(dy) < AXIS_SLOP) return;
+          base.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
+          base.lastY = e.clientY;
+          if(base.axis === 'y') swipe = null;
+        }
+        if(base.axis === 'y'){
+          if(!base.scroller) base.scroller = scrollParent(vp.value);
+          if(base.scroller) base.scroller.scrollTop -= e.clientY - base.lastY;
+          base.lastY = e.clientY;
+          return;
+        }
+      }
       /* 没放大时单指横拖是「翻页」：把位移报给外部（ImagePager 移轨道），
          图片自己不位移 —— 否则图先跟着手指走、松手又跳回去，两张运动叠在一起。
          这一支不需要几何（不改图片 transform），放在 geom() 之前。 */
@@ -107,7 +136,8 @@ export const ImageZoom = {
       pts.delete(e.pointerId);
       if(pts.size === 1){             // 双指抬一根：平移基准换成留下的那根，不能跳
         const p = Array.from(pts.values())[0];
-        base = { s: view.s, x: view.x, y: view.y, px: p.x, py: p.y };
+        base = { s: view.s, x: view.x, y: view.y, px: p.x, py: p.y,
+                 axis: '', lastY: p.y };
       }else if(pts.size === 2){ base = pinchBase() }
       else {
         base = null;
