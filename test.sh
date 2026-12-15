@@ -3158,6 +3158,38 @@ NIT=$(readtlog | wc -l)
       resetPrefs();
       var tBack=await poll(function(){ return has("Vue 交互夹具甲")&&!has("Vue 交互夹具丙") },40,250);
       L("tBack="+tBack);
+      // 6) 两步左滑删除：第一下只换文案不删，第二下才真删，另一条夹具和所属笔记都留着。
+      //    这里只测确认态与删除链（按钮在 .todo-swipe 后面，程序化 click 不受可见性影响），
+      //    手势几何在 tools/swipe_test.js 里用触摸序列单独钉住。
+      var rowOfTodo=function(txt){ var r=null; qa(P+" .todo-row").forEach(function(x){
+        var tx=x.querySelector(".ttx");
+        if(!r && tx && tx.firstChild && tx.firstChild.nodeValue===txt) r=x }); return r };
+      var delBtn=function(r){ return r?r.querySelector(".todo-del"):null };
+      var delRow=rowOfTodo("Vue 交互夹具甲");
+      L("swRow="+(delRow?"found":"none"));
+      var d0=delBtn(delRow);
+      L("swDel0="+(d0?d0.textContent.trim():"none"));
+      if(d0){
+        d0.click();
+        var tSw1=await poll(function(){ var d=delBtn(delRow); return !!d && d.textContent.trim()==="确认删除" },20,150);
+        L("tSw1="+tSw1);
+        L("swDel1="+(delBtn(delRow)?delBtn(delRow).textContent.trim():"gone"));
+        var stSw=await api("/api/state");
+        L("swStillAfter1="+(findTodo(stSw,"Vue 交互夹具甲")?"yes":"no"));
+        L("swRowsAfter1="+rows());
+        var d1=delBtn(delRow);
+        if(d1) d1.click();
+        var tSw2=await poll(async function(){
+          var s=await api("/api/state"); return !findTodo(s,"Vue 交互夹具甲") },40,250);
+        L("tSw2="+tSw2);
+        var stSw2=await api("/api/state");
+        L("swGone="+(findTodo(stSw2,"Vue 交互夹具甲")?"still":"gone"));
+        L("swKept="+(findTodo(stSw2,"Vue 交互夹具乙")?"kept":"gone"));
+        var swNote=(stSw2.notes||[]).filter(function(n){ return n.id===nid }).length;
+        L("swNoteKept="+swNote);
+        // 这条夹具已经被真删了，从清理清单里摘掉（否则 cleaned 对不上 made）
+        if(f1) fx=fx.filter(function(x){ return x.tid!==f1.t.id });
+      }
     }
   }catch(e){ L("ERR="+(e&&e.message)+" @ "+String((e&&e.stack)||"").split("\n")[1]) }
   var okDel=0;
@@ -3226,7 +3258,23 @@ assert d.get("onlyDone") == "1" and d.get("openHidden") == "0", \
     d.get("onlyDone"), d.get("openHidden"))
 assert d.get("tBack") != "-1", \
   "resetPrefs 之后没回到「未完成」默认筛选（tBack=%s）：夹具会污染后面的用例" % d.get("tBack")
-print("  ok (勾选/复原/SR 搜索态在 Vue 路径上真生效；.cb 圆圈未被裁 %s；筛选 全部/已完成/未完成 三态真生效)" % geos[0])
+# 两步左滑删除：第一下只换文案、服务端不动；第二下才真删，且只删目标那一条
+assert d.get("swRow") == "found", \
+  "待办行里找不到 .todo-row/.todo-del（滑删入口丢了？闸门⑥ 只查 class 名存在，查不出没渲染）"
+assert d.get("swDel0") == "删除", \
+  "删除按钮初始文案是 %s（应为「删除」）：确认态默认就没复位？" % d.get("swDel0")
+assert d.get("swDel1") == "确认删除", \
+  "第一次点删除后文案是 %s（应为「确认删除」）：两步防误触的第一步失效了" % d.get("swDel1")
+assert d.get("swStillAfter1") == "yes", \
+  "第一次点就把待办真删了（服务端已无）：两步确认失效，误触就是丢数据"
+assert d.get("swGone") == "gone", \
+  "第二次点没删掉（服务端还有 %s）：确认态之后没走删除链" % d.get("swGone")
+assert d.get("swKept") == "kept", \
+  "删一条时把同一笔记里的另一条也删了（swKept=%s）：行标识串了" % d.get("swKept")
+assert d.get("swNoteKept") == "1", \
+  "删待办把所属笔记也删了（swNoteKept=%s）：删错目标" % d.get("swNoteKept")
+print("  ok (勾选/复原/SR 搜索态在 Vue 路径上真生效；.cb 圆圈未被裁 %s；筛选 全部/已完成/未完成 三态真生效；"
+      "待办两步左滑删除真删且只删目标)" % geos[0])
 '
 asroot_global "rm -f '$DATA/enote/.devmode'"
 

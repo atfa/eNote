@@ -6,3 +6,19 @@
 .todo.flash{animation:tokflash 2.6s var(--ease) both}
 @keyframes tokflash{0%,60%{background:var(--acc-s);box-shadow:inset 0 0 0 1px var(--acc)}
   100%{background:transparent;box-shadow:none}}
+
+/* ---------- 待办行的两步左滑删除（手势见 js/swipe.js，与首页笔记行同一套） ----------
+   .todo-row 是定位容器：删除按钮贴右边缘立着；.todo 自己就是滑动层（带 will-change
+   被提升为合成层），所以按钮底色往里让 1px —— 右缘与底缘都要让（真机像素取证：
+   只让右缘时，底缘仍漏出一整条 #e0453a，因为合成层的抗锯齿边落在裁剪边界上，
+   与 .note-del 当年的 1 设备像素漏色是同一类）。
+   transform 过渡沿用 base.css 里 .todo 那条 transition，这里只补底色与 touch-action。
+   base.css 的 .todo:first-child 去掉首行分隔线，靠的是 .todo 在父节点里排第一；
+   现在删除按钮排在它前面，那条规则不再命中，所以首行改由 .todo-row:first-child 判。 */
+.todo-row{position:relative;overflow:hidden}
+.todo-del{position:absolute;top:0;right:1px;bottom:1px;width:88px;border:0;background:var(--bad);
+  color:var(--on-solid);font:inherit;font-size:var(--fs-sm);font-weight:700;cursor:pointer}
+.todo-del.confirm{background:var(--warn)}
+.todo-row .todo{background:var(--card);will-change:transform;touch-action:pan-y}
+.todo-row:first-child .todo{border-top:0}
+.todo-row.drag .todo{transition:none}

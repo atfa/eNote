@@ -28,6 +28,7 @@ import { EmptyState } from './components/empty-state.js'
 /* 步骤 16：叶子片段（图标 / chip / meta / 关键信息 / 紧凑待办行）从 app.js 的 HTML 字符串
    函数翻成真组件，v-html 在这里清零。 */
 import { Ico, NoteMeta, NoteHits, NoteFacts, TodoRowCompact } from './components/leaf.js'
+import { useSwipeRow } from './swipe.js'
 export { EmptyState, Ico, NoteMeta, NoteHits, NoteFacts, TodoRowCompact }
 
 /* 本文件的 computed 全部裸写（真依赖追踪）：读到的模块状态都是 reactive 的。
@@ -128,17 +129,13 @@ export const ClipBanner = {
 
 /* 首页的紧凑笔记行：只画标题 + 关键信息，点开进全屏详情页。
    左划露出删除按钮；第一次点只变成「确认删除」，第二次点才真的删（两步防误触）。
-   SWIPE 是模块级状态：同一时间只允许一行滑开，滚回顶部/刷新也不会把别的行留在半开态。 */
-const SWIPE = Vue.reactive({ id: '', dx: 0, confirm: '' });
-const SWIPE_MAX = 88;
+   滑动状态与手势逻辑在 js/swipe.js，笔记行与待办行共用一份。 */
 export const NoteRow = {
   name: 'NoteRow',
   components: { Ico, NoteMeta },
   props: ['n', 'k'],
   setup(props){
     const H = inject('H');
-    const dragging = Vue.ref(false);
-    const touch = { x: 0, y: 0, base: 0, moved: false, scroll: false, on: false };
     const savedFile = computed(() => ['manual-file', 'share-file'].includes(props.n.source)
       && props.n.status !== 'error');
     const facts = computed(() => (props.n.facts || []).slice(0, 3));
@@ -150,60 +147,10 @@ export const NoteRow = {
         .replace(/\s+/g, ' ').trim();
       return text.length > 70 ? text.slice(0, 70) + '…' : text;
     });
-    const offset = computed(() => SWIPE.id === props.n.id ? SWIPE.dx : 0);
-    const swiped = computed(() => SWIPE.id === props.n.id && SWIPE.dx < 0);
-    const confirm = computed(() => SWIPE.confirm === props.n.id);
-    function closeSwipe(){ SWIPE.id = ''; SWIPE.dx = 0; SWIPE.confirm = '' }
-    function down(e){
-      const t = e.touches && e.touches[0];
-      if(!t) return;
-      touch.x = t.clientX; touch.y = t.clientY;
-      touch.base = SWIPE.id === props.n.id ? SWIPE.dx : 0;
-      touch.moved = false; touch.scroll = false; touch.on = true;
-    }
-    function move(e){
-      if(!touch.on) return;
-      const t = e.touches && e.touches[0];
-      if(!t) return;
-      const dx = t.clientX - touch.x, dy = t.clientY - touch.y;
-      if(!touch.moved && !touch.scroll){
-        if(Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)){ touch.scroll = true; touch.on = false; dragging.value = false; return }
-        if(Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)){ touch.moved = true; dragging.value = true }
-      }
-      if(!touch.moved) return;
-      if(e.cancelable) e.preventDefault();
-      let x = touch.base + dx;
-      if(x > 0) x = 0;
-      if(x < -SWIPE_MAX) x = -SWIPE_MAX;
-      SWIPE.id = props.n.id; SWIPE.dx = x;
-      if(x === 0 && SWIPE.confirm === props.n.id) SWIPE.confirm = '';
-    }
-    function up(){
-      if(!touch.on){ dragging.value = false; return }
-      touch.on = false; dragging.value = false;
-      if(touch.scroll) return;
-      if(SWIPE.id !== props.n.id) return;
-      if(SWIPE.dx <= -40){ SWIPE.dx = -SWIPE_MAX }
-      else closeSwipe();
-    }
-    function tap(){
-      if(touch.moved){ touch.moved = false; return }
-      if(touch.scroll){ touch.scroll = false; return }
-      if(swiped.value){ closeSwipe(); return }
-      H.openNoteDetail(props.n.id);
-    }
-    function askDelete(){
-      if(SWIPE.confirm === props.n.id){
-        SWIPE.confirm = '';
-        closeSwipe();
-        H.deleteNoteNow(props.n.id);
-        return;
-      }
-      SWIPE.id = props.n.id; SWIPE.dx = -SWIPE_MAX;
-      SWIPE.confirm = props.n.id;
-    }
-    return { H, savedFile, facts, fmt, preview, offset, swiped, confirm, dragging,
-             down, move, up, tap, askDelete,
+    const swipe = useSwipeRow(() => props.n.id,
+      () => H.openNoteDetail(props.n.id),
+      () => H.deleteNoteNow(props.n.id));
+    return { H, savedFile, facts, fmt, preview, ...swipe,
              idx: computed(() => Math.min(props.k || 0, 8)),
              ec: computed(() => H.enterCls('n' + props.n.id)) }
   },
@@ -211,7 +158,8 @@ export const NoteRow = {
 <div class="card note-row" :class="ec" :id="'n'+n.id" :style="'--i:'+idx">
   <button type="button" class="note-del" :class="{confirm: confirm}" @click.stop="askDelete">{{ confirm ? '确认删除' : '删除' }}</button>
   <div class="note-swipe" :class="{drag: dragging}" :style="{transform:'translateX('+offset+'px)'}"
-       @touchstart="down" @touchmove="move" @touchend="up" @touchcancel="up" @click="tap">
+       @touchstart="down" @touchmove="move" @touchend="up" @touchcancel="up"
+       @click.capture="tapCapture" @click="tap">
     <div class="row between note-card-head"><p class="t">{{ n.title || '未命名笔记' }}</p><ico n="chev" cls="s"/></div>
     <div class="meta"><note-meta :n="n" :hide-status="savedFile" :compact="true"/></div>
     <div class="nfacts" v-if="facts.length"><span class="nf" v-for="(f, ki) in facts" :key="ki"><b>{{ f.q }}</b>{{ fmt(f.a) }}</span></div>

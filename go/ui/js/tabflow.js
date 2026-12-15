@@ -20,6 +20,7 @@ import { tab, setTabTo, setQ, ST, render, showPane, paneBuilt, paneDirty,
    settingsflow 只被 app.js 与这里引用，与 tabflow 之间没有反向依赖。 */
 import { settingsSheet, permissionsSheet } from './settingsflow.js'
 import { imeSelected } from './imesetflow.js'
+import { closeSwipeRow } from './swipe.js'
 
 var lastTab = 'notes';
 
@@ -36,6 +37,8 @@ function setTab(reset){
   shell.fab = { icon: f.icon, label: f.label };
   shell.placeholder = tab==='todos' ? '搜索待办' : tab==='files' ? '搜索附件' : '搜索笔记与待办';
   setQ(P().q || '');
+  /* 切页签就把滑开态收回：否则回来时那行还停在「确认删除」，下一次误点就是真删。 */
+  closeSwipeRow();
   var fresh = !paneBuilt[tab] || paneDirty[tab];
   if(fresh){
     clearSeen();   // 重建这一页：卡片算“新出现”，入场动画重跑一次

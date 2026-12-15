@@ -15,6 +15,7 @@
 import { Vue } from '../vue.js'
 import { StripBar, EmptyState } from '../components.js'
 import { Ico, TodoTx } from '../components/leaf.js'
+import { useSwipeRow } from '../swipe.js'
 
 const { computed, inject } = Vue
 
@@ -28,16 +29,26 @@ export const TodoRow = {
   setup(props){
     const H = inject('H');
     // computed() 读 reactive 的 S，2s 轮询换掉它之后自动重算（步骤 17l：tick prop 管道已删）
+    // 左滑两步删除与笔记行共用 js/swipe.js；待办行的键是「笔记 id|待办 id」。
+    const swipe = useSwipeRow(() => props.n.id + '|' + props.t.id,
+      null,
+      () => H.delTodo(props.n.id, props.t.id));
     return {
       H,
-      cls: computed(() => H.todoRowCls(props.n, props.t))
+      cls: computed(() => H.todoRowCls(props.n, props.t)),
+      ...swipe
     }
   },
   template: `
-  <div class="todo" :class="cls">
-    <div class="cb" :class="{on:t.done}"
-         @click="H.toggle(n.id, t.id, $event.currentTarget)"><ico n="check"/></div>
-    <div class="tx"><todo-tx :t="t" :n="n"/></div>
+  <div class="todo-row" :class="{drag: dragging}">
+    <button type="button" class="todo-del" :class="{confirm: confirm}" @click.stop="askDelete">{{ confirm ? '确认删除' : '删除' }}</button>
+    <div class="todo" :class="cls" :style="{transform:'translateX('+offset+'px)'}"
+         @touchstart="down" @touchmove="move" @touchend="up" @touchcancel="up"
+         @click.capture="tapCapture" @click="tap">
+      <div class="cb" :class="{on:t.done}"
+           @click="H.toggle(n.id, t.id, $event.currentTarget)"><ico n="check"/></div>
+      <div class="tx"><todo-tx :t="t" :n="n"/></div>
+    </div>
   </div>`
 };
 

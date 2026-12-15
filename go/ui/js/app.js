@@ -195,7 +195,7 @@ var HOST = setHost({
   now: now, cdCls: cdCls, cdText: cdText, toCalendar: toCalendar, toAlarm: toAlarm,
   clipHint: function(){ return !!(window.Android && Android.clipHint && Android.clipHint() === '1') },
   expand: expand, reparse: reparse, reocr: reocr, addTodoSheet: addTodoSheet, delNote: delNote,
-  deleteNoteNow: deleteNoteNow, openNoteDetail: openNoteDetail,
+  deleteNoteNow: deleteNoteNow, delTodo: delTodo, openNoteDetail: openNoteDetail,
   revoice: revoice, editNoteDescription: editNoteDescription,
   pickNoteAttachments: pickNoteAttachments,
   missedSheet: missedSheet, shotSheet: shotSheet, shotSetup: shotSetup, askShotPerm: askShotPerm,
@@ -334,7 +334,7 @@ var HOST_KEYS = {
     'enterCls', 'fmtTime', 'importClip', 'missedSheet', 'notesFiltered', 'openNoteDetail',
     'searchNow', 'shotGo', 'srErr'],
   /* view:todos     组件根 TodosView，16 个 key */
-  'view:todos': ['P', 'S', 'SR', 'cdCls', 'cdText', 'enterCls', 'fmtTime', 'groupTodos', 'hit',
+  'view:todos': ['P', 'S', 'SR', 'cdCls', 'cdText', 'delTodo', 'enterCls', 'fmtTime', 'groupTodos', 'hit',
     'jump', 'now', 'rank', 'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
   /* view:files     组件根 FilesView，10 个 key */
   'view:files': ['FA', 'attachCardCls', 'attachGlyphName', 'delAttach', 'filesNow', 'fmtSize',
@@ -410,7 +410,7 @@ var HOST_KEYS = {
   'sheet:backup': [],
   'sheet:noteDescription': [],
   /* sheet:noteDetail  组件根 NoteDetailView，首页点开后显示全部内容 */
-  'sheet:noteDetail': ['SR', 'addTodoSheet', 'cdCls', 'cdText', 'delAttach', 'delNote',
+  'sheet:noteDetail': ['SR', 'addTodoSheet', 'cdCls', 'cdText', 'delAttach', 'delNote', 'delTodo',
     'editNoteDescription', 'fmtTime', 'now', 'pickNoteAttachments', 'previewAttachment', 'reocr',
     'reparse', 'revoice', 'toAlarm', 'toCalendar', 'todoRowCls', 'toggle'],
   /* sheet:about  组件根 AboutSheetView（版本与运行诊断），版本号读 Android 桥 / build.json */

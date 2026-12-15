@@ -8,6 +8,7 @@ import { nextTick, mountSheet, unmountSheet, unmountAllSheets } from './vue.js'
 import { shell } from './shell.js'
 import { VUE_SHEETS } from './app.js'
 import { $ } from './domutil.js'
+import { closeSwipeRow } from './swipe.js'
 /* 弹层开启序号（步骤 8）。两个开启入口（pageSheetVue / sheetVue）都是「先改 shell.sheet 状态，
    再 nextTick 往 #sheetBody 里挂 app」；连点两下、开 A 立刻改开 B 时，迟到的 nextTick 回调会
    把上一个弹层的组件挂进新面板里：DOM 在 .panel 里但 app 已死，弹层空白且点了没反应。
@@ -125,6 +126,9 @@ function showSubSheet(name, full, kind){
 }
 function closeSubSheet(){
   if(!shell.sub.on) return;
+  /* 关闭弹层（笔记详情页里也有待办行）时把滑开态收回：不收回的话，下次打开那条
+     还停在「确认删除」，一碰就是真删。 */
+  closeSwipeRow();
   var previous = subStack.pop();
   if(previous){ showSubSheet(previous.name, previous.full, previous.kind); return }
   ++subGen;
@@ -142,6 +146,9 @@ function subSheetLeft(){
 }
 
 function closeSheet(){
+  /* 收弹层时把滑开态收回（笔记详情页里也有待办行）：不收回的话，下次打开那条
+     还停在「确认删除」，一碰就是真删。 */
+  closeSwipeRow();
   if(shell.sub.on || shell.sub.mounted){ closeSubSheet(); return; }   // 返回键 / 点遮罩先收上层
   if(!shell.sheet.on) return;
   if(sheetBack){

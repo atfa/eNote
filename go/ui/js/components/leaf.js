@@ -21,6 +21,7 @@
                  NoteMeta, NoteHits, NoteFacts, TodoTx, TodoRowCompact,
                  KvRow, OcrReady, FileStrip, AttachGlyph, AttachMeta } */
 import { Vue } from '../vue.js'
+import { useSwipeRow } from '../swipe.js'
 const { computed, inject } = Vue
 
 /* 图标：sprite 引用。cls 不传时 class="ic"，传 's' 时 class="ic s"，与 ic(n, cls) 一致。 */
@@ -179,21 +180,29 @@ export const TodoTx = {
 <span class="ttx">{{ t.text }}<small><template v-if="t.due"><span class="due" :class="{over: over}"><ico n="calendar"/>{{ due }}</span>{{ ' ' }}<cd-chip :t="t"/><remind-btns :n="n" :t="t"/></template><a href="#" @click.prevent="H.jump(n.id)">{{ n.title || '查看笔记' }}</a></small></span>`
 }
 
-/* 笔记卡里的紧凑待办行（原字符串版第三个参数 compact=true：没有删除按钮）。
+/* 笔记卡里的紧凑待办行（原字符串版第三个参数 compact=true：没有「手动」标签）。
    与待办页的 TodoRow 不是一回事：那页的 .tx 里是 <span class="ttx">文本<small>…</small></span>，
-   这里的 .ttx 只有文本、<small> 是它的兄弟节点，两条 DOM 各自有测试断言，不能合。 */
+   这里的 .ttx 只有文本、<small> 是它的兄弟节点，两条 DOM 各自有测试断言，不能合。
+   删除走两步左滑，手势与笔记行共用 js/swipe.js。 */
 export const TodoRowCompact = {
   name: 'TodoRowCompact',
   components: { Ico, TodoDue, TodoPriChips },
   props: ['t', 'n'],
   setup(props){
     const H = inject('H');
-    return { H, cls: computed(() => H.todoRowCls(props.n, props.t)) }
+    const swipe = useSwipeRow(() => props.n.id + '|' + props.t.id, null,
+      () => H.delTodo(props.n.id, props.t.id));
+    return { H, cls: computed(() => H.todoRowCls(props.n, props.t)), ...swipe }
   },
   template: `
-<div class="todo" :class="cls" :id="'t'+n.id+'_'+t.id">
-  <div class="cb" :class="{on:t.done}" @click="H.toggle(n.id, t.id, $event.currentTarget)"><ico n="check"/></div>
-  <div class="tx"><span class="ttx">{{ t.text }}</span><small><todo-due :t="t" :n="n"/>{{ ' ' }}<todo-pri-chips :t="t" :compact="true"/></small></div>
+<div class="todo-row" :class="{drag: dragging}">
+  <button type="button" class="todo-del" :class="{confirm: confirm}" @click.stop="askDelete">{{ confirm ? '确认删除' : '删除' }}</button>
+  <div class="todo" :class="cls" :id="'t'+n.id+'_'+t.id" :style="{transform:'translateX('+offset+'px)'}"
+       @touchstart="down" @touchmove="move" @touchend="up" @touchcancel="up"
+       @click.capture="tapCapture" @click="tap">
+    <div class="cb" :class="{on:t.done}" @click="H.toggle(n.id, t.id, $event.currentTarget)"><ico n="check"/></div>
+    <div class="tx"><span class="ttx">{{ t.text }}</span><small><todo-due :t="t" :n="n"/>{{ ' ' }}<todo-pri-chips :t="t" :compact="true"/></small></div>
+  </div>
 </div>`
 }
 
