@@ -244,6 +244,14 @@ function markMailSaved(uid, noteID){
   });
 }
 
+/* 本地的「已读」标记：改一行而不是重拉列表，未读点当场消失。
+   列表与正文共用同一个事实源（mailHeader.Seen）。 */
+function setMailSeen(uid, seen){
+  MAILLIST.items = MAILLIST.items.map(function(m){
+    return m.uid === uid ? Object.assign({}, m, { seen: seen }) : m;
+  });
+}
+
 /* 邮件页打开时调用：只读本地缓存，不自动连服务器。
    以前这里会在缓存为空时自动 syncMailbox —— 每次重开 app 都要等一次 IMAP 往返，
    用户看到的是「永远在读」。收取是显式动作（顶部的「收取」按钮），进页只读本地。 */
@@ -254,6 +262,30 @@ export async function mailEnter(){
 }
 
 /* ---------- 正文 ---------- */
+
+/* 打开正文即标已读。本地先行：反过来的话用户要盯着未读点等一次 IMAP 往返。
+   服务器写入失败时把点还回去并说明原因：界面显示已读、服务器还是未读，
+   换个客户端看到的就是两套状态。 */
+export async function mailMarkRead(uid){
+  if (!uid) return;
+  const row = MAILLIST.items.find(function(m){ return m.uid === uid });
+  if (!row || row.seen) return;
+  setMailSeen(uid, true);
+  try {
+    const d = await api('/api/mail/read', { uid: uid });
+    if (!d.ok) {
+      setMailSeen(uid, false);
+      MAILLIST.notice = '未读标记没能写到服务器：' + (d.error || '未知原因');
+      return;
+    }
+    /* 回包期间列表可能被重拉过（切页再回来），那一份还没带上这个旗标：
+       写成功后再落一次，免得未读点闪回来。 */
+    setMailSeen(uid, true);
+  } catch(e) {
+    setMailSeen(uid, false);
+    MAILLIST.notice = '未读标记没能写到服务器：' + errText(e);
+  }
+}
 
 export async function mailOpen(uid){
   if (!uid) return;
@@ -280,6 +312,9 @@ export async function mailOpen(uid){
     MAILDETAIL.attachments = d.attachments || [];
     /* 服务端记了「这封邮件已存成哪条笔记」：重开 app 也不会又冒出「添加到笔记」。 */
     MAILDETAIL.savedNoteId = d.noteId || '';
+    /* 正文拿到了才标已读：读不到正文的失败不算看过。
+       不等回包：已读请求慢不该让正文页多转一圈。 */
+    mailMarkRead(uid);
   } catch(e) {
     if (MAILDETAIL.uid === uid) MAILDETAIL.error = errText(e);
   } finally {

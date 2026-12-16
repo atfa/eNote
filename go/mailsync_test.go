@@ -351,31 +351,68 @@ func TestMailSyncDoesNotMarkSeen(t *testing.T) {
 	}
 
 	// 直接用客户端查旗标：读列表与读正文都不该让服务器把邮件标成 \Seen。
+	if s.seenOnServer(uid) {
+		t.Errorf("读正文把邮件标成了 \\Seen：BODY.PEEK 或只读 SELECT 失效了")
+	}
+}
+
+// 用户打开一封未读邮件后，服务器的旗标与本地缓存都要变成已读。
+// 只改本地等于没改：换个客户端看到的还是未读。
+func TestMailMarkReadSetsSeen(t *testing.T) {
+	s := startMailServerWithUser(t)
+	uid := s.appendMail(plainMail("unread", "点开以后变已读"), nil)
+	if _, err := syncMailbox(s.acct); err != nil {
+		t.Fatalf("同步失败：%v", err)
+	}
+	if mailSeenCached(s.acct, uint32(uid)) {
+		t.Fatalf("同步后应是未读")
+	}
+
+	if err := markMailRead(s.acct, uint32(uid)); err != nil {
+		t.Fatalf("标已读失败：%v", err)
+	}
+	if !s.seenOnServer(uid) {
+		t.Errorf("服务器上的 \\Seen 没加上：STORE 没发出去或 SELECT 是只读的")
+	}
+	if !mailSeenCached(s.acct, uint32(uid)) {
+		t.Errorf("本地缓存里的旗标没跟着改，未读点会留到下次同步")
+	}
+	// 已读的邮件再调一次是幂等的：前端重开同一封不应报错。
+	if err := markMailRead(s.acct, uint32(uid)); err != nil {
+		t.Errorf("重复标已读报错：%v", err)
+	}
+}
+
+// seenOnServer 开一条独立连接读一封邮件在服务器上的旗标。
+// 断言要看服务器：本地缓存自己说了不算。
+func (s *mailTestServer) seenOnServer(uid imap.UID) bool {
+	s.t.Helper()
 	c, err := dialIMAP(s.acct)
 	if err != nil {
-		t.Fatalf("连接失败：%v", err)
+		s.t.Fatalf("连接失败：%v", err)
 	}
 	defer c.Close()
 	if err := c.Login(s.acct.Username, s.acct.Password).Wait(); err != nil {
-		t.Fatalf("登录失败：%v", err)
+		s.t.Fatalf("登录失败：%v", err)
 	}
 	if _, err := c.Select("INBOX", &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
-		t.Fatalf("SELECT 失败：%v", err)
+		s.t.Fatalf("SELECT 失败：%v", err)
 	}
 	uidSet := imap.UIDSet{}
 	uidSet.AddNum(uid)
 	bufs, err := c.Fetch(uidSet, &imap.FetchOptions{UID: true, Flags: true}).Collect()
 	if err != nil {
-		t.Fatalf("取旗标失败：%v", err)
+		s.t.Fatalf("取旗标失败：%v", err)
 	}
 	if len(bufs) != 1 {
-		t.Fatalf("应取回 1 封，得到 %d", len(bufs))
+		s.t.Fatalf("应取回 1 封，得到 %d", len(bufs))
 	}
 	for _, f := range bufs[0].Flags {
 		if strings.EqualFold(string(f), string(imap.FlagSeen)) {
-			t.Errorf("读正文把邮件标成了 \\Seen：BODY.PEEK 或只读 SELECT 失效了")
+			return true
 		}
 	}
+	return false
 }
 
 func base64Of(s string) string {

@@ -6,7 +6,9 @@ package main
 //   - 只同步 INBOX，增量按 UID 递增，UIDVALIDITY 变了就整份重建。
 //   - 列表读本地缓存，分页也在本地做，不重复打服务器。
 //   - 正文与附件用 BODY.PEEK[part]，只取 BODYSTRUCTURE 定位到的那几个 part。
-//     PEEK 保证不改服务器上的 \Seen：在 app 里读邮件不该把它变成已读。
+//     PEEK 保证「取正文」这一步不改服务器上的 \Seen：同步与下载附件都会读正文，
+//     它们不该顺手把整箱邮件标成已读。用户真正打开一封邮件时，标已读由
+//     markMailRead 显式发一次 STORE 完成。
 //
 // 缓存分两层：state.json 存 mailbox 状态与邮件头，msg/<uid>.json 存正文。
 // 两者都在 enote/mail/<acct>/ 下，清除账号时整个目录一起删。
@@ -197,7 +199,8 @@ type syncResult struct {
 //  3. 用 UID SEARCH 找 >= lastUID+1 的邮件，只取这些的头。
 //  4. 合并进缓存并落盘。
 //
-// 只读 SELECT 与 PEEK 一起保证「在 app 里看邮件」不会改变服务器上的已读状态。
+// 只读 SELECT 与 PEEK 一起保证同步本身不改服务器上的已读状态；
+// 标已读是用户打开邮件时的独立动作，见 markMailRead。
 func syncMailbox(acct MailAccount) (syncResult, error) {
 	acctID := acctID(acct)
 	cache := newMailCache(acctID)
@@ -307,6 +310,77 @@ func fetchHeaders(c *imapclient.Client, from uint32, limit int) ([]mailHeader, e
 			buf.RFC822Size, buf.BodyStructure))
 	}
 	return out, nil
+}
+
+// markMailRead 把一封邮件标成已读：服务器加 \Seen，本地缓存跟上。
+//
+// 服务器在前、本地在后。服务器是唯一事实源：本地先改而服务器写失败时，
+// 界面上未读点没了、服务器上还是未读，用户换个客户端看就是两套状态。
+func markMailRead(acct MailAccount, uid uint32) error {
+	if mailSeenCached(acct, uid) {
+		return nil
+	}
+	if err := storeSeenFlag(acct, uid); err != nil {
+		return err
+	}
+	markMailSeenLocal(acct, uid)
+	return nil
+}
+
+// mailSeenCached 查本地缓存里这封邮件是否已读。
+// 已读的邮件不再连服务器：同一封反复打开不该每次都走一次 IMAP 往返。
+func mailSeenCached(acct MailAccount, uid uint32) bool {
+	mailStateMu.Lock()
+	defer mailStateMu.Unlock()
+	for _, h := range newMailCache(acctID(acct)).load().Headers {
+		if h.UID == uid {
+			return h.Seen
+		}
+	}
+	return false
+}
+
+// storeSeenFlag 用 UID STORE 给一封邮件加 \Seen。
+// 这里的 SELECT 必须可写：只读（EXAMINE）下服务器会拒绝 STORE。
+func storeSeenFlag(acct MailAccount, uid uint32) error {
+	c, err := dialIMAP(acct)
+	if err != nil {
+		return fmt.Errorf("连接 %s:%d 失败：%w", acct.Host, acct.Port, err)
+	}
+	defer c.Close()
+	if err := c.Login(acct.Username, acct.Password).Wait(); err != nil {
+		return fmt.Errorf("登录失败：%w", err)
+	}
+	if _, err := c.Select(mailMailbox, nil).Wait(); err != nil {
+		return fmt.Errorf("打开收件箱失败：%w", err)
+	}
+	uidSet := imap.UIDSet{}
+	uidSet.AddNum(imap.UID(uid))
+	cmd := c.Store(uidSet, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true,
+		Flags: []imap.Flag{imap.FlagSeen}}, nil)
+	if err := cmd.Close(); err != nil {
+		return fmt.Errorf("标已读失败：%w", err)
+	}
+	return nil
+}
+
+// markMailSeenLocal 改本地缓存里的旗标并落盘。打开邮件后不必等下一次同步，
+// 列表上的未读点当场消失。
+func markMailSeenLocal(acct MailAccount, uid uint32) {
+	mailStateMu.Lock()
+	defer mailStateMu.Unlock()
+	cache := newMailCache(acctID(acct))
+	st := cache.load()
+	for i := range st.Headers {
+		if st.Headers[i].UID != uid || st.Headers[i].Seen {
+			continue
+		}
+		st.Headers[i].Seen = true
+		if err := cache.save(st); err != nil {
+			logf("mail: 回写已读旗标失败 uid=%d: %v", uid, err)
+		}
+		return
+	}
 }
 
 // mailListResult 是 /api/mail/list 的回包。

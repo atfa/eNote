@@ -53,6 +53,7 @@ func mailRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/mail/msg", handleMailMsg)
 	m.HandleFunc("GET /api/mail/att", handleMailAtt)
 	m.HandleFunc("POST /api/mail/to-note", handleMailToNote)
+	m.HandleFunc("POST /api/mail/read", handleMailRead)
 }
 
 // requireMailAccount 抽出「已配置」这道门：邮件页的每个接口都要它，
@@ -113,6 +114,32 @@ func handleMailMsg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonOut(w, detail)
+}
+
+// handleMailRead 把一封邮件标成已读。打开正文后由前端调一次：
+// 只在本地改旗标的话，用户换个客户端看到的还是未读。
+func handleMailRead(w http.ResponseWriter, r *http.Request) {
+	acct, ok := requireMailAccount(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		UID uint32 `json:"uid"`
+	}
+	if err := readBody(r, &body); err != nil {
+		jsonOut(w, map[string]any{"ok": false, "error": "请求体解析失败：" + err.Error()})
+		return
+	}
+	if body.UID == 0 {
+		jsonOut(w, map[string]any{"ok": false, "error": "邮件编号无效"})
+		return
+	}
+	if err := markMailRead(acct, body.UID); err != nil {
+		logf("mail: mark read uid=%d: %v", body.UID, err)
+		jsonOut(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	jsonOut(w, map[string]any{"ok": true, "uid": body.UID})
 }
 
 // handleMailToNote 把一封邮件存成笔记（正文 + 附件）。
